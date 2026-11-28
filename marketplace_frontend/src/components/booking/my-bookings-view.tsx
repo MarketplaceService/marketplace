@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { useCancelBooking, useMyBookings } from "@/hooks/use-bookings";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,8 @@ const TABS: { key: CustomerBookingTab; label: string }[] = [
 ];
 
 export function MyBookingsView() {
+  const { data: currentUser } = useCurrentUser();
+  const isProvider = currentUser?.role === "provider";
   const [tab, setTab] = useState<CustomerBookingTab>("all");
   const [page, setPage] = useState(1);
   const [cancelTarget, setCancelTarget] = useState<BookingSummaryItem | null>(
@@ -59,8 +62,14 @@ export function MyBookingsView() {
   const [cancelReason, setCancelReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
 
+  const activeTab: CustomerBookingTab =
+    isProvider && tab === "unreviewed" ? "all" : tab;
+  const visibleTabs = isProvider
+    ? TABS.filter((item) => item.key !== "unreviewed")
+    : TABS;
+
   const { data, isLoading, isError, refetch } = useMyBookings({
-    tab,
+    tab: activeTab,
     page,
     limit: 10,
   });
@@ -127,8 +136,8 @@ export function MyBookingsView() {
         aria-label="Lọc đơn đặt lịch theo trạng thái"
         className="flex gap-2 overflow-x-auto pb-1"
       >
-        {TABS.map((item) => {
-          const isActive = tab === item.key;
+        {visibleTabs.map((item) => {
+          const isActive = activeTab === item.key;
           const count = counts ? counts[item.key] : undefined;
           return (
             <button
@@ -192,12 +201,12 @@ export function MyBookingsView() {
           <ClipboardList className="mx-auto size-10 text-muted-foreground" />
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-foreground">
-              {tab === "unreviewed"
+              {activeTab === "unreviewed"
                 ? "Không còn đơn nào chưa đánh giá"
                 : "Chưa có đơn đặt lịch nào trong mục này"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {tab === "unreviewed"
+              {activeTab === "unreviewed"
                 ? "Tất cả các đơn hoàn thành của bạn đều đã được đánh giá."
                 : "Khám phá các thợ uy tín quanh khu vực của bạn để đặt lịch sửa chữa nhanh chóng."}
             </p>
@@ -217,7 +226,9 @@ export function MyBookingsView() {
             const readyForAcceptance =
               booking.status === "IN_PROGRESS" && booking.hasInspectionReport;
             const needsReview =
-              booking.status === "COMPLETED" && booking.hasReview === false;
+              !isProvider &&
+              booking.status === "COMPLETED" &&
+              booking.hasReview === false;
 
             return (
               <article

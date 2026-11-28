@@ -3,25 +3,32 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
-import type { ProviderReviewsResponse } from "@/services/provider.services";
+import type {
+  ProviderReviewItem,
+  ProviderReviewsResponse,
+} from "@/services/provider.services";
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   MessageSquareText,
   ShieldCheck,
   Star,
 } from "lucide-react";
+import Link from "next/link";
 
 export function ProviderReviewsCard({
   data,
   isLoading,
   page,
   onPageChange,
+  getBookingDetailHref,
 }: {
   data?: ProviderReviewsResponse;
   isLoading?: boolean;
   page: number;
   onPageChange: (nextPage: number) => void;
+  getBookingDetailHref?: (review: ProviderReviewItem) => string | null;
 }) {
   if (isLoading) {
     return (
@@ -72,6 +79,7 @@ export function ProviderReviewsCard({
           {items.map((review) => {
             const beforePhoto = review.inspectionImages?.before?.[0];
             const afterPhoto = review.inspectionImages?.after?.[0];
+            const detailHref = getBookingDetailHref?.(review) ?? null;
             return (
               <article key={review.id} className="py-4 first:pt-0 last:pb-0 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -178,6 +186,18 @@ export function ProviderReviewsCard({
                         </span>
                       </a>
                     )}
+                  </div>
+                )}
+
+                {detailHref && (
+                  <div className="flex justify-end pt-1">
+                    <Link
+                      href={detailHref}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                    >
+                      <Eye className="size-4" />
+                      Chi tiết
+                    </Link>
                   </div>
                 )}
               </article>
