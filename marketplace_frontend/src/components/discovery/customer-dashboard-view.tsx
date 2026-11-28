@@ -1,6 +1,5 @@
 "use client";
 
-import { notifyComingSoon } from "@/components/header/header-nav-link";
 import { useCategories, useSearchServices } from "@/hooks/use-discovery";
 import type { ServiceListItem } from "@/types/discovery.types";
 import {
@@ -25,6 +24,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   Avatar,
@@ -528,14 +528,24 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                     >
                       Chi tiết dịch vụ
                     </button>
-                    <button
-                      type="button"
-                      onClick={notifyComingSoon}
-                      className="w-full py-2 px-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold text-center shadow-xs transition inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <span>Xem hồ sơ</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    {item.provider?.id ? (
+                      <Link
+                        href={`/providers/${item.provider.id}?serviceId=${item.id}`}
+                        className="w-full py-2 px-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold text-center shadow-xs transition inline-flex items-center justify-center gap-1"
+                      >
+                        <span>Xem hồ sơ</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full py-2 px-2 rounded-xl bg-muted text-muted-foreground text-xs font-semibold text-center inline-flex items-center justify-center gap-1 cursor-not-allowed"
+                      >
+                        <span>Xem hồ sơ</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

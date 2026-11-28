@@ -1,6 +1,5 @@
 "use client";
 
-import { notifyComingSoon } from "@/components/header/header-nav-link";
 import { useServiceDetail } from "@/hooks/use-discovery";
 import type { ServiceDetailItem } from "@/types/discovery.types";
 import {
@@ -194,14 +193,14 @@ export function ServiceDetailDialog({
                   </div>
                 </div>
                 {!hideBookingAction && activeService.provider?.id && (
-                  <button
-                    type="button"
-                    onClick={notifyComingSoon}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-primary/30 bg-background hover:bg-primary/5 text-primary text-xs font-semibold transition shrink-0 cursor-pointer"
+                  <Link
+                    href={`/providers/${activeService.provider.id}?serviceId=${activeService.id}`}
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-primary/30 bg-background hover:bg-primary/5 text-primary text-xs font-semibold transition shrink-0"
                   >
                     <span>Xem hồ sơ</span>
                     <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  </Link>
                 )}
               </div>
 

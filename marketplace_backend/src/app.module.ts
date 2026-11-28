@@ -20,6 +20,7 @@ import { SchedulingModule } from './app/scheduling/scheduling.module';
 import { GeocodingModule } from './app/geocoding/geocoding.module';
 import { BookingModule } from './app/booking/booking.module';
 import { ChatModule } from './app/chat/chat.module';
+import { NotificationModule } from './app/notification/notification.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 const envFile =
@@ -49,6 +50,7 @@ const envFile =
     GeocodingModule,
     BookingModule,
     ChatModule,
+    NotificationModule,
     ScheduleModule.forRoot(),
   ],
   providers: [
