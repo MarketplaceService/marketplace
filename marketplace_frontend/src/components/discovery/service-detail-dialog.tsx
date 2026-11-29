@@ -175,9 +175,25 @@ export function ServiceDetailDialog({
                       <span className="font-semibold text-foreground text-sm truncate">
                         {activeService.provider?.displayName}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-xs text-amber-500 font-bold shrink-0">
-                        <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                        <span>5.0</span>
+                      <span
+                        className={`inline-flex items-center gap-1 text-xs shrink-0 ${
+                          activeService.provider?.reviewCount > 0
+                            ? "text-amber-500 font-bold"
+                            : "text-muted-foreground font-medium"
+                        }`}
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            activeService.provider?.reviewCount > 0
+                              ? "fill-amber-500 text-amber-500"
+                              : "text-muted-foreground/70"
+                          }`}
+                        />
+                        <span>
+                          {activeService.provider?.reviewCount > 0
+                            ? `${activeService.provider.ratingAverage.toFixed(1)} (${activeService.provider.reviewCount})`
+                            : "Chưa có đánh giá"}
+                        </span>
                       </span>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
                         <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
