@@ -158,6 +158,7 @@ export interface BookingSummaryItem {
   };
   hasInspectionReport: boolean;
   inspectionSubmittedAt: string | null;
+  hasReview?: boolean;
   service: {
     id: string;
     title: string;
@@ -192,6 +193,24 @@ export interface BookingStatusHistoryItem {
   createdAt: string;
 }
 
+export interface BookingReviewItem {
+  id: string;
+  bookingId: string;
+  rating: number;
+  priceMatched: boolean;
+  comment: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CreateReviewPayload {
+  rating: number;
+  priceMatched: boolean;
+  comment?: string;
+}
+
+export type UpdateReviewPayload = CreateReviewPayload;
+
 export interface BookingDetail extends BookingSummaryItem {
   customerNote: string | null;
   cancelReason: string | null;
@@ -204,6 +223,8 @@ export interface BookingDetail extends BookingSummaryItem {
   serviceAddressSnapshot: BookingAddressSnapshot;
   inspectionImages: BookingInspectionData | null;
   hasRequiredInspection: boolean;
+  canReview: boolean;
+  review: BookingReviewItem | null;
   payments: BookingPaymentSummary[];
   statusHistories: BookingStatusHistoryItem[];
 }
@@ -213,7 +234,8 @@ export type CustomerBookingTab =
   | "pending"
   | "active"
   | "completed"
-  | "cancelled";
+  | "cancelled"
+  | "unreviewed";
 
 export interface MyBookingsResponse {
   counts: Record<CustomerBookingTab, number>;

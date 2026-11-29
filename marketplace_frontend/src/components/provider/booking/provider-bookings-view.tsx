@@ -4,6 +4,8 @@ import {
   BookingStatusBadge,
   PaymentStatusBadge,
 } from "@/components/booking/booking-status-badge";
+import { ProviderRadarCard } from "@/components/providers/provider-radar-card";
+import { ProviderReviewsCard } from "@/components/providers/provider-reviews-card";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +18,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCancelBooking } from "@/hooks/use-bookings";
+import {
+  useMyProviderProfile,
+  useProviderRadar,
+  useProviderReviews,
+} from "@/hooks/use-provider";
 import {
   useConfirmBooking,
   useProviderBookings,
@@ -48,6 +55,8 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 
+type ProviderViewTab = ProviderBookingTab | "reviews";
+
 const TABS: { key: ProviderBookingTab; label: string; countKey: keyof NonNullable<ReturnType<typeof useProviderBookings>["data"]>["counts"] }[] = [
   { key: "all", label: "Tất cả", countKey: "all" },
   { key: "pending", label: "Chờ xác nhận", countKey: "pending" },
@@ -59,9 +68,10 @@ const TABS: { key: ProviderBookingTab; label: string; countKey: keyof NonNullabl
 ];
 
 export function ProviderBookingsView() {
-  const [tab, setTab] = useState<ProviderBookingTab>("all");
+  const [tab, setTab] = useState<ProviderViewTab>("all");
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
+  const [reviewsPage, setReviewsPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [reasonModal, setReasonModal] = useState<{
@@ -71,12 +81,22 @@ export function ProviderBookingsView() {
   const [reasonText, setReasonText] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
 
+  const isReviewsTab = tab === "reviews";
+
   const { data, isLoading, isError, refetch } = useProviderBookings({
-    tab,
+    tab: isReviewsTab ? "all" : tab,
     date: dateFilter || undefined,
     page,
     limit: 10,
   });
+
+  const { data: myProfile, isLoading: myProfileLoading } = useMyProviderProfile();
+  const providerId = myProfile?.profile?.id ?? "";
+  const { data: radar, isLoading: radarLoading } = useProviderRadar(providerId);
+  const { data: reviewsData, isLoading: reviewsLoading } = useProviderReviews(
+    isReviewsTab ? providerId : "",
+    { page: reviewsPage, limit: 10 },
+  );
 
   const { mutate: confirmBooking, isPending: isConfirming } = useConfirmBooking();
   const { mutate: rejectBooking, isPending: isRejecting } = useRejectBooking();
@@ -141,43 +161,45 @@ export function ProviderBookingsView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Label htmlFor="provider-booking-date" className="text-xs text-muted-foreground whitespace-nowrap">
-            Lọc ngày:
-          </Label>
-          <Input
-            id="provider-booking-date"
-            type="date"
-            value={dateFilter}
-            onChange={(e) => {
-              setDateFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-44 h-11"
-          />
-          {dateFilter && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setDateFilter("");
+        {!isReviewsTab && (
+          <div className="flex items-center gap-2">
+            <Label htmlFor="provider-booking-date" className="text-xs text-muted-foreground whitespace-nowrap">
+              Lọc ngày:
+            </Label>
+            <Input
+              id="provider-booking-date"
+              type="date"
+              value={dateFilter}
+              onChange={(e) => {
+                setDateFilter(e.target.value);
                 setPage(1);
               }}
-              aria-label="Xóa lọc ngày"
-              className="min-h-[44px] min-w-[44px]"
-            >
-              <X className="size-4" />
-            </Button>
-          )}
-        </div>
+              className="w-44 h-11"
+            />
+            {dateFilter && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setDateFilter("");
+                  setPage(1);
+                }}
+                aria-label="Xóa lọc ngày"
+                className="min-h-[44px] min-w-[44px]"
+              >
+                <X className="size-4" />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Tabs lọc */}
       <div
         role="tablist"
         aria-label="Bộ lọc trạng thái đơn đặt lịch"
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="flex flex-wrap items-center gap-1.5 sm:gap-2"
       >
         {TABS.map((item) => {
           const isActive = tab === item.key;
@@ -193,7 +215,7 @@ export function ProviderBookingsView() {
                 setPage(1);
               }}
               className={cn(
-                "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                "inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
                 isActive
                   ? "border-primary bg-primary text-primary-foreground shadow-xs"
                   : "border-border bg-card text-foreground hover:bg-muted",
@@ -203,7 +225,7 @@ export function ProviderBookingsView() {
               {count !== undefined && (
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-semibold",
+                    "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
                     isActive
                       ? "bg-primary-foreground/20 text-primary-foreground"
                       : "bg-muted text-muted-foreground",
@@ -215,10 +237,61 @@ export function ProviderBookingsView() {
             </button>
           );
         })}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isReviewsTab}
+          onClick={() => {
+            setTab("reviews");
+            setReviewsPage(1);
+          }}
+          className={cn(
+            "inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+            isReviewsTab
+              ? "border-primary bg-primary text-primary-foreground shadow-xs"
+              : "border-border bg-card text-foreground hover:bg-muted",
+          )}
+        >
+          <span>Đánh giá của khách hàng</span>
+          {radar?.reviewCount !== undefined && (
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                isReviewsTab
+                  ? "bg-primary-foreground/20 text-primary-foreground"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {radar.reviewCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Danh sách đơn */}
-      {isLoading ? (
+      {/* Nội dung tab Đánh giá hoặc Danh sách đơn */}
+      {isReviewsTab ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <section className="lg:col-span-5">
+            <ProviderRadarCard
+              radar={radar}
+              isLoading={myProfileLoading || radarLoading}
+            />
+          </section>
+          <section className="lg:col-span-7">
+            <ProviderReviewsCard
+              data={reviewsData}
+              isLoading={myProfileLoading || reviewsLoading}
+              page={reviewsPage}
+              onPageChange={setReviewsPage}
+              getBookingDetailHref={(review) =>
+                review.bookingId
+                  ? `/provider/bookings/${review.bookingId}`
+                  : null
+              }
+            />
+          </section>
+        </div>
+      ) : isLoading ? (
         <div className="space-y-4">
           {Array.from({ length: 3 }, (_, i) => (
             <div
@@ -404,7 +477,7 @@ export function ProviderBookingsView() {
         </div>
       )}
 
-      {totalPages > 1 && (
+      {!isReviewsTab && totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-border pt-4">
           <p className="text-sm text-muted-foreground">
             Trang <strong className="text-foreground">{page}</strong> / {totalPages}
