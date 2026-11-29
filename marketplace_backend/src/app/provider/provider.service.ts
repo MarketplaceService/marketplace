@@ -3,8 +3,10 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { NotificationService } from 'src/app/notification/notification.service';
 import { ReviewService } from 'src/app/review/review.service';
 import { StorageService } from 'src/app/storage/storage.service';
 import { User } from 'src/app/user/entities/user.entity';
@@ -23,6 +25,7 @@ import { PROVIDER_DOCUMENT_EXTENSIONS } from './provider-document-upload';
 import { Service } from 'src/app/service/entities/service.entity';
 import { ServiceCategory } from 'src/app/service/entities/service-category.entity';
 import { PriceUnit } from 'src/shared/types/price-unit.enum';
+import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 
 function calculateHaversineKm(
@@ -60,6 +63,7 @@ export class ProviderService {
     private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly storageService: StorageService,
+    @Optional() private readonly notificationService?: NotificationService,
     private readonly reviewService: ReviewService,
   ) {}
 
@@ -691,6 +695,17 @@ export class ProviderService {
         );
     });
 
+    if (this.notificationService) {
+      await this.notificationService.createNotification({
+        userId: profile.userId,
+        title: 'Hồ sơ thợ đã được phê duyệt',
+        body: 'Chúc mừng! Hồ sơ đối tác của bạn đã được Admin duyệt. Bạn đã có thể bật trạng thái sẵn sàng nhận việc.',
+        type: NotificationType.SYSTEM,
+        referenceType: 'PROVIDER_PROFILE',
+        referenceId: profile.id,
+      });
+    }
+
     return this.getDetailForAdmin(providerId);
   }
 
@@ -712,6 +727,18 @@ export class ProviderService {
     profile.rejectionReason = reason;
 
     await this.profileRepo.save(profile);
+
+    if (this.notificationService) {
+      await this.notificationService.createNotification({
+        userId: profile.userId,
+        title: 'Hồ sơ thợ bị từ chối',
+        body: `Hồ sơ đăng ký đối tác chưa đạt yêu cầu. Lý do: ${reason}`,
+        type: NotificationType.SYSTEM,
+        referenceType: 'PROVIDER_PROFILE',
+        referenceId: profile.id,
+      });
+    }
+
     return this.getDetailForAdmin(providerId);
   }
 }

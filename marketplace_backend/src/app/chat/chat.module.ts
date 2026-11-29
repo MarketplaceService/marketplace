@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Booking } from '../booking/entities/booking.entity';
 import { ProviderProfile } from '../provider/entities/provider-profile.entity';
 import { StorageModule } from '../storage/storage.module';
+import { NotificationModule } from '../notification/notification.module';
 import { User } from '../user/entities/user.entity';
 import { ChatController } from './chat.controller';
 import { ChatGateway } from './chat.gateway';
@@ -23,6 +24,7 @@ import { Message } from './entities/message.entity';
       User,
     ]),
     StorageModule,
+    NotificationModule,
   ],
   controllers: [ChatController],
   providers: [ChatRealtimePublisher, ChatService, ChatGateway],

@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Booking } from 'src/app/booking/entities/booking.entity';
+import { NotificationService } from 'src/app/notification/notification.service';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
 import { StorageService } from 'src/app/storage/storage.service';
 import { User } from 'src/app/user/entities/user.entity';
@@ -11,6 +12,7 @@ import {
 } from 'src/shared/helpers/api-i18n';
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { MessageType } from 'src/shared/types/message-type.enum';
+import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
 import { toVnIsoString } from 'src/shared/utils/vn-time';
 import { DataSource, In, Repository } from 'typeorm';
@@ -127,6 +129,7 @@ export class ChatService {
     private readonly userRepo: Repository<User>,
     private readonly storageService: StorageService,
     private readonly realtimePublisher: ChatRealtimePublisher,
+    @Optional() private readonly notificationService?: NotificationService,
   ) {}
 
   async createOrGetConversation(
@@ -711,6 +714,27 @@ export class ChatService {
       serialized,
       input.clientTempId,
     );
+
+    if (this.notificationService && input.messageType !== MessageType.SYSTEM) {
+      const preview =
+        input.messageType === MessageType.IMAGE
+          ? 'Đã gửi một hình ảnh'
+          : input.content.length > 120
+            ? `${input.content.slice(0, 117)}...`
+            : input.content;
+
+      for (const uid of input.participantUserIds) {
+        if (uid === input.senderId) continue;
+        await this.notificationService.createNotification({
+          userId: uid,
+          title: `Tin nhắn mới từ ${serialized.senderName}`,
+          body: preview,
+          type: NotificationType.MESSAGE,
+          referenceType: 'CONVERSATION',
+          referenceId: input.conversationId,
+        });
+      }
+    }
 
     return serialized;
   }

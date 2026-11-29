@@ -95,6 +95,8 @@ const messages: Record<string, string> = {
   'errors.chat.invalidCursor': 'Con trỏ phân trang tin nhắn không hợp lệ',
   'errors.chat.invalidImage':
     'Ảnh gửi trong tin nhắn phải là định dạng JPG, PNG hoặc WebP và tối đa 5MB',
+  'errors.notification.notFound': 'Không tìm thấy thông báo',
+  'errors.notification.forbidden': 'Bạn không có quyền truy cập thông báo này',
 };
 
 export function translateApiMessage(key: string) {

@@ -9,6 +9,7 @@ import { Service } from '../service/entities/service.entity';
 import { StorageModule } from '../storage/storage.module';
 import { ReviewModule } from '../review/review.module';
 import { ChatModule } from '../chat/chat.module';
+import { NotificationModule } from '../notification/notification.module';
 import { BookingPaymentPort, NoopPaymentPort } from './booking-payment.port';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
@@ -31,6 +32,7 @@ import { ProviderBookingController } from './provider-booking.controller';
     StorageModule,
     ReviewModule,
     ChatModule,
+    NotificationModule,
   ],
   controllers: [BookingController, ProviderBookingController],
   providers: [
