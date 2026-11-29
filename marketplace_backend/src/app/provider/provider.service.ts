@@ -63,8 +63,8 @@ export class ProviderService {
     private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly storageService: StorageService,
-    @Optional() private readonly notificationService?: NotificationService,
     private readonly reviewService: ReviewService,
+    @Optional() private readonly notificationService?: NotificationService,
   ) {}
 
   private getDocumentPrefix(userId: string): string {
