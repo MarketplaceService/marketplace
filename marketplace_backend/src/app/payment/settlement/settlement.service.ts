@@ -1,0 +1,414 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
+import { Booking } from 'src/app/booking/entities/booking.entity';
+import {
+  apiConflict,
+  apiForbidden,
+  apiNotFound,
+} from 'src/shared/helpers/api-i18n';
+import { BookingStatus } from 'src/shared/types/booking-status.enum';
+import { PaymentMethod } from 'src/shared/types/payment-method.enum';
+import { PaymentMode } from 'src/shared/types/payment-mode.enum';
+import { PaymentStatus } from 'src/shared/types/payment-status.enum';
+import { ProviderSettlementStatus } from 'src/shared/types/provider-settlement-status.enum';
+import { RefundRequestStatus } from 'src/shared/types/refund-request-status.enum';
+import { getPgDriverErrorCode } from 'src/shared/utils/pg-error';
+import { toVnIsoString } from 'src/shared/utils/vn-time';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { PaymentRefund } from '../entities/payment-refund.entity';
+import { Payment } from '../entities/payment.entity';
+import { ProviderSettlement } from '../entities/provider-settlement.entity';
+import type { PaymentActor } from '../payment.service';
+
+// Yêu cầu hoàn tiền đang mở hoặc đã chấp thuận thì không quyết toán (BR11)
+const BLOCKING_REFUND_STATUSES = [
+  RefundRequestStatus.REQUESTED,
+  RefundRequestStatus.APPROVED_SIMULATED,
+];
+
+// Thời điểm đơn hoàn tất, giống cách ví thợ tính
+const COMPLETED_AT_EXPR = `COALESCE((SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
+
+export interface EligibleSettlementView {
+  bookingId: string;
+  bookingCode: string;
+  providerId: string;
+  providerName: string | null;
+  customerName: string | null;
+  serviceTitle: string;
+  completedAt: string;
+  paymentId: string;
+  /** MVP: thợ nhận 100% số tiền khách đã trả, chưa tính hoa hồng */
+  amount: number;
+  paymentMode: PaymentMode;
+  paidAt: string | null;
+}
+
+export interface SettlementView {
+  id: string;
+  bookingId: string;
+  bookingCode: string;
+  providerId: string;
+  providerName: string | null;
+  paymentId: string;
+  amount: number;
+  paymentMode: PaymentMode;
+  status: ProviderSettlementStatus;
+  /** Luôn true: chỉ là ghi nhận, không có tiền nào được chuyển cho thợ */
+  isSimulated: true;
+  recordedByName: string | null;
+  recordedAt: string;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export type ProviderSettlementState =
+  | 'recorded_simulated'
+  | 'awaiting_admin'
+  | 'refund_blocked'
+  | 'not_completed'
+  | 'cash_direct'
+  | 'not_applicable';
+
+export interface ProviderSettlementInfo {
+  state: ProviderSettlementState;
+  settlement: SettlementView | null;
+  message: string;
+}
+
+const PROVIDER_STATE_MESSAGES: Record<ProviderSettlementState, string> = {
+  recorded_simulated:
+    'Admin đã ghi nhận quyết toán (mô phỏng). Chưa có khoản chuyển khoản thật nào tới bạn.',
+  awaiting_admin:
+    'Đơn đủ điều kiện, đang chờ admin ghi nhận quyết toán (mô phỏng).',
+  refund_blocked:
+    'Khách có yêu cầu hoàn tiền đang xét hoặc đã được chấp thuận nên đơn chưa được quyết toán.',
+  not_completed: 'Đơn chưa hoàn tất nên chưa quyết toán.',
+  cash_direct:
+    'Đơn trả tiền mặt: bạn nhận tiền trực tiếp từ khách lúc nghiệm thu, không quyết toán qua hệ thống.',
+  not_applicable: 'Đơn không có khoản thanh toán online nào để quyết toán.',
+};
+
+function pageOf(query: { page?: number; limit?: number }) {
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
+  return { page, limit, skip: (page - 1) * limit };
+}
+
+/**
+ * Quyết toán cho thợ (S34.7), chỉ là ghi nhận mô phỏng: không gọi PayOS Payout, không chuyển khoản.
+ * Ở app này chỉ khách mới chuyển được đơn sang COMPLETED (nghiệm thu), nên COMPLETED đã bao gồm
+ * "khách xác nhận hoàn thành" và đơn đủ điều kiện ngay, không cần chờ 24 giờ.
+ */
+@Injectable()
+export class SettlementService {
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(ProviderSettlement)
+    private readonly settlementRepo: Repository<ProviderSettlement>,
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
+    @InjectRepository(Payment)
+    private readonly paymentRepo: Repository<Payment>,
+    @InjectRepository(PaymentRefund)
+    private readonly refundRepo: Repository<PaymentRefund>,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(SettlementService.name);
+  }
+
+  /**
+   * Đơn đủ điều kiện: đã hoàn tất, có khoản thu online được tính cho đơn, không có yêu cầu hoàn tiền
+   * đang mở hay đã chấp thuận, và chưa quyết toán.
+   */
+  async listEligible(query: {
+    page?: number;
+    limit?: number;
+  }): Promise<Paginated<EligibleSettlementView>> {
+    const { page, limit, skip } = pageOf(query);
+
+    const qb = this.bookingRepo
+      .createQueryBuilder('booking')
+      .innerJoin(
+        Payment,
+        'payment',
+        'payment.booking_id = booking.id AND payment.status = :paid AND payment.payment_method = :online AND payment.manual_review_required = false',
+        { paid: PaymentStatus.COMPLETED, online: PaymentMethod.PAYOS },
+      )
+      .leftJoin('booking.provider', 'provider')
+      .leftJoin('booking.customer', 'customer')
+      .where('booking.status = :completed', {
+        completed: BookingStatus.COMPLETED,
+      })
+      .andWhere(
+        'NOT EXISTS (SELECT 1 FROM provider_settlement s WHERE s.booking_id = booking.id)',
+      )
+      .andWhere(
+        'NOT EXISTS (SELECT 1 FROM payment_refund r WHERE r.booking_id = booking.id AND r.status IN (:...blocking))',
+        { blocking: BLOCKING_REFUND_STATUSES },
+      );
+
+    const total = await qb.clone().getCount();
+    const rows = await qb
+      .select([
+        'booking.id AS booking_id',
+        'booking.booking_code AS booking_code',
+        'booking.provider_id AS provider_id',
+        'booking.service_title_snapshot AS service_title',
+        'provider.display_name AS provider_name',
+        'customer.name AS customer_name',
+        'payment.id AS payment_id',
+        'payment.amount AS amount',
+        'payment.mode AS payment_mode',
+        'payment.paid_at AS paid_at',
+      ])
+      .addSelect(COMPLETED_AT_EXPR, 'completed_at')
+      .orderBy('completed_at', 'ASC')
+      .offset(skip)
+      .limit(limit)
+      .getRawMany<{
+        booking_id: string;
+        booking_code: string;
+        provider_id: string;
+        service_title: string;
+        provider_name: string | null;
+        customer_name: string | null;
+        payment_id: string;
+        amount: string;
+        payment_mode: PaymentMode;
+        paid_at: Date | null;
+        completed_at: Date;
+      }>();
+
+    return {
+      items: rows.map((row) => ({
+        bookingId: row.booking_id,
+        bookingCode: row.booking_code,
+        providerId: row.provider_id,
+        providerName: row.provider_name,
+        customerName: row.customer_name,
+        serviceTitle: row.service_title,
+        completedAt: toVnIsoString(new Date(row.completed_at)),
+        paymentId: row.payment_id,
+        amount: Number(row.amount),
+        paymentMode: row.payment_mode,
+        paidAt: row.paid_at ? toVnIsoString(new Date(row.paid_at)) : null,
+      })),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  async listRecorded(query: {
+    page?: number;
+    limit?: number;
+  }): Promise<Paginated<SettlementView>> {
+    const { page, limit, skip } = pageOf(query);
+    const [rows, total] = await this.settlementRepo.findAndCount({
+      relations: {
+        booking: true,
+        provider: true,
+        payment: true,
+        recordedByUser: true,
+      },
+      order: { createdAt: 'DESC' },
+      skip,
+      take: limit,
+    });
+    return {
+      items: rows.map((row) => this.toView(row)),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  /**
+   * Admin ghi nhận quyết toán mô phỏng. Khóa đơn trước (giống duyệt hoàn tiền) để quyết toán và hoàn
+   * tiền không cùng được chốt (T14); unique trên booking_id chặn ghi hai lần (T15).
+   */
+  async recordSimulated(
+    bookingId: string,
+    admin: PaymentActor,
+  ): Promise<SettlementView> {
+    let createdId: string;
+    try {
+      createdId = await this.dataSource.transaction(async (manager) => {
+        const booking = await this.lockBooking(manager, bookingId);
+        if (!booking) {
+          apiNotFound('errors.booking.notFound');
+        }
+        if (booking.status !== BookingStatus.COMPLETED) {
+          apiConflict('errors.settlement.bookingNotCompleted');
+        }
+
+        const payment = await manager.getRepository(Payment).findOne({
+          where: {
+            bookingId,
+            status: PaymentStatus.COMPLETED,
+            paymentMethod: PaymentMethod.PAYOS,
+            manualReviewRequired: false,
+          },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!payment) {
+          apiConflict('errors.settlement.noPaidPayment');
+        }
+
+        const blockingRefund = await manager
+          .getRepository(PaymentRefund)
+          .exists({
+            where: { bookingId, status: In(BLOCKING_REFUND_STATUSES) },
+          });
+        if (blockingRefund) {
+          apiConflict('errors.settlement.refundOpen');
+        }
+
+        const repo = manager.getRepository(ProviderSettlement);
+        if (await repo.exists({ where: { bookingId } })) {
+          apiConflict('errors.settlement.alreadyRecorded');
+        }
+
+        const saved = await repo.save(
+          repo.create({
+            bookingId,
+            providerId: booking.providerId,
+            paymentId: payment.id,
+            amount: Number(payment.amount),
+            status: ProviderSettlementStatus.RECORDED_SIMULATED,
+            recordedBy: admin.id,
+            isSimulated: true,
+          }),
+        );
+        return saved.id;
+      });
+    } catch (error) {
+      if (getPgDriverErrorCode(error) === '23505') {
+        apiConflict('errors.settlement.alreadyRecorded');
+      }
+      throw error;
+    }
+
+    this.logger.info({
+      msg: 'settlement.recorded',
+      bookingId,
+      settlementId: createdId,
+      realTransfer: false,
+    });
+    const row = await this.settlementRepo.findOne({
+      where: { id: createdId },
+      relations: {
+        booking: true,
+        provider: true,
+        payment: true,
+        recordedByUser: true,
+      },
+    });
+    if (!row) {
+      apiNotFound('errors.booking.notFound');
+    }
+    return this.toView(row);
+  }
+
+  /** Thợ xem trạng thái quyết toán của đơn mình, không bao giờ hiện là "đã chuyển khoản" */
+  async getForProvider(
+    bookingId: string,
+    actor: PaymentActor,
+  ): Promise<ProviderSettlementInfo> {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { provider: true },
+      select: {
+        id: true,
+        status: true,
+        provider: { id: true, userId: true },
+      },
+    });
+    if (!booking) {
+      apiNotFound('errors.booking.notFound');
+    }
+    if (booking.provider?.userId !== actor.id) {
+      apiForbidden('errors.booking.forbidden');
+    }
+
+    const settlement = await this.settlementRepo.findOne({
+      where: { bookingId },
+      relations: {
+        booking: true,
+        provider: true,
+        payment: true,
+        recordedByUser: true,
+      },
+    });
+    if (settlement) {
+      return this.providerInfo('recorded_simulated', this.toView(settlement));
+    }
+    if (booking.status !== BookingStatus.COMPLETED) {
+      return this.providerInfo('not_completed');
+    }
+
+    const payments = await this.paymentRepo.find({
+      where: {
+        bookingId,
+        status: PaymentStatus.COMPLETED,
+        manualReviewRequired: false,
+      },
+      select: { id: true, paymentMethod: true },
+    });
+    if (payments.some((p) => p.paymentMethod === PaymentMethod.COD)) {
+      return this.providerInfo('cash_direct');
+    }
+    if (!payments.some((p) => p.paymentMethod === PaymentMethod.PAYOS)) {
+      return this.providerInfo('not_applicable');
+    }
+
+    const blocked = await this.refundRepo.exists({
+      where: { bookingId, status: In(BLOCKING_REFUND_STATUSES) },
+    });
+    return this.providerInfo(blocked ? 'refund_blocked' : 'awaiting_admin');
+  }
+
+  private providerInfo(
+    state: ProviderSettlementState,
+    settlement: SettlementView | null = null,
+  ): ProviderSettlementInfo {
+    return { state, settlement, message: PROVIDER_STATE_MESSAGES[state] };
+  }
+
+  private toView(row: ProviderSettlement): SettlementView {
+    return {
+      id: row.id,
+      bookingId: row.bookingId,
+      bookingCode: row.booking?.bookingCode ?? '',
+      providerId: row.providerId,
+      providerName: row.provider?.displayName ?? null,
+      paymentId: row.paymentId,
+      amount: Number(row.amount),
+      paymentMode: row.payment?.mode ?? PaymentMode.PAYOS_LIVE,
+      status: row.status,
+      isSimulated: true,
+      recordedByName: row.recordedByUser?.name ?? null,
+      recordedAt: toVnIsoString(row.createdAt),
+    };
+  }
+
+  private lockBooking(
+    manager: EntityManager,
+    bookingId: string,
+  ): Promise<Booking | null> {
+    return manager.getRepository(Booking).findOne({
+      where: { id: bookingId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+}

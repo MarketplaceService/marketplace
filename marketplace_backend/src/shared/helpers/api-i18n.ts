@@ -82,7 +82,8 @@ const messages: Record<string, string> = {
     'Bạn không có quyền thực hiện thao tác này trên giao dịch thanh toán',
   'errors.payment.methodUnsupported':
     'Phương thức thanh toán này chưa được hỗ trợ',
-  'errors.payment.payosNotConfigured': 'Chưa cấu hình cổng thanh toán PayOS',
+  'errors.payment.payosNotConfigured':
+    'Chưa cấu hình PayOS: PAYMENT_MODE=PAYOS_LIVE cần PAYOS_CLIENT_ID, PAYOS_API_KEY và PAYOS_CHECKSUM_KEY',
   'errors.payment.gatewayFailed':
     'Cổng thanh toán PayOS đang gặp lỗi, vui lòng thử lại sau',
   'errors.payment.invalidWebhook': 'Dữ liệu webhook không hợp lệ',
@@ -93,7 +94,38 @@ const messages: Record<string, string> = {
   'errors.payment.processing':
     'Giao dịch đang được ngân hàng xử lý, vui lòng đợi trong giây lát',
   'errors.payment.unpaid':
-    'Đơn chưa được thanh toán. Hãy thanh toán qua PayOS hoặc đổi sang tiền mặt trước khi nghiệm thu',
+    'Đơn chưa được thanh toán. Hãy thanh toán online hoặc đổi sang tiền mặt trước khi nghiệm thu',
+  'errors.payment.bookingNotConfirmed':
+    'Thợ chưa xác nhận đơn. Bạn chỉ thanh toán hoặc đổi phương thức sau khi thợ nhận đơn',
+  'errors.payment.prepaidRequired':
+    'Khách chưa thanh toán đơn trả trước này nên chưa thể bắt đầu làm',
+  'errors.payment.reconcilePending':
+    'Chưa xác minh được link PayOS trước đó. Vui lòng thử lại sau ít phút',
+  'errors.payment.demoDisabled':
+    'Máy chủ không chạy chế độ DEMO nên không mô phỏng được thanh toán',
+  'errors.payment.demoOnly':
+    'Chỉ giao dịch online ở chế độ DEMO mới được mô phỏng kết quả',
+  'errors.payment.notPayable': 'Giao dịch này không còn chờ thanh toán',
+  'errors.payment.checkoutExpired':
+    'Phiên thanh toán đã hết hạn, hãy tạo lần thanh toán mới',
+  'errors.refund.notFound': 'Không tìm thấy yêu cầu hoàn tiền',
+  'errors.refund.forbidden':
+    'Bạn không có quyền thực hiện thao tác này với yêu cầu hoàn tiền',
+  'errors.refund.bookingNotEligible':
+    'Chỉ gửi yêu cầu hoàn tiền khi đơn đã hoàn tất hoặc đã bị hủy',
+  'errors.refund.noPaidPayment':
+    'Đơn không có khoản thanh toán online đã thu để hoàn (đơn tiền mặt trả trực tiếp cho thợ)',
+  'errors.refund.alreadyOpen':
+    'Đơn đã có một yêu cầu hoàn tiền đang chờ xét duyệt',
+  'errors.refund.alreadyReviewed': 'Yêu cầu hoàn tiền này đã được xét duyệt',
+  'errors.refund.settlementRecorded':
+    'Đơn đã được ghi nhận quyết toán cho thợ. Hoàn tiền sau quyết toán nằm ngoài phạm vi demo, admin cần xử lý riêng',
+  'errors.settlement.bookingNotCompleted': 'Chỉ quyết toán đơn đã hoàn tất',
+  'errors.settlement.noPaidPayment':
+    'Đơn không có khoản thanh toán online đã thu để quyết toán',
+  'errors.settlement.refundOpen':
+    'Đơn đang có yêu cầu hoàn tiền chưa giải quyết hoặc đã được chấp thuận',
+  'errors.settlement.alreadyRecorded': 'Đơn này đã được ghi nhận quyết toán',
 };
 
 export function translateApiMessage(key: string) {

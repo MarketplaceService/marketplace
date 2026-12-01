@@ -4,9 +4,11 @@
 // PayOS gửi thử một payload mẫu (orderCode 123) tới URL này và chỉ chấp nhận khi URL trả mã 2xx,
 // nên backend phải đang chạy và URL phải truy cập được từ Internet (ví dụ qua ngrok).
 // Mỗi kênh chỉ có một webhook URL: lệnh này thay URL cũ của kênh nếu đã có.
-// Script không in khóa, số tài khoản hay tên chủ tài khoản ra màn hình.
+// Dùng SDK chính thức @payos/node. Script không in khóa, số tài khoản hay tên chủ tài khoản ra màn hình.
 
-const PAYOS_CONFIRM_WEBHOOK_URL = 'https://api-merchant.payos.vn/confirm-webhook';
+import payosPackage from '@payos/node';
+
+const { PayOS } = payosPackage;
 
 function fail(message) {
   console.error(message);
@@ -32,31 +34,25 @@ if (parsed.protocol !== 'https:') {
 
 const clientId = process.env.PAYOS_CLIENT_ID?.trim();
 const apiKey = process.env.PAYOS_API_KEY?.trim();
-if (!clientId || !apiKey) {
-  fail('Thiếu PAYOS_CLIENT_ID hoặc PAYOS_API_KEY trong .env.dev');
+const checksumKey = process.env.PAYOS_CHECKSUM_KEY?.trim();
+if (!clientId || !apiKey || !checksumKey) {
+  fail('Thiếu PAYOS_CLIENT_ID, PAYOS_API_KEY hoặc PAYOS_CHECKSUM_KEY trong .env.dev');
 }
 
-let response;
+const client = new PayOS({
+  clientId,
+  apiKey,
+  checksumKey,
+  timeout: 30_000,
+  maxRetries: 0,
+  logLevel: 'off',
+});
+
 try {
-  response = await fetch(PAYOS_CONFIRM_WEBHOOK_URL, {
-    method: 'POST',
-    headers: {
-      'x-client-id': clientId,
-      'x-api-key': apiKey,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ webhookUrl }),
-    signal: AbortSignal.timeout(30_000),
-  });
+  const result = await client.webhooks.confirm(webhookUrl);
+  console.log(`Đã đặt webhook cho kênh PayOS: ${result?.webhookUrl ?? webhookUrl}`);
 } catch (error) {
-  fail(`Không gọi được PayOS: ${error instanceof Error ? error.message : error}`);
-}
-
-const body = await response.json().catch(() => null);
-if (!response.ok || body?.code !== '00') {
   fail(
-    `PayOS không chấp nhận URL (HTTP ${response.status}, mã ${body?.code ?? 'không có'}): ${body?.desc ?? 'không rõ lý do'}`,
+    `PayOS không chấp nhận URL: ${error instanceof Error ? error.message : String(error)}`,
   );
 }
-
-console.log(`Đã đặt webhook cho kênh PayOS: ${body.data?.webhookUrl ?? webhookUrl}`);

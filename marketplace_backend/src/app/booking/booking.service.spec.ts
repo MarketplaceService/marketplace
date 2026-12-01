@@ -35,9 +35,9 @@ describe('BookingService', () => {
   const slotDow = dayOfWeekOf(tomorrow);
 
   let initPaymentMock: jest.Mock;
-  let activatePaymentMock: jest.Mock;
+  let assertReadyToStartMock: jest.Mock;
   let markCompletedMock: jest.Mock;
-  let cancelOrRefundMock: jest.Mock;
+  let cancelPendingPaymentsMock: jest.Mock;
   let releaseGatewayLinksMock: jest.Mock;
   let mockPaymentPort: BookingPaymentPort;
   let bookingRepo: { findOne: jest.Mock; createQueryBuilder?: jest.Mock };
@@ -101,15 +101,15 @@ describe('BookingService', () => {
 
   beforeEach(() => {
     initPaymentMock = jest.fn().mockResolvedValue(null);
-    activatePaymentMock = jest.fn().mockResolvedValue(null);
+    assertReadyToStartMock = jest.fn().mockResolvedValue(undefined);
     markCompletedMock = jest.fn().mockResolvedValue(null);
-    cancelOrRefundMock = jest.fn().mockResolvedValue(null);
+    cancelPendingPaymentsMock = jest.fn().mockResolvedValue(null);
     releaseGatewayLinksMock = jest.fn().mockResolvedValue(undefined);
     mockPaymentPort = {
       initPayment: initPaymentMock,
-      activatePayment: activatePaymentMock,
+      assertReadyToStart: assertReadyToStartMock,
       markCompletedOnAcceptance: markCompletedMock,
-      cancelOrRefund: cancelOrRefundMock,
+      cancelPendingPayments: cancelPendingPaymentsMock,
       releaseGatewayLinks: releaseGatewayLinksMock,
       findByBookingId: jest.fn().mockResolvedValue([]),
       findLatestByBookingIds: jest.fn().mockResolvedValue(new Map()),
@@ -253,20 +253,7 @@ describe('BookingService', () => {
     );
   });
 
-  it('gọi initPayment trong transaction rồi activatePayment sau khi commit khi createBooking thành công', async () => {
-    let committed = false;
-    dataSource.transaction.mockImplementationOnce(
-      async (cb: (m: unknown) => Promise<unknown>) => {
-        const result = await cb(dataSource.manager);
-        committed = true;
-        return result;
-      },
-    );
-    activatePaymentMock.mockImplementationOnce(() => {
-      expect(committed).toBe(true);
-      return Promise.resolve(null);
-    });
-
+  it('gọi initPayment trong transaction khi tạo đơn, chưa mở thanh toán ở cổng (BR01)', async () => {
     const result = await service.createBooking(CUSTOMER_ID, {
       serviceId: SERVICE_ID,
       addressId: ADDRESS_ID,
@@ -284,8 +271,33 @@ describe('BookingService', () => {
         paymentMethod: PaymentMethod.PAYOS,
       }),
     );
-    expect(activatePaymentMock).toHaveBeenCalledTimes(1);
-    expect(activatePaymentMock).toHaveBeenCalledWith(BOOKING_ID);
+    expect(releaseGatewayLinksMock).not.toHaveBeenCalled();
+  });
+
+  it('thợ bắt đầu làm: kiểm tra thanh toán trong transaction, chưa trả thì không đổi trạng thái (T11)', async () => {
+    bookingRepoInTx.findOne.mockResolvedValue({
+      id: BOOKING_ID,
+      customerId: CUSTOMER_ID,
+      providerId: PROVIDER_ID,
+      status: BookingStatus.CONFIRMED,
+    });
+    assertReadyToStartMock.mockRejectedValueOnce(
+      new ConflictException('chưa thanh toán'),
+    );
+
+    await expect(
+      service.startBooking(PROVIDER_USER_ID, BOOKING_ID),
+    ).rejects.toThrow(ConflictException);
+    expect(assertReadyToStartMock).toHaveBeenCalledWith(
+      expect.anything(),
+      BOOKING_ID,
+    );
+    expect(bookingRepoInTx.save).not.toHaveBeenCalled();
+
+    await service.startBooking(PROVIDER_USER_ID, BOOKING_ID);
+    expect(bookingRepoInTx.save).toHaveBeenCalledWith(
+      expect.objectContaining({ status: BookingStatus.IN_PROGRESS }),
+    );
   });
 
   it('chặn 409 Conflict khi thợ đang tắt trạng thái nhận việc (isOnline = false)', async () => {
@@ -367,7 +379,7 @@ describe('BookingService', () => {
     expect(markCompletedMock).not.toHaveBeenCalled();
   });
 
-  it('gọi bookingPaymentPort.cancelOrRefund khi hủy hoặc từ chối đơn', async () => {
+  it('gọi bookingPaymentPort.cancelPendingPayments khi hủy hoặc từ chối đơn', async () => {
     bookingRepoInTx.findOne.mockResolvedValue({
       id: BOOKING_ID,
       customerId: CUSTOMER_ID,
@@ -381,7 +393,7 @@ describe('BookingService', () => {
       'Khách bận đột xuất',
     );
 
-    expect(cancelOrRefundMock).toHaveBeenCalledWith(
+    expect(cancelPendingPaymentsMock).toHaveBeenCalledWith(
       expect.anything(),
       BOOKING_ID,
       'Khách bận đột xuất',
@@ -396,7 +408,7 @@ describe('BookingService', () => {
 
     await service.rejectBooking(PROVIDER_USER_ID, BOOKING_ID, 'Kín lịch');
 
-    expect(cancelOrRefundMock).toHaveBeenCalledWith(
+    expect(cancelPendingPaymentsMock).toHaveBeenCalledWith(
       expect.anything(),
       BOOKING_ID,
       'Kín lịch',

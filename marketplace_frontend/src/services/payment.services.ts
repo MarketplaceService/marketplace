@@ -2,13 +2,14 @@ import axiosInstance from "@/lib/axios";
 import type {
   BookingPaymentSummary,
   PaymentMethod,
-  PaymentMethodOption,
+  PaymentMethodsResponse,
   PaymentStatusResponse,
 } from "@/types/booking.types";
 
 export const paymentServices = {
-  getMethods: async (): Promise<PaymentMethodOption[]> => {
-    const { data } = await axiosInstance.get<PaymentMethodOption[]>(
+  /** Chế độ thanh toán của server (DEMO hoặc PAYOS_LIVE) và các phương thức đang bật */
+  getMethods: async (): Promise<PaymentMethodsResponse> => {
+    const { data } = await axiosInstance.get<PaymentMethodsResponse>(
       "/payments/methods",
     );
     return data;
@@ -39,7 +40,18 @@ export const paymentServices = {
     return data;
   },
 
-  /** Thanh toán lại hoặc đổi phương thức */
+  /** Chỉ chạy khi server ở chế độ DEMO: ghi kết quả mô phỏng, không có tiền thật */
+  simulateDemoPayment: async (
+    paymentId: string,
+    outcome: "success" | "failure",
+  ): Promise<PaymentStatusResponse> => {
+    const { data } = await axiosInstance.post<PaymentStatusResponse>(
+      `/demo/payments/${paymentId}/${outcome}`,
+    );
+    return data;
+  },
+
+  /** Thanh toán (sau khi thợ xác nhận), thanh toán lại hoặc đổi phương thức */
   createBookingPayment: async (
     bookingId: string,
     paymentMethod: PaymentMethod,

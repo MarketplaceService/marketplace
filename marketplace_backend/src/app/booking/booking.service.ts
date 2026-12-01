@@ -23,6 +23,7 @@ import { PaymentStatus } from 'src/shared/types/payment-status.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
+import { getPgDriverErrorCode } from 'src/shared/utils/pg-error';
 import {
   addDays,
   dayOfWeekOf,
@@ -84,14 +85,6 @@ interface AreaEvaluation {
   distanceKm: number | null;
   matchedAreaName: string | null;
   matchedRadiusKm: number | null;
-}
-
-function getPgDriverErrorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined;
-  const err = error as { code?: unknown; driverError?: { code?: unknown } };
-  if (typeof err.driverError?.code === 'string') return err.driverError.code;
-  if (typeof err.code === 'string') return err.code;
-  return undefined;
 }
 
 function buildMonthSequence(endMonth: string, count: number): string[] {
@@ -506,9 +499,6 @@ export class BookingService {
       throw error;
     }
 
-    // Tạo link PayOS sau khi commit để không giữ khóa hồ sơ thợ trong lúc chờ cổng thanh toán
-    await this.bookingPaymentPort.activatePayment(createdId);
-
     return this.getBookingDetail(
       { id: userId, role: UserRole.CUSTOMER },
       createdId,
@@ -562,7 +552,7 @@ export class BookingService {
       forcedActorRole: 'PROVIDER',
       historyReason: cleanReason,
       onAfterStatusUpdate: async (manager, booking) => {
-        await this.bookingPaymentPort.cancelOrRefund(
+        await this.bookingPaymentPort.cancelPendingPayments(
           manager,
           booking.id,
           cleanReason,
@@ -584,6 +574,9 @@ export class BookingService {
       actorUser: { id: providerUserId, role: UserRole.PROVIDER },
       forcedActorRole: 'PROVIDER',
       historyReason: 'Nhà cung cấp đã bắt đầu thực hiện công việc',
+      // Đơn trả trước phải được thanh toán xong mới bắt đầu làm (BR05)
+      onBeforeTransition: (manager, booking) =>
+        this.bookingPaymentPort.assertReadyToStart(manager, booking.id),
     });
 
     return this.getBookingDetail(
@@ -759,7 +752,7 @@ export class BookingService {
         booking.cancelReason = cleanReason;
       },
       onAfterStatusUpdate: async (manager, booking) => {
-        await this.bookingPaymentPort.cancelOrRefund(
+        await this.bookingPaymentPort.cancelPendingPayments(
           manager,
           booking.id,
           cleanReason,
@@ -1107,7 +1100,8 @@ export class BookingService {
       .andWhere(`${COMPLETED_AT_EXPR} < :monthEnd`, { monthEnd });
     if (query.paymentMethod) {
       txQuery.andWhere(
-        `EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id AND p.payment_method = :walletPaymentMethod AND p.status = :walletPaidStatus)`,
+        // Chỉ tính khoản thu của đơn, bỏ khoản cần admin xử lý (trả trùng, trả sau khi đơn đóng)
+        `EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id AND p.payment_method = :walletPaymentMethod AND p.status = :walletPaidStatus AND p.manual_review_required = false)`,
         {
           walletPaymentMethod: query.paymentMethod,
           walletPaidStatus: PaymentStatus.COMPLETED,

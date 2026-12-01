@@ -10,6 +10,7 @@ import { redirectToPayos } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import type { BookingPaymentSummary } from "@/types/booking.types";
 import {
+  AlertTriangle,
   Banknote,
   CheckCircle2,
   Copy,
@@ -333,6 +334,12 @@ export function PayosPaymentPanel({
           offerCod
         />
       )}
+
+      <p className="flex items-start gap-1.5 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+        Đây là giao dịch chuyển khoản thật qua PayOS. Tiền được trừ khỏi tài khoản ngân hàng của
+        bạn khi quét mã.
+      </p>
 
       <p className="text-xs leading-relaxed text-muted-foreground">
         Trang tự cập nhật khi PayOS báo đã nhận tiền. Chuyển đúng số tiền và nội dung để giao dịch

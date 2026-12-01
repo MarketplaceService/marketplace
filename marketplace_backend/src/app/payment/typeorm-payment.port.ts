@@ -31,8 +31,8 @@ export class TypeOrmPaymentPort extends BookingPaymentPort {
     });
   }
 
-  activatePayment(bookingId: string): Promise<BookingPaymentSummary | null> {
-    return this.payments.activatePayment(bookingId);
+  assertReadyToStart(manager: EntityManager, bookingId: string): Promise<void> {
+    return this.payments.assertReadyToStart(manager, bookingId);
   }
 
   markCompletedOnAcceptance(
@@ -42,12 +42,12 @@ export class TypeOrmPaymentPort extends BookingPaymentPort {
     return this.payments.markCompletedOnAcceptance(manager, bookingId);
   }
 
-  cancelOrRefund(
+  cancelPendingPayments(
     manager: EntityManager,
     bookingId: string,
     reason: string,
   ): Promise<BookingPaymentSummary | null> {
-    return this.payments.cancelOrRefund(manager, bookingId, reason);
+    return this.payments.cancelPendingPayments(manager, bookingId, reason);
   }
 
   releaseGatewayLinks(bookingId: string): Promise<void> {

@@ -14,24 +14,18 @@ import {
 } from 'src/shared/helpers/api-i18n';
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { PaymentMethod } from 'src/shared/types/payment-method.enum';
+import { PaymentMode } from 'src/shared/types/payment-mode.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { toVnIsoString } from 'src/shared/utils/vn-time';
-import {
-  DataSource,
-  EntityManager,
-  In,
-  IsNull,
-  Not,
-  Repository,
-} from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Payment } from './entities/payment.entity';
 import {
-  PayosApiError,
-  PayosPaymentLinkInfo,
-  PayosService,
-  PayosTransaction,
-} from './payos/payos.service';
+  GatewayLinkState,
+  PaymentGatewayError,
+} from './gateways/payment-gateway';
+import { PaymentGatewayRegistry } from './gateways/payment-gateway.registry';
+import { parsePayosDateTime } from './payos/payos.service';
 
 /** Hai phương thức đang chạy thật. Các giá trị khác của enum chừa sẵn cho sau này */
 export const ENABLED_PAYMENT_METHODS: ReadonlySet<string> = new Set<string>([
@@ -48,9 +42,8 @@ const ACTIVE_PAYMENT_STATUSES: ReadonlySet<PaymentStatus> = new Set([
   PaymentStatus.PROCESSING,
 ]);
 
-// Đơn còn chạy thì còn thanh toán được
-const OPEN_BOOKING_STATUSES: ReadonlySet<BookingStatus> = new Set([
-  BookingStatus.PENDING,
+// Chỉ thu tiền sau khi thợ đã xác nhận và trước khi đơn kết thúc (BR01)
+const PAYABLE_BOOKING_STATUSES: ReadonlySet<BookingStatus> = new Set([
   BookingStatus.CONFIRMED,
   BookingStatus.IN_PROGRESS,
 ]);
@@ -73,7 +66,15 @@ const PUBLIC_DETAIL_KEYS = [
   'amountPaid',
   'cancellationReason',
   'refundNote',
+  'failureReason',
+  'manualReviewReason',
 ] as const;
+
+/** Lý do một khoản tiền thật cần admin xử lý thủ công */
+export type ManualReviewReason =
+  | 'paid_after_booking_closed'
+  | 'duplicate_payment'
+  | 'partial_payment_booking_closed';
 
 export interface PaymentActor {
   id: string;
@@ -84,6 +85,12 @@ export interface PaymentMethodOption {
   method: PaymentMethod;
   enabled: boolean;
   reason: string | null;
+}
+
+export interface PaymentMethodsResponse {
+  /** Chế độ của giao dịch mới, do server quyết định */
+  mode: PaymentMode;
+  methods: PaymentMethodOption[];
 }
 
 export interface PaymentStatusResponse {
@@ -98,50 +105,44 @@ type AccessBooking = Pick<
   'id' | 'bookingCode' | 'status' | 'customerId' | 'totalPrice'
 > & { provider?: { userId: string } | null };
 
-/** Nội dung chuyển khoản gửi PayOS: tối đa 9 ký tự với tài khoản không liên kết qua PayOS */
-export function toPayosDescription(bookingCode: string): string {
-  const suffix = bookingCode
-    .replace(/[^A-Za-z0-9]/g, '')
-    .slice(-6)
-    .toUpperCase();
-  return `SV${suffix}`;
-}
-
 /**
  * Mã đơn PayOS: 16 chữ số theo thời gian, nhỏ hơn Number.MAX_SAFE_INTEGER để JSON không làm tròn.
+ * Lấy cả mốc mili giây nhân 1000 cộng số ngẫu nhiên (không cắt vài chữ số cuối), kèm kiểm tra unique trong DB.
  * Không dùng sequence vì nhiều máy dev có thể dùng chung một kênh PayOS.
  */
 export function generatePayosOrderCode(): number {
   return Date.now() * 1000 + randomInt(1000);
 }
 
-/** PayOS gửi giờ giao dịch theo giờ Việt Nam, dạng "2026-11-27 14:05:00" */
-export function parsePayosDateTime(value?: string | null): Date | null {
-  if (!value) return null;
-  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?$/.exec(
-    value.trim(),
+/** Khoản đã thu được tính là tiền của đơn (khoản cần admin xử lý không tính) */
+export function isCountedPaid(payment: {
+  status: PaymentStatus;
+  manualReviewRequired: boolean;
+}): boolean {
+  return (
+    payment.status === PaymentStatus.COMPLETED && !payment.manualReviewRequired
   );
-  const date = match
-    ? new Date(`${match[1]}T${match[2]}${match[3] ?? ':00'}+07:00`)
-    : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Giao dịch chính của đơn: giao dịch đã trả (hoặc đã hoàn) nếu có, nếu không thì giao dịch mới nhất */
-export function pickPrimaryPayment<T extends { status: PaymentStatus }>(
-  newestFirst: T[],
-): T | null {
+/**
+ * Giao dịch chính của đơn: khoản đã thu (hoặc đã hoàn theo cách cũ) nếu có,
+ * rồi tới khoản tiền về cần admin xử lý, nếu không thì giao dịch mới nhất.
+ */
+export function pickPrimaryPayment<
+  T extends { status: PaymentStatus; manualReviewRequired: boolean },
+>(newestFirst: T[]): T | null {
   return (
-    newestFirst.find((p) => p.status === PaymentStatus.COMPLETED) ??
+    newestFirst.find((p) => isCountedPaid(p)) ??
     newestFirst.find((p) => p.status === PaymentStatus.REFUNDED) ??
+    newestFirst.find((p) => p.status === PaymentStatus.COMPLETED) ??
     newestFirst[0] ??
     null
   );
 }
 
-function orderPrimaryFirst<T extends { status: PaymentStatus }>(
-  newestFirst: T[],
-): T[] {
+function orderPrimaryFirst<
+  T extends { status: PaymentStatus; manualReviewRequired: boolean },
+>(newestFirst: T[]): T[] {
   const primary = pickPrimaryPayment(newestFirst);
   return primary
     ? [primary, ...newestFirst.filter((item) => item !== primary)]
@@ -155,9 +156,12 @@ function mergeDetails(
   return { ...(base ?? {}), ...patch };
 }
 
-function withoutKey(base: PaymentDetails | null, key: string): PaymentDetails {
+function withoutKeys(
+  base: PaymentDetails | null,
+  keys: string[],
+): PaymentDetails {
   const copy = { ...(base ?? {}) };
-  delete copy[key];
+  for (const key of keys) delete copy[key];
   return copy;
 }
 
@@ -171,13 +175,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'unknown';
 }
 
-function latestTransaction(
-  transactions?: PayosTransaction[] | null,
-): PayosTransaction | null {
-  if (!transactions?.length) return null;
-  return transactions[transactions.length - 1];
-}
-
 function toPublicDetails(
   details: PaymentDetails | null,
 ): PaymentDetails | null {
@@ -189,14 +186,34 @@ function toPublicDetails(
   return Object.keys(picked).length > 0 ? picked : null;
 }
 
+/** Đã mở phiên thanh toán ở cổng (link PayOS hoặc phiên DEMO). Dòng chỉ ghi ý định lúc đặt đơn thì chưa */
+function hasCheckout(payment: Payment): boolean {
+  return payment.expiresAt !== null;
+}
+
+function isCreateUncertain(payment: Payment): boolean {
+  return payment.paymentDetails?.gatewayCreateUncertain === true;
+}
+
+/** Giao dịch PayOS thật có thể đang tồn tại ở PayOS (đã có link, hoặc tạo link bị gián đoạn) */
+function hasLiveFootprint(payment: Payment): boolean {
+  return (
+    payment.mode === PaymentMode.PAYOS_LIVE &&
+    payment.payosOrderCode !== null &&
+    (payment.paymentLinkId !== null || isCreateUncertain(payment))
+  );
+}
+
 export function toPaymentSummary(payment: Payment): BookingPaymentSummary {
   return {
     id: payment.id,
     bookingId: payment.bookingId,
     paymentMethod: payment.paymentMethod,
+    mode: payment.mode,
     amount: Number(payment.amount),
     currency: payment.currency,
     status: payment.status,
+    manualReviewRequired: payment.manualReviewRequired,
     transactionId: payment.transactionId,
     payosOrderCode: payment.payosOrderCode,
     paymentLinkUrl: payment.paymentLinkUrl,
@@ -204,6 +221,7 @@ export function toPaymentSummary(payment: Payment): BookingPaymentSummary {
     expiresAt: payment.expiresAt ? toVnIsoString(payment.expiresAt) : null,
     paidAt: payment.paidAt ? toVnIsoString(payment.paidAt) : null,
     refundedAt: payment.refundedAt ? toVnIsoString(payment.refundedAt) : null,
+    createdAt: toVnIsoString(payment.createdAt),
   };
 }
 
@@ -217,32 +235,42 @@ export class PaymentService {
     private readonly paymentRepo: Repository<Payment>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
-    private readonly payos: PayosService,
+    private readonly gateways: PaymentGatewayRegistry,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(PaymentService.name);
   }
 
-  getAvailableMethods(): PaymentMethodOption[] {
-    const payosReady = this.payos.isConfigured();
-    return [
-      {
-        method: PaymentMethod.PAYOS,
-        enabled: payosReady,
-        reason: payosReady ? null : 'Chưa cấu hình cổng PayOS',
-      },
-      { method: PaymentMethod.COD, enabled: true, reason: null },
-      { method: PaymentMethod.VNPAY, enabled: false, reason: 'Sắp ra mắt' },
-      { method: PaymentMethod.MOMO, enabled: false, reason: 'Sắp ra mắt' },
-      { method: PaymentMethod.ZALOPAY, enabled: false, reason: 'Sắp ra mắt' },
-    ];
+  get currentMode(): PaymentMode {
+    return this.gateways.currentMode;
+  }
+
+  getAvailableMethods(): PaymentMethodsResponse {
+    const gateway = this.gateways.current();
+    return {
+      mode: gateway.mode,
+      methods: [
+        {
+          method: PaymentMethod.PAYOS,
+          enabled: gateway.isReady(),
+          reason: gateway.unavailableReason(),
+        },
+        { method: PaymentMethod.COD, enabled: true, reason: null },
+        { method: PaymentMethod.VNPAY, enabled: false, reason: 'Sắp ra mắt' },
+        { method: PaymentMethod.MOMO, enabled: false, reason: 'Sắp ra mắt' },
+        { method: PaymentMethod.ZALOPAY, enabled: false, reason: 'Sắp ra mắt' },
+      ],
+    };
   }
 
   // ---------------------------------------------------------------------------
   // Các hàm BookingService gọi qua BookingPaymentPort
   // ---------------------------------------------------------------------------
 
-  /** Chạy trong transaction tạo đơn. Không gọi PayOS ở đây vì hồ sơ thợ đang bị khóa */
+  /**
+   * Chạy trong transaction tạo đơn. Chỉ ghi phương thức khách chọn, chưa tạo link hay QR:
+   * tiền chỉ được thu sau khi thợ xác nhận đơn (BR01).
+   */
   async initPayment(
     manager: EntityManager,
     input: { bookingId: string; amount: number; paymentMethod?: string },
@@ -260,33 +288,32 @@ export class PaymentService {
     return toPaymentSummary(payment);
   }
 
-  /** Chạy sau commit: tạo link PayOS cho giao dịch vừa tạo. Lỗi chỉ ghi log */
-  async activatePayment(
+  /**
+   * Chạy trong transaction thợ bắt đầu làm (CONFIRMED → IN_PROGRESS), sau khi đơn đã bị khóa.
+   * Đơn trả trước phải có khoản đã thu (BR05). Đơn tiền mặt trả sau khi nghiệm thu nên không bị chặn.
+   */
+  async assertReadyToStart(
+    manager: EntityManager,
     bookingId: string,
-  ): Promise<BookingPaymentSummary | null> {
-    try {
-      const payment = await this.paymentRepo.findOne({
-        where: {
-          bookingId,
-          paymentMethod: PaymentMethod.PAYOS,
-          status: PaymentStatus.PENDING,
-          paymentLinkId: IsNull(),
-        },
-        order: { createdAt: 'DESC' },
-      });
-      if (payment) {
-        await this.createGatewayLink(payment);
-      }
-      const payments = await this.findByBookingId(bookingId);
-      return payments[0] ?? null;
-    } catch (error) {
-      this.logger.error({
-        msg: 'payment.activate.failed',
-        bookingId,
-        error: errorMessage(error),
-      });
-      return null;
+  ): Promise<void> {
+    const payments = await manager.getRepository(Payment).find({
+      where: { bookingId },
+      order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    // Đơn tạo trước khi có module thanh toán: giữ hành vi cũ
+    if (payments.length === 0) return;
+    if (payments.some((p) => isCountedPaid(p))) return;
+
+    const active = payments.find((p) => ACTIVE_PAYMENT_STATUSES.has(p.status));
+    if (
+      active?.paymentMethod === PaymentMethod.COD &&
+      active.status === PaymentStatus.PENDING
+    ) {
+      return;
     }
+    apiConflict('errors.payment.prepaidRequired');
   }
 
   /** Chạy trong transaction nghiệm thu. Ném 409 thì cả lượt nghiệm thu rollback */
@@ -304,10 +331,8 @@ export class PaymentService {
     // Đơn tạo trước khi có module thanh toán: không có giao dịch nào, cho nghiệm thu như cũ
     if (payments.length === 0) return null;
 
-    const completed = payments.find(
-      (p) => p.status === PaymentStatus.COMPLETED,
-    );
-    if (completed) return toPaymentSummary(completed);
+    const paid = payments.find((p) => isCountedPaid(p));
+    if (paid) return toPaymentSummary(paid);
 
     const cod = payments.find(
       (p) =>
@@ -324,8 +349,11 @@ export class PaymentService {
     return toPaymentSummary(cod);
   }
 
-  /** Chạy trong transaction hủy hoặc từ chối đơn */
-  async cancelOrRefund(
+  /**
+   * Chạy trong transaction hủy hoặc từ chối đơn. Hủy link không phải hoàn tiền (BR08):
+   * khoản đã thu giữ nguyên completed, khách gửi yêu cầu hoàn tiền nếu cần.
+   */
+  async cancelPendingPayments(
     manager: EntityManager,
     bookingId: string,
     reason: string,
@@ -337,19 +365,20 @@ export class PaymentService {
       lock: { mode: 'pessimistic_write' },
     });
 
-    const now = new Date();
     const changed: Payment[] = [];
     for (const payment of payments) {
-      if (payment.status === PaymentStatus.COMPLETED) {
-        // PayOS không có API hoàn tiền: chỉ ghi nhận, tiền được chuyển lại thủ công
-        payment.status = PaymentStatus.REFUNDED;
-        payment.refundedAt = now;
-        payment.paymentDetails = mergeDetails(payment.paymentDetails, {
-          refundNote: `Hoàn tiền thủ công: ${reason}`,
-        });
-        changed.push(payment);
-      } else if (ACTIVE_PAYMENT_STATUSES.has(payment.status)) {
+      if (payment.status === PaymentStatus.PENDING) {
         this.markCancelled(payment, reason);
+        changed.push(payment);
+      } else if (payment.status === PaymentStatus.PROCESSING) {
+        // Tiền đã về một phần: giữ nguyên số đã nhận, chặn link nhận thêm và chờ admin xử lý
+        this.flagManualReview(payment, 'partial_payment_booking_closed');
+        if (hasLiveFootprint(payment)) {
+          payment.paymentDetails = mergeDetails(payment.paymentDetails, {
+            gatewayCancelPending: true,
+            cancellationReason: reason,
+          });
+        }
         changed.push(payment);
       }
     }
@@ -366,11 +395,7 @@ export class PaymentService {
   async releaseGatewayLinks(bookingId: string): Promise<void> {
     try {
       const payments = await this.paymentRepo.find({
-        where: {
-          bookingId,
-          paymentMethod: PaymentMethod.PAYOS,
-          status: In([PaymentStatus.CANCELLED, PaymentStatus.EXPIRED]),
-        },
+        where: { bookingId, mode: PaymentMode.PAYOS_LIVE },
       });
 
       for (const payment of payments) {
@@ -385,7 +410,7 @@ export class PaymentService {
           typeof payment.paymentDetails.cancellationReason === 'string'
             ? payment.paymentDetails.cancellationReason
             : 'Giao dịch đã bị hủy';
-        const done = await this.cancelLinkSafely(
+        const done = await this.cancelAtGatewaySafely(
           payment.payosOrderCode,
           reason,
         );
@@ -394,7 +419,9 @@ export class PaymentService {
             { id: payment.id },
             {
               paymentDetails: {
-                ...withoutKey(payment.paymentDetails, 'gatewayCancelPending'),
+                ...withoutKeys(payment.paymentDetails, [
+                  'gatewayCancelPending',
+                ]),
                 gatewayCancelledAt: new Date().toISOString(),
               },
             },
@@ -457,7 +484,10 @@ export class PaymentService {
     return this.buildStatus(payment, booking);
   }
 
-  /** Hỏi PayOS trạng thái thật, dùng khi webhook bị lỡ hoặc khi khách quay về từ trang PayOS */
+  /**
+   * Đối soát với cổng, dùng khi webhook bị lỡ hoặc khi khách quay về từ trang PayOS.
+   * Query string của return URL không được dùng làm bằng chứng đã trả tiền (BR06).
+   */
   async syncPayment(
     paymentId: string,
     actor: PaymentActor,
@@ -466,39 +496,48 @@ export class PaymentService {
       allowProvider: false,
     });
 
+    if (payment.mode === PaymentMode.DEMO) {
+      await this.expireDemoIfNeeded(payment);
+      return this.getStatusById(payment.id);
+    }
+
     if (!this.shouldAskGateway(payment) || this.syncedRecently(payment.id)) {
       return this.buildStatus(payment, booking);
     }
 
-    let info: PayosPaymentLinkInfo;
+    if (
+      isCreateUncertain(payment) &&
+      payment.status === PaymentStatus.PENDING
+    ) {
+      await this.settleUncertainCreate(payment.id);
+      return this.getStatusById(payment.id);
+    }
+
+    let state: GatewayLinkState;
     try {
-      info = await this.payos.getPaymentLink(payment.payosOrderCode);
+      state = await this.gateways.payosGateway.fetchState(
+        payment.payosOrderCode,
+      );
     } catch (error) {
-      if (error instanceof PayosApiError) {
+      if (error instanceof PaymentGatewayError) {
         apiBadGateway('errors.payment.gatewayFailed');
       }
       throw error;
     }
 
-    await this.dataSource.transaction(async (manager) => {
-      const locked = await manager.getRepository(Payment).findOne({
-        where: { id: payment.id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (locked) {
-        await this.applyGatewayInfo(manager, locked, info);
-      }
-    });
-
+    await this.applyGatewayState(payment.id, state);
     await this.releaseGatewayLinks(payment.bookingId);
     return this.getStatusById(payment.id);
   }
 
-  /** Webhook của PayOS. Gọi lặp với cùng giao dịch không ghi thêm lần nào */
+  /**
+   * Webhook của PayOS. Chỉ ghi nhận khi chữ ký đúng (SDK kiểm), data.code là "00", và orderCode,
+   * paymentLinkId, tiền tệ khớp giao dịch. Gọi lặp với cùng mã tham chiếu không ghi thêm lần nào.
+   */
   async handlePayosWebhook(body: unknown): Promise<{ success: true }> {
-    const { success, data } = this.payos.verifyWebhook(body);
+    const data = await this.gateways.payosGateway.verifyWebhook(body);
 
-    if (!success) {
+    if (data.code !== '00') {
       this.logger.warn({
         msg: 'payment.webhook.notSuccess',
         orderCode: data.orderCode,
@@ -507,32 +546,12 @@ export class PaymentService {
       return { success: true };
     }
 
-    const bookingId = await this.dataSource.transaction(async (manager) => {
-      const payment = await manager.getRepository(Payment).findOne({
-        where: { payosOrderCode: data.orderCode },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!payment) return null;
-
-      const references = toStringArray(payment.paymentDetails?.references);
-      if (data.reference && references.includes(data.reference)) {
-        return payment.bookingId;
-      }
-
-      const paidBefore = Number(payment.paymentDetails?.amountPaid) || 0;
-      await this.applyPaidAmount(manager, payment, {
-        totalPaid: paidBefore + data.amount,
-        reference: data.reference,
-        paidAt: parsePayosDateTime(data.transactionDateTime) ?? new Date(),
-        references: data.reference
-          ? [...references, data.reference]
-          : references,
-      });
-      return payment.bookingId;
+    const payment = await this.paymentRepo.findOne({
+      where: { payosOrderCode: data.orderCode },
     });
 
-    // Payload mẫu khi xác nhận URL webhook (orderCode 123) rơi vào đây: vẫn trả 200
-    if (!bookingId) {
+    // Payload mẫu khi xác nhận URL webhook (orderCode 123) rơi vào đây: vẫn trả 200, không tạo gì
+    if (!payment) {
       this.logger.warn({
         msg: 'payment.webhook.unknownOrder',
         orderCode: data.orderCode,
@@ -540,7 +559,48 @@ export class PaymentService {
       return { success: true };
     }
 
-    await this.releaseGatewayLinks(bookingId);
+    const mismatch =
+      payment.mode !== PaymentMode.PAYOS_LIVE
+        ? 'mode'
+        : payment.paymentLinkId !== null &&
+            data.paymentLinkId !== payment.paymentLinkId
+          ? 'paymentLinkId'
+          : data.currency.toUpperCase() !== payment.currency.toUpperCase()
+            ? 'currency'
+            : !(data.amount > 0)
+              ? 'amount'
+              : null;
+    if (mismatch) {
+      this.logger.warn({
+        msg: 'payment.webhook.mismatch',
+        field: mismatch,
+        paymentId: payment.id,
+        orderCode: data.orderCode,
+      });
+      return { success: true };
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await this.lockBooking(manager, payment.bookingId);
+      const locked = await this.lockPayment(manager, payment.id);
+      if (!locked) return;
+
+      const references = toStringArray(locked.paymentDetails?.references);
+      if (data.reference && references.includes(data.reference)) return;
+
+      const paidBefore = Number(locked.paymentDetails?.amountPaid) || 0;
+      await this.applyPaidAmount(manager, locked, {
+        totalPaid: paidBefore + data.amount,
+        reference: data.reference || null,
+        paidAt: parsePayosDateTime(data.transactionDateTime) ?? new Date(),
+        references: data.reference
+          ? [...references, data.reference]
+          : references,
+        paymentLinkId: data.paymentLinkId,
+      });
+    });
+
+    await this.releaseGatewayLinks(payment.bookingId);
     return { success: true };
   }
 
@@ -553,93 +613,187 @@ export class PaymentService {
     return this.findByBookingId(bookingId);
   }
 
-  /** Thanh toán lại hoặc đổi phương thức (P02) */
+  /**
+   * Khách thanh toán (mở phiên PayOS hoặc DEMO), thanh toán lại, hoặc đổi phương thức.
+   * Chỉ khi đơn đã được thợ xác nhận (T01). Link PayOS cũ được đối soát và hủy trước khi tạo link mới.
+   */
   async createBookingPayment(
     bookingId: string,
     actor: PaymentActor,
     rawMethod: string,
   ): Promise<PaymentStatusResponse> {
     const method = this.resolveMethod(rawMethod);
+    const mode = this.currentMode;
+
+    const booking = await this.loadBookingForAccess(bookingId);
+    if (booking.customerId !== actor.id) {
+      apiForbidden('errors.payment.forbidden');
+    }
+    this.assertPayableBooking(booking.status);
+
+    const payments = await this.paymentRepo.find({
+      where: { bookingId },
+      order: { createdAt: 'DESC' },
+    });
+    this.assertNotPaid(payments);
+
+    // Bước đối soát, ngoài transaction vì phải gọi PayOS
+    const reusable = this.findReusable(payments, method, mode, new Date());
+    for (const old of payments) {
+      if (
+        old !== reusable &&
+        old.status === PaymentStatus.PENDING &&
+        hasLiveFootprint(old)
+      ) {
+        await this.reconcileBeforeReplace(old);
+      }
+    }
+    await this.releaseGatewayLinks(bookingId);
+    const stillCancelling = await this.paymentRepo.find({
+      where: { bookingId, mode: PaymentMode.PAYOS_LIVE },
+    });
+    if (
+      stillCancelling.some(
+        (p) => p.paymentDetails?.gatewayCancelPending === true,
+      )
+    ) {
+      // Link cũ chưa hủy được ở PayOS thì vẫn nhận tiền được: không mở thêm link
+      apiConflict('errors.payment.reconcilePending');
+    }
 
     const result = await this.dataSource.transaction(async (manager) => {
-      // Khóa đơn để hai lần bấm liên tiếp không tạo hai link
-      const booking = await manager.getRepository(Booking).findOne({
-        where: { id: bookingId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!booking) {
+      const locked = await this.lockBooking(manager, bookingId);
+      if (!locked) {
         apiNotFound('errors.booking.notFound');
       }
-      if (booking.customerId !== actor.id) {
+      if (locked.customerId !== actor.id) {
         apiForbidden('errors.payment.forbidden');
       }
-      if (!OPEN_BOOKING_STATUSES.has(booking.status)) {
-        apiConflict('errors.payment.bookingClosed');
-      }
+      this.assertPayableBooking(locked.status);
 
       const repo = manager.getRepository(Payment);
-      const payments = await repo.find({
+      const current = await repo.find({
         where: { bookingId },
         order: { createdAt: 'DESC' },
         lock: { mode: 'pessimistic_write' },
       });
-      if (payments.some((p) => p.status === PaymentStatus.COMPLETED)) {
-        apiConflict('errors.payment.alreadyPaid');
-      }
-      if (payments.some((p) => p.status === PaymentStatus.PROCESSING)) {
-        apiConflict('errors.payment.processing');
-      }
+      this.assertNotPaid(current);
 
       const now = new Date();
-      const active = payments.find((p) => p.status === PaymentStatus.PENDING);
-      if (active) {
-        const linkStillValid =
-          active.paymentLinkUrl !== null &&
-          (active.expiresAt === null || active.expiresAt > now);
-        if (
-          active.paymentMethod === method &&
-          (method === PaymentMethod.COD || linkStillValid)
-        ) {
-          return { paymentId: active.id, created: false };
-        }
+      const reuse = this.findReusable(current, method, mode, now);
+      if (reuse) {
+        return {
+          paymentId: reuse.id,
+          needsCheckout: method !== PaymentMethod.COD && !hasCheckout(reuse),
+        };
+      }
 
-        if (active.expiresAt !== null && active.expiresAt <= now) {
-          active.status = PaymentStatus.EXPIRED;
-          if (active.paymentLinkId) {
-            active.paymentDetails = mergeDetails(active.paymentDetails, {
+      const superseded = current.filter(
+        (p) => p.status === PaymentStatus.PENDING,
+      );
+      for (const old of superseded) {
+        if (
+          hasCheckout(old) &&
+          old.expiresAt !== null &&
+          old.expiresAt <= now
+        ) {
+          old.status = PaymentStatus.EXPIRED;
+          if (hasLiveFootprint(old)) {
+            old.paymentDetails = mergeDetails(old.paymentDetails, {
               gatewayCancelPending: true,
             });
           }
         } else {
           this.markCancelled(
-            active,
-            'Khách đổi phương thức hoặc tạo giao dịch mới',
+            old,
+            'Khách đổi phương thức hoặc tạo lần thanh toán mới',
           );
         }
-        await repo.save(active);
+      }
+      if (superseded.length > 0) {
+        await repo.save(superseded);
       }
 
       const created = await this.insertPayment(
         manager,
         bookingId,
         method,
-        Math.round(Number(booking.totalPrice)),
+        Math.round(Number(locked.totalPrice)),
       );
-      return { paymentId: created.id, created: true };
+      return {
+        paymentId: created.id,
+        needsCheckout: method !== PaymentMethod.COD,
+      };
     });
 
     await this.releaseGatewayLinks(bookingId);
+    if (result.needsCheckout) {
+      await this.createCheckout(result.paymentId);
+    }
+    return this.getStatusById(result.paymentId);
+  }
 
-    if (result.created && method === PaymentMethod.PAYOS) {
-      const payment = await this.paymentRepo.findOne({
-        where: { id: result.paymentId },
-      });
-      if (payment) {
-        await this.createGatewayLink(payment);
-      }
+  /**
+   * Endpoint DEMO: ghi kết quả mô phỏng cho giao dịch DEMO, chỉ khi server chạy PAYMENT_MODE=DEMO.
+   * Không bao giờ sửa được giao dịch PAYOS_LIVE (T04).
+   */
+  async simulateDemoResult(
+    paymentId: string,
+    actor: PaymentActor,
+    outcome: 'success' | 'failure',
+  ): Promise<PaymentStatusResponse> {
+    if (this.currentMode !== PaymentMode.DEMO) {
+      apiForbidden('errors.payment.demoDisabled');
     }
 
-    return this.getStatusById(result.paymentId);
+    const { payment } = await this.loadAccessible(paymentId, actor, {
+      allowProvider: false,
+    });
+    if (
+      payment.mode !== PaymentMode.DEMO ||
+      payment.paymentMethod !== PaymentMethod.PAYOS
+    ) {
+      apiConflict('errors.payment.demoOnly');
+    }
+    await this.expireDemoIfNeeded(payment);
+
+    await this.dataSource.transaction(async (manager) => {
+      const booking = await this.lockBooking(manager, payment.bookingId);
+      if (!booking || booking.customerId !== actor.id) {
+        apiForbidden('errors.payment.forbidden');
+      }
+      const locked = await this.lockPayment(manager, paymentId);
+      if (locked?.status === PaymentStatus.EXPIRED) {
+        apiConflict('errors.payment.checkoutExpired');
+      }
+      if (
+        !locked ||
+        locked.status !== PaymentStatus.PENDING ||
+        !hasCheckout(locked)
+      ) {
+        apiConflict('errors.payment.notPayable');
+      }
+      if (!PAYABLE_BOOKING_STATUSES.has(booking.status)) {
+        apiConflict('errors.payment.bookingClosed');
+      }
+
+      if (outcome === 'failure') {
+        locked.status = PaymentStatus.FAILED;
+        locked.paymentDetails = mergeDetails(locked.paymentDetails, {
+          failureReason: 'Mô phỏng: thanh toán thất bại',
+        });
+        await manager.getRepository(Payment).save(locked);
+        return;
+      }
+
+      await this.applyPaidAmount(manager, locked, {
+        totalPaid: Number(locked.amount),
+        reference: `DEMO-${locked.id}`,
+        paidAt: new Date(),
+      });
+    });
+
+    return this.getStatusById(paymentId);
   }
 
   // ---------------------------------------------------------------------------
@@ -651,10 +805,48 @@ export class PaymentService {
     if (!isEnabledPaymentMethod(method)) {
       apiBadRequest('errors.payment.methodUnsupported');
     }
-    if (method === PaymentMethod.PAYOS && !this.payos.isConfigured()) {
+    if (method === PaymentMethod.PAYOS && !this.gateways.current().isReady()) {
       apiServiceUnavailable('errors.payment.payosNotConfigured');
     }
     return method;
+  }
+
+  private assertPayableBooking(status: BookingStatus): void {
+    if (status === BookingStatus.PENDING) {
+      apiConflict('errors.payment.bookingNotConfirmed');
+    }
+    if (!PAYABLE_BOOKING_STATUSES.has(status)) {
+      apiConflict('errors.payment.bookingClosed');
+    }
+  }
+
+  private assertNotPaid(payments: Payment[]): void {
+    if (payments.some((p) => isCountedPaid(p))) {
+      apiConflict('errors.payment.alreadyPaid');
+    }
+    if (payments.some((p) => p.status === PaymentStatus.PROCESSING)) {
+      apiConflict('errors.payment.processing');
+    }
+  }
+
+  /**
+   * Giao dịch dùng lại được cho yêu cầu này (F5 hoặc bấm lặp không sinh thêm link):
+   * cùng phương thức, cùng chế độ, và phiên thanh toán còn hạn hoặc chưa mở.
+   */
+  private findReusable(
+    payments: Payment[],
+    method: PaymentMethod,
+    mode: PaymentMode,
+    now: Date,
+  ): Payment | null {
+    const candidate = payments.find((p) => p.status === PaymentStatus.PENDING);
+    if (!candidate || candidate.paymentMethod !== method) return null;
+    if (method === PaymentMethod.COD) return candidate;
+    if (candidate.mode !== mode || isCreateUncertain(candidate)) return null;
+    if (!hasCheckout(candidate)) return candidate;
+    return candidate.expiresAt !== null && candidate.expiresAt > now
+      ? candidate
+      : null;
   }
 
   private async insertPayment(
@@ -664,30 +856,17 @@ export class PaymentService {
     amount: number,
   ): Promise<Payment> {
     const repo = manager.getRepository(Payment);
-
-    let orderCode: number | null = null;
-    if (method === PaymentMethod.PAYOS) {
-      for (let attempt = 0; attempt < 3 && orderCode === null; attempt += 1) {
-        const candidate = generatePayosOrderCode();
-        const taken = await repo.exists({
-          where: { payosOrderCode: candidate },
-        });
-        if (!taken) orderCode = candidate;
-      }
-      if (orderCode === null) {
-        throw new Error('Không sinh được mã đơn PayOS chưa dùng');
-      }
-    }
-
     return repo.save(
       repo.create({
         bookingId,
         paymentMethod: method,
+        mode: this.currentMode,
         amount,
         currency: 'VND',
         status: PaymentStatus.PENDING,
+        manualReviewRequired: false,
         transactionId: null,
-        payosOrderCode: orderCode,
+        payosOrderCode: null,
         paymentLinkId: null,
         paymentLinkUrl: null,
         paymentDetails: null,
@@ -698,8 +877,40 @@ export class PaymentService {
     );
   }
 
-  private async createGatewayLink(payment: Payment): Promise<void> {
-    if (!payment.payosOrderCode) return;
+  private async allocateOrderCode(): Promise<number> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidate = generatePayosOrderCode();
+      const taken = await this.paymentRepo.exists({
+        where: { payosOrderCode: candidate },
+      });
+      if (!taken) return candidate;
+    }
+    throw new Error('Không sinh được mã đơn PayOS chưa dùng');
+  }
+
+  /** Mở phiên thanh toán ở cổng theo chế độ của giao dịch. Chạy ngoài transaction */
+  private async createCheckout(paymentId: string): Promise<void> {
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId },
+    });
+    if (
+      !payment ||
+      payment.status !== PaymentStatus.PENDING ||
+      payment.paymentMethod !== PaymentMethod.PAYOS ||
+      hasCheckout(payment)
+    ) {
+      return;
+    }
+
+    const gateway = this.gateways.forMode(payment.mode);
+    if (!gateway.isReady()) {
+      await this.markFailed(
+        payment,
+        gateway.unavailableReason() ?? 'Cổng thanh toán chưa sẵn sàng',
+        null,
+      );
+      return;
+    }
 
     const booking = await this.bookingRepo.findOne({
       where: { id: payment.bookingId },
@@ -707,60 +918,264 @@ export class PaymentService {
     });
     if (!booking) return;
 
-    const { returnUrl, cancelUrl } = this.payos.buildResultUrls(payment.id);
-    const expiredAt =
-      Math.floor(Date.now() / 1000) + this.payos.linkTtlMinutes * 60;
+    let orderCode = payment.payosOrderCode;
+    if (payment.mode === PaymentMode.PAYOS_LIVE && orderCode === null) {
+      // Lưu mã trước khi gọi PayOS để còn tra cứu được nếu lệnh tạo link bị gián đoạn
+      orderCode = await this.allocateOrderCode();
+      const saved = await this.paymentRepo.update(
+        { id: payment.id, status: PaymentStatus.PENDING },
+        { payosOrderCode: orderCode },
+      );
+      if (!saved.affected) return;
+    }
 
     try {
-      const link = await this.payos.createPaymentLink({
-        orderCode: payment.payosOrderCode,
+      const checkout = await gateway.createCheckout({
+        paymentId: payment.id,
+        orderCode,
         amount: Math.round(Number(payment.amount)),
-        description: toPayosDescription(booking.bookingCode),
-        returnUrl,
-        cancelUrl,
-        expiredAt,
+        bookingCode: booking.bookingCode,
       });
 
-      // Chỉ ghi khi giao dịch vẫn đang chờ: đơn có thể vừa bị hủy trong lúc gọi PayOS
+      // Chỉ ghi khi giao dịch vẫn đang chờ: đơn có thể vừa bị hủy trong lúc gọi cổng
       const result = await this.paymentRepo.update(
         { id: payment.id, status: PaymentStatus.PENDING },
         {
-          paymentLinkId: link.paymentLinkId,
-          paymentLinkUrl: link.checkoutUrl,
-          expiresAt: new Date(expiredAt * 1000),
-          paymentDetails: mergeDetails(payment.paymentDetails, {
-            qrCode: link.qrCode,
-            bin: link.bin,
-            accountNumber: link.accountNumber,
-            accountName: link.accountName,
-            description: link.description,
-          }),
+          paymentLinkId: checkout.paymentLinkId,
+          paymentLinkUrl: checkout.checkoutUrl,
+          expiresAt: checkout.expiresAt,
+          paymentDetails: mergeDetails(
+            withoutKeys(payment.paymentDetails, [
+              'gatewayCreateUncertain',
+              'failureReason',
+            ]),
+            checkout.details,
+          ),
         },
       );
-      if (!result.affected) {
-        await this.cancelLinkSafely(
-          payment.payosOrderCode,
-          'Giao dịch đã bị hủy',
-        );
+      if (!result.affected && payment.mode === PaymentMode.PAYOS_LIVE) {
+        await this.cancelAtGatewaySafely(orderCode, 'Giao dịch đã bị hủy');
       }
     } catch (error) {
-      if (!(error instanceof PayosApiError)) throw error;
-      await this.paymentRepo.update(
-        { id: payment.id, status: PaymentStatus.PENDING },
-        {
-          status: PaymentStatus.FAILED,
-          paymentDetails: mergeDetails(payment.paymentDetails, {
-            failureReason: error.message,
-            failureCode: error.code,
-          }),
-        },
-      );
+      if (!(error instanceof PaymentGatewayError)) throw error;
+
+      if (error.uncertain && payment.mode === PaymentMode.PAYOS_LIVE) {
+        // PayOS có thể đã tạo link: không kết luận thất bại, tra cứu trước (S34.2)
+        await this.paymentRepo.update(
+          { id: payment.id, status: PaymentStatus.PENDING },
+          {
+            paymentDetails: mergeDetails(payment.paymentDetails, {
+              gatewayCreateUncertain: true,
+            }),
+          },
+        );
+        await this.settleUncertainCreate(payment.id);
+        return;
+      }
+      await this.markFailed(payment, error.message, error.code);
     }
   }
 
   /**
-   * Ghi nhận tiền đã về (từ webhook hoặc từ sync). Đủ tiền thì chốt giao dịch và hủy các giao dịch
-   * còn chờ khác của đơn. Đơn đã đóng hoặc đã trả bằng giao dịch khác thì đánh dấu cần hoàn tiền.
+   * Lệnh tạo link bị gián đoạn: hỏi PayOS orderCode đó. Chưa có thì đánh dấu thất bại (an toàn để tạo lại),
+   * có mà chưa trả thì hủy (không còn dữ liệu QR), đã trả thì ghi nhận. Vẫn chưa hỏi được thì giữ cờ.
+   */
+  private async settleUncertainCreate(paymentId: string): Promise<void> {
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId },
+    });
+    if (
+      !payment ||
+      payment.status !== PaymentStatus.PENDING ||
+      payment.payosOrderCode === null
+    ) {
+      return;
+    }
+
+    const gateway = this.gateways.payosGateway;
+    try {
+      let state = await gateway.fetchState(payment.payosOrderCode);
+      if (state.status === 'PENDING') {
+        await gateway.cancelCheckout(
+          payment.payosOrderCode,
+          'Mất kết nối khi tạo link thanh toán',
+        );
+        state = { status: 'NOT_FOUND' };
+      }
+      await this.applyGatewayState(payment.id, state);
+    } catch (error) {
+      if (!(error instanceof PaymentGatewayError)) throw error;
+      this.logger.warn({
+        msg: 'payment.create.stillUncertain',
+        paymentId: payment.id,
+      });
+    }
+  }
+
+  /**
+   * Trước khi thay link PayOS cũ: hỏi link đó đã được trả chưa rồi hủy nó.
+   * Không tạo link mới khi chưa rõ kết quả, vì link cũ vẫn có thể nhận tiền.
+   */
+  private async reconcileBeforeReplace(payment: Payment): Promise<void> {
+    if (isCreateUncertain(payment)) {
+      await this.settleUncertainCreate(payment.id);
+      const after = await this.paymentRepo.findOne({
+        where: { id: payment.id },
+      });
+      if (after?.status === PaymentStatus.PENDING) {
+        apiConflict('errors.payment.reconcilePending');
+      }
+      if (after && isCountedPaid(after)) {
+        apiConflict('errors.payment.alreadyPaid');
+      }
+      return;
+    }
+
+    const gateway = this.gateways.payosGateway;
+    const reason = 'Khách đổi phương thức hoặc tạo lần thanh toán mới';
+    let state: GatewayLinkState;
+    try {
+      state = await gateway.fetchState(payment.payosOrderCode);
+      if (state.status === 'PENDING') {
+        try {
+          await gateway.cancelCheckout(payment.payosOrderCode, reason);
+          state = {
+            status: 'CANCELLED',
+            paymentLinkId: state.paymentLinkId,
+            reason,
+          };
+        } catch (cancelError) {
+          if (!(cancelError instanceof PaymentGatewayError)) throw cancelError;
+          // PayOS từ chối hủy: có thể khách vừa trả. Hỏi lại một lần
+          state = await gateway.fetchState(payment.payosOrderCode);
+        }
+      }
+    } catch (error) {
+      if (error instanceof PaymentGatewayError) {
+        apiConflict('errors.payment.reconcilePending');
+      }
+      throw error;
+    }
+
+    if (state.status === 'PENDING') {
+      apiConflict('errors.payment.reconcilePending');
+    }
+    await this.applyGatewayState(payment.id, state, { cancelledByUs: true });
+    if (state.status === 'PAID') {
+      apiConflict('errors.payment.alreadyPaid');
+    }
+    if (state.status === 'PROCESSING' || state.status === 'UNDERPAID') {
+      apiConflict('errors.payment.processing');
+    }
+  }
+
+  /** Ghi trạng thái lấy từ cổng, khóa đơn rồi tới giao dịch */
+  private async applyGatewayState(
+    paymentId: string,
+    state: GatewayLinkState,
+    options: { cancelledByUs?: boolean } = {},
+  ): Promise<void> {
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId },
+      select: { id: true, bookingId: true },
+    });
+    if (!payment) return;
+
+    await this.dataSource.transaction(async (manager) => {
+      await this.lockBooking(manager, payment.bookingId);
+      const locked = await this.lockPayment(manager, paymentId);
+      if (locked) {
+        await this.applyStateLocked(manager, locked, state, options);
+      }
+    });
+  }
+
+  private async applyStateLocked(
+    manager: EntityManager,
+    payment: Payment,
+    state: GatewayLinkState,
+    options: { cancelledByUs?: boolean },
+  ): Promise<void> {
+    const repo = manager.getRepository(Payment);
+    const cleanDetails = () =>
+      withoutKeys(payment.paymentDetails, ['gatewayCreateUncertain']);
+
+    switch (state.status) {
+      case 'PAID':
+      case 'PROCESSING':
+      case 'UNDERPAID': {
+        const latest = state.transactions[state.transactions.length - 1];
+        const references = [
+          ...new Set([
+            ...toStringArray(payment.paymentDetails?.references),
+            ...state.transactions
+              .map((tx) => tx.reference)
+              .filter((ref): ref is string => Boolean(ref)),
+          ]),
+        ];
+        payment.paymentDetails = cleanDetails();
+        await this.applyPaidAmount(manager, payment, {
+          // PayOS báo PAID nghĩa là đã đủ tiền, kể cả khi thiếu trường amountPaid
+          totalPaid:
+            state.status === 'PAID'
+              ? Math.max(state.amountPaid, Number(payment.amount))
+              : state.amountPaid,
+          reference: latest?.reference ?? null,
+          paidAt: latest?.paidAt ?? new Date(),
+          references,
+          paymentLinkId: state.paymentLinkId,
+        });
+        return;
+      }
+      case 'PENDING':
+        return;
+      case 'CANCELLED':
+        if (payment.status === PaymentStatus.PENDING) {
+          payment.status = PaymentStatus.CANCELLED;
+          payment.paymentDetails = mergeDetails(
+            withoutKeys(cleanDetails(), ['gatewayCancelPending']),
+            {
+              cancellationReason: state.reason || 'Đã hủy trên trang PayOS',
+              ...(options.cancelledByUs
+                ? { gatewayCancelledAt: new Date().toISOString() }
+                : {}),
+            },
+          );
+          await repo.save(payment);
+        }
+        return;
+      case 'EXPIRED':
+      case 'FAILED':
+        if (payment.status === PaymentStatus.PENDING) {
+          payment.status =
+            state.status === 'EXPIRED'
+              ? PaymentStatus.EXPIRED
+              : PaymentStatus.FAILED;
+          payment.paymentDetails = cleanDetails();
+          await repo.save(payment);
+        }
+        return;
+      case 'NOT_FOUND':
+        if (
+          payment.status === PaymentStatus.PENDING &&
+          isCreateUncertain(payment)
+        ) {
+          payment.status = PaymentStatus.FAILED;
+          payment.paymentDetails = mergeDetails(cleanDetails(), {
+            failureReason:
+              'Kết nối PayOS bị gián đoạn khi tạo link. Vui lòng tạo link mới',
+          });
+          await repo.save(payment);
+        }
+        return;
+    }
+  }
+
+  /**
+   * Ghi nhận tiền đã về (webhook, sync hoặc DEMO). Đủ tiền thì chốt giao dịch và hủy các giao dịch
+   * còn chờ khác của đơn. Đơn đã đóng hoặc đã có khoản thu khác thì vẫn ghi completed (tiền thật đã về)
+   * nhưng gắn cờ cần admin xử lý, không mở lại đơn (BR09).
+   * Người gọi phải khóa đơn trước, rồi khóa giao dịch.
    */
   private async applyPaidAmount(
     manager: EntityManager,
@@ -770,6 +1185,7 @@ export class PaymentService {
       reference: string | null;
       paidAt: Date;
       references?: string[];
+      paymentLinkId?: string | null;
     },
   ): Promise<void> {
     const repo = manager.getRepository(Payment);
@@ -785,30 +1201,39 @@ export class PaymentService {
       return;
     }
 
-    const details = mergeDetails(payment.paymentDetails, {
+    if (input.paymentLinkId && !payment.paymentLinkId) {
+      payment.paymentLinkId = input.paymentLinkId;
+    }
+    payment.paymentDetails = mergeDetails(payment.paymentDetails, {
       amountPaid: input.totalPaid,
       ...(input.references ? { references: input.references } : {}),
     });
-
-    if (input.totalPaid < Number(payment.amount)) {
-      payment.status = PaymentStatus.PROCESSING;
-      payment.paymentDetails = details;
-      await repo.save(payment);
-      return;
-    }
 
     const booking = await manager.getRepository(Booking).findOne({
       where: { id: payment.bookingId },
       select: { id: true, status: true },
     });
+    const bookingClosed =
+      !booking || CLOSED_BOOKING_STATUSES.has(booking.status);
+
+    if (input.totalPaid < Number(payment.amount)) {
+      // Chuyển thiếu: chưa phải đã thanh toán (T08)
+      payment.status = PaymentStatus.PROCESSING;
+      if (bookingClosed) {
+        this.flagManualReview(payment, 'partial_payment_booking_closed');
+      }
+      await repo.save(payment);
+      return;
+    }
+
     const others = await repo.find({
-      where: { bookingId: payment.bookingId, id: Not(payment.id) },
+      where: { bookingId: payment.bookingId },
       lock: { mode: 'pessimistic_write' },
     });
-    const paidElsewhere = others.some(
-      (p) => p.status === PaymentStatus.COMPLETED,
-    );
+    const otherPayments = others.filter((p) => p.id !== payment.id);
+    const paidElsewhere = otherPayments.some((p) => isCountedPaid(p));
 
+    payment.status = PaymentStatus.COMPLETED;
     payment.paidAt = input.paidAt;
     payment.transactionId = await this.availableTransactionId(
       manager,
@@ -816,31 +1241,22 @@ export class PaymentService {
       payment.id,
     );
 
-    if (
-      !booking ||
-      CLOSED_BOOKING_STATUSES.has(booking.status) ||
-      paidElsewhere
-    ) {
-      payment.status = PaymentStatus.REFUNDED;
-      payment.refundedAt = new Date();
-      payment.paymentDetails = mergeDetails(details, {
-        refundNote: paidElsewhere
-          ? 'Khách trả trùng, đơn đã được thanh toán bằng giao dịch khác. Cần hoàn tiền thủ công'
-          : 'Khách trả sau khi đơn đã đóng. Cần hoàn tiền thủ công',
-      });
+    if (bookingClosed || paidElsewhere) {
+      this.flagManualReview(
+        payment,
+        paidElsewhere ? 'duplicate_payment' : 'paid_after_booking_closed',
+      );
       this.logger.warn({
-        msg: 'payment.paid.needsManualRefund',
+        msg: 'payment.paid.needsManualReview',
         paymentId: payment.id,
         bookingId: payment.bookingId,
+        reason: payment.paymentDetails?.manualReviewReason,
       });
       await repo.save(payment);
       return;
     }
 
-    payment.status = PaymentStatus.COMPLETED;
-    payment.paymentDetails = details;
-
-    const stillOpen = others.filter((p) =>
+    const stillOpen = otherPayments.filter((p) =>
       ACTIVE_PAYMENT_STATUSES.has(p.status),
     );
     for (const other of stillOpen) {
@@ -849,67 +1265,50 @@ export class PaymentService {
     await repo.save([payment, ...stillOpen]);
   }
 
-  private async applyGatewayInfo(
-    manager: EntityManager,
-    payment: Payment,
-    info: PayosPaymentLinkInfo,
-  ): Promise<void> {
-    const repo = manager.getRepository(Payment);
-    const status = String(info.status ?? '').toUpperCase();
-
-    switch (status) {
-      case 'PAID': {
-        const tx = latestTransaction(info.transactions);
-        await this.applyPaidAmount(manager, payment, {
-          // PayOS báo PAID nghĩa là đã đủ tiền, kể cả khi thiếu trường amountPaid
-          totalPaid: Math.max(
-            Number(info.amountPaid) || 0,
-            Number(payment.amount),
-          ),
-          reference: tx?.reference ?? null,
-          paidAt: parsePayosDateTime(tx?.transactionDateTime) ?? new Date(),
-        });
-        return;
-      }
-      case 'CANCELLED':
-        if (ACTIVE_PAYMENT_STATUSES.has(payment.status)) {
-          payment.status = PaymentStatus.CANCELLED;
-          payment.paymentDetails = mergeDetails(payment.paymentDetails, {
-            cancellationReason:
-              info.cancellationReason || 'Đã hủy trên trang PayOS',
-          });
-          await repo.save(payment);
-        }
-        return;
-      case 'EXPIRED':
-        if (ACTIVE_PAYMENT_STATUSES.has(payment.status)) {
-          payment.status = PaymentStatus.EXPIRED;
-          await repo.save(payment);
-        }
-        return;
-      case 'PROCESSING':
-      case 'UNDERPAID':
-        if (payment.status === PaymentStatus.PENDING) {
-          payment.status = PaymentStatus.PROCESSING;
-          payment.paymentDetails = mergeDetails(payment.paymentDetails, {
-            amountPaid: Number(info.amountPaid) || 0,
-          });
-          await repo.save(payment);
-        }
-        return;
-      default:
-        return;
-    }
+  private flagManualReview(payment: Payment, reason: ManualReviewReason): void {
+    payment.manualReviewRequired = true;
+    payment.paymentDetails = mergeDetails(payment.paymentDetails, {
+      manualReviewReason: reason,
+    });
   }
 
   private markCancelled(payment: Payment, reason: string): void {
     payment.status = PaymentStatus.CANCELLED;
     payment.paymentDetails = mergeDetails(payment.paymentDetails, {
       cancellationReason: reason,
-      ...(payment.paymentMethod === PaymentMethod.PAYOS && payment.paymentLinkId
-        ? { gatewayCancelPending: true }
-        : {}),
+      ...(hasLiveFootprint(payment) ? { gatewayCancelPending: true } : {}),
     });
+  }
+
+  private async markFailed(
+    payment: Payment,
+    reason: string,
+    code: string | null,
+  ): Promise<void> {
+    await this.paymentRepo.update(
+      { id: payment.id, status: PaymentStatus.PENDING },
+      {
+        status: PaymentStatus.FAILED,
+        paymentDetails: mergeDetails(
+          withoutKeys(payment.paymentDetails, ['gatewayCreateUncertain']),
+          { failureReason: reason, ...(code ? { failureCode: code } : {}) },
+        ),
+      },
+    );
+  }
+
+  private async expireDemoIfNeeded(payment: Payment): Promise<void> {
+    if (
+      payment.mode === PaymentMode.DEMO &&
+      payment.status === PaymentStatus.PENDING &&
+      payment.expiresAt !== null &&
+      payment.expiresAt <= new Date()
+    ) {
+      await this.paymentRepo.update(
+        { id: payment.id, status: PaymentStatus.PENDING },
+        { status: PaymentStatus.EXPIRED },
+      );
+    }
   }
 
   private async availableTransactionId(
@@ -929,21 +1328,16 @@ export class PaymentService {
     return reference.slice(0, 150);
   }
 
-  /** true khi đã hủy xong hoặc PayOS từ chối hủy (link đã trả, đã hủy, đã hết hạn) */
-  private async cancelLinkSafely(
-    orderCode: number,
+  /** true khi đã hủy xong hoặc PayOS từ chối dứt khoát (link đã trả, đã hủy, không tồn tại) */
+  private async cancelAtGatewaySafely(
+    orderCode: number | null,
     reason: string,
   ): Promise<boolean> {
     try {
-      await this.payos.cancelPaymentLink(orderCode, reason);
+      await this.gateways.payosGateway.cancelCheckout(orderCode, reason);
       return true;
     } catch (error) {
-      if (error instanceof PayosApiError && error.httpStatus !== null) {
-        this.logger.warn({
-          msg: 'payment.cancelLink.rejected',
-          orderCode,
-          code: error.code,
-        });
+      if (error instanceof PaymentGatewayError && !error.uncertain) {
         return true;
       }
       this.logger.error({
@@ -958,11 +1352,10 @@ export class PaymentService {
   private shouldAskGateway(payment: Payment): boolean {
     return (
       payment.paymentMethod === PaymentMethod.PAYOS &&
-      payment.payosOrderCode !== null &&
-      payment.paymentLinkId !== null &&
+      hasLiveFootprint(payment) &&
       payment.status !== PaymentStatus.COMPLETED &&
       payment.status !== PaymentStatus.REFUNDED &&
-      this.payos.isConfigured()
+      this.gateways.payosGateway.isReady()
     );
   }
 
@@ -978,6 +1371,26 @@ export class PaymentService {
     }
     this.lastSyncAt.set(paymentId, now);
     return false;
+  }
+
+  private lockBooking(
+    manager: EntityManager,
+    bookingId: string,
+  ): Promise<Booking | null> {
+    return manager.getRepository(Booking).findOne({
+      where: { id: bookingId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  private lockPayment(
+    manager: EntityManager,
+    paymentId: string,
+  ): Promise<Payment | null> {
+    return manager.getRepository(Payment).findOne({
+      where: { id: paymentId },
+      lock: { mode: 'pessimistic_write' },
+    });
   }
 
   private async loadAccessible(

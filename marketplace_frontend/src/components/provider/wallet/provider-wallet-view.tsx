@@ -112,7 +112,7 @@ export function ProviderWalletView() {
             tx.distanceFee,
             tx.totalPrice,
             tx.paymentMethod
-              ? getPaymentMethodLabel(tx.paymentMethod)
+              ? getPaymentMethodLabel(tx.paymentMethod, tx.latestPayment?.mode)
               : "Hoàn tất nghiệm thu",
           ]
             .map(escapeCsvCell)
@@ -434,7 +434,10 @@ export function ProviderWalletView() {
                           {tx.latestPayment ? (
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-semibold text-foreground">
-                                {getPaymentMethodLabel(tx.latestPayment.paymentMethod)}
+                                {getPaymentMethodLabel(
+                                  tx.latestPayment.paymentMethod,
+                                  tx.latestPayment.mode,
+                                )}
                               </span>
                               <PaymentStatusBadge
                                 status={tx.latestPayment.status}

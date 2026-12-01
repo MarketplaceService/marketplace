@@ -2,6 +2,7 @@ import type {
   BookingPaymentSummary,
   BookingStatus,
   PaymentMethod,
+  PaymentMode,
   PaymentStatus,
 } from "@/types/booking.types";
 
@@ -14,8 +15,13 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   zalopay: "ZaloPay",
 };
 
-export function getPaymentMethodLabel(method: string | null | undefined): string {
+/** Nhãn phương thức; giao dịch online ở chế độ DEMO ghi rõ là mô phỏng */
+export function getPaymentMethodLabel(
+  method: string | null | undefined,
+  mode?: PaymentMode | null,
+): string {
   if (!method) return "Chưa chọn";
+  if (method === "payos" && mode === "DEMO") return "Thanh toán online (mô phỏng)";
   return PAYMENT_METHOD_LABELS[method as PaymentMethod] ?? method;
 }
 
@@ -24,7 +30,19 @@ export function isPaymentPending(status: PaymentStatus | undefined): boolean {
   return status === "pending" || status === "processing";
 }
 
-/** Link PayOS đã quá hạn dù database chưa kịp ghi expired */
+/** Khoản đã thu được tính là tiền của đơn (khoản cần admin xử lý không tính) */
+export function isCountedPaid(
+  payment: Pick<BookingPaymentSummary, "status" | "manualReviewRequired"> | null,
+): boolean {
+  return Boolean(payment && payment.status === "completed" && !payment.manualReviewRequired);
+}
+
+/** Đã mở phiên thanh toán ở cổng (link PayOS hoặc phiên DEMO); dòng chỉ ghi ý định lúc đặt đơn thì chưa */
+export function hasCheckout(payment: Pick<BookingPaymentSummary, "expiresAt">): boolean {
+  return payment.expiresAt !== null;
+}
+
+/** Link PayOS hoặc phiên DEMO đã quá hạn dù database chưa kịp ghi expired */
 export function isPaymentLinkExpired(
   payment: Pick<BookingPaymentSummary, "expiresAt">,
   now = Date.now(),
@@ -32,24 +50,34 @@ export function isPaymentLinkExpired(
   return Boolean(payment.expiresAt && new Date(payment.expiresAt).getTime() <= now);
 }
 
-const OPEN_BOOKING_STATUSES: BookingStatus[] = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
+// Chỉ thu tiền sau khi thợ xác nhận và trước khi đơn kết thúc
+const PAYABLE_BOOKING_STATUSES: BookingStatus[] = ["CONFIRMED", "IN_PROGRESS"];
 
-/** Khách được tạo lần thanh toán mới (thanh toán lại hoặc đổi phương thức) */
+export function isBookingPayable(bookingStatus: BookingStatus): boolean {
+  return PAYABLE_BOOKING_STATUSES.includes(bookingStatus);
+}
+
+/** Khách được tạo lần thanh toán mới (thanh toán, thanh toán lại hoặc đổi phương thức) */
 export function canRetryPayment(
   payment: BookingPaymentSummary | null,
   bookingStatus: BookingStatus,
 ): boolean {
-  if (!OPEN_BOOKING_STATUSES.includes(bookingStatus)) return false;
+  if (!isBookingPayable(bookingStatus)) return false;
   if (!payment) return true;
-  if (payment.status === "completed" || payment.status === "refunded") return false;
+  if (isCountedPaid(payment) || payment.status === "refunded") return false;
   return payment.status !== "processing";
 }
 
-/** Đơn đã sẵn sàng nghiệm thu về mặt thanh toán: tiền mặt trả lúc nghiệm thu, PayOS phải trả xong */
-export function isPaymentReadyForAcceptance(payment: BookingPaymentSummary | null): boolean {
+/** Đơn trả trước phải trả xong thì thợ mới bắt đầu làm; tiền mặt trả sau khi nghiệm thu */
+export function isPaymentReadyForStart(payment: BookingPaymentSummary | null): boolean {
   if (!payment) return true;
-  if (payment.status === "completed") return true;
+  if (isCountedPaid(payment)) return true;
   return payment.paymentMethod === "cod" && payment.status === "pending";
+}
+
+/** Đơn đã sẵn sàng nghiệm thu về mặt thanh toán: tiền mặt trả lúc nghiệm thu, online phải trả xong */
+export function isPaymentReadyForAcceptance(payment: BookingPaymentSummary | null): boolean {
+  return isPaymentReadyForStart(payment);
 }
 
 /** Chỉ chuyển trang khi link thuộc PayOS, tránh mở một địa chỉ lạ nếu dữ liệu bị sửa */

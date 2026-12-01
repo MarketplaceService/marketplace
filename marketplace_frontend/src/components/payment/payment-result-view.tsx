@@ -73,7 +73,7 @@ export function PaymentResultView({
   const canRetry = data ? canRetryPayment(data.payment, data.booking.status) : false;
   const { data: methods } = usePaymentMethods({ enabled: canRetry });
   const payosEnabled =
-    methods?.some((item) => item.method === "payos" && item.enabled) ?? false;
+    methods?.methods.some((item) => item.method === "payos" && item.enabled) ?? false;
 
   useEffect(() => {
     if (syncedForRef.current === paymentId) return;

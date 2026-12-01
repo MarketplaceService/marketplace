@@ -1,3 +1,11 @@
+# Servigo Marketplace: backend
+
+- Mẫu biến môi trường: [.env.example](.env.example) (chép thành `.env.dev`).
+- Thanh toán: [docs/payos-setup.md](docs/payos-setup.md) hướng dẫn hai chế độ `PAYMENT_MODE` (`PAYOS_LIVE` mặc định, `DEMO` không dùng tiền thật), khóa PayOS, webhook HTTPS qua ngrok và cách bật LIVE có kiểm soát.
+- Kịch bản demo không cần ngân hàng: [docs/payment-demo.md](docs/payment-demo.md).
+
+---
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

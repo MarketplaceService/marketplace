@@ -3,11 +3,11 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHmac } from 'crypto';
+import { PaymentGatewayError } from '../gateways/payment-gateway';
 import {
-  buildPayosCreateLinkSignaturePayload,
-  buildPayosDataSignaturePayload,
-  PayosApiError,
+  parsePayosDateTime,
   PayosService,
+  toPayosDescription,
 } from './payos.service';
 
 const CHECKSUM_KEY = 'test-checksum-key';
@@ -32,6 +32,21 @@ const makeService = (keys: { checksumKey?: string | null } = {}) =>
 const hmac = (payload: string) =>
   createHmac('sha256', CHECKSUM_KEY).update(payload).digest('hex');
 
+/**
+ * Chuỗi ký của object theo tài liệu PayOS: key alphabet, null thành chuỗi rỗng, không encode,
+ * mảng thì JSON với key của từng phần tử đã sắp
+ */
+const signedStringOf = (data: Record<string, unknown>) =>
+  Object.keys(data)
+    .sort()
+    .map((key) => {
+      const value = data[key];
+      if (Array.isArray(value)) return `${key}=${JSON.stringify(value)}`;
+      if (value === null || value === undefined) return `${key}=`;
+      return `${key}=${typeof value === 'number' ? String(value) : (value as string)}`;
+    })
+    .join('&');
+
 // Payload mẫu theo tài liệu webhook của PayOS
 const sampleData = {
   orderCode: 123,
@@ -52,18 +67,55 @@ const sampleData = {
   virtualAccountNumber: '',
 };
 
-// Viết tay theo thuật toán của PayOS: key xếp alphabet, null thành chuỗi rỗng, không encode
+// Viết tay theo thuật toán của PayOS, độc lập với SDK, để chắc SDK ký đúng như tài liệu
 const sampleSignedString =
   'accountNumber=12345678&amount=3000&code=00&counterAccountBankId=&counterAccountBankName=' +
   '&counterAccountName=&counterAccountNumber=&currency=VND&desc=Thành công&description=VQRIO123' +
   '&orderCode=123&paymentLinkId=124c33293c43417ab7879e14c8d9eb18&reference=TF230204212323' +
   '&transactionDateTime=2023-02-04 18:25:00&virtualAccountName=&virtualAccountNumber=';
 
-const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
+/** Phản hồi PayOS có chữ ký trên data, như API thật (SDK từ chối phản hồi thiếu hoặc sai chữ ký) */
+const signedResponse = (
+  data: Record<string, unknown>,
+  options: { tamper?: boolean } = {},
+) =>
+  new Response(
+    JSON.stringify({
+      code: '00',
+      desc: 'success',
+      data: options.tamper ? { ...data, amount: 1 } : data,
+      signature: hmac(signedStringOf(data)),
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+
+const errorResponse = (code: string, desc: string, status = 200) =>
+  new Response(JSON.stringify({ code, desc, data: null }), {
     status,
     headers: { 'content-type': 'application/json' },
   });
+
+const createdLink = {
+  bin: '970422',
+  accountNumber: '0123456789',
+  accountName: 'NGUYEN VAN A',
+  amount: 2000,
+  description: 'SVA1B2C3',
+  orderCode: 1795777480086123,
+  currency: 'VND',
+  paymentLinkId: 'link-abc',
+  status: 'PENDING',
+  expiredAt: 1795778380,
+  checkoutUrl: 'https://pay.payos.vn/web/link-abc',
+  qrCode: '00020101021238570010A000000727',
+};
+
+const checkoutRequest = {
+  paymentId: 'p1',
+  orderCode: 1795777480086123,
+  amount: 2000,
+  bookingCode: 'SV-20261127-A1B2C3',
+};
 
 describe('PayosService', () => {
   let fetchMock: jest.SpiedFunction<typeof fetch>;
@@ -76,42 +128,40 @@ describe('PayosService', () => {
     fetchMock.mockRestore();
   });
 
-  describe('chuỗi ký', () => {
-    it('ghép data webhook theo key alphabet, null thành chuỗi rỗng', () => {
-      expect(buildPayosDataSignaturePayload(sampleData)).toBe(
-        sampleSignedString,
-      );
+  describe('hàm phụ', () => {
+    it('nội dung chuyển khoản tối đa 9 ký tự, chỉ chữ và số', () => {
+      expect(toPayosDescription('SV-20261127-AABBCC')).toBe('SVAABBCC');
+      expect(toPayosDescription('SV-20261127-a1b2c3')).toHaveLength(8);
     });
 
-    it('mảng được JSON hóa với key đã sắp, key undefined bị bỏ', () => {
-      expect(
-        buildPayosDataSignaturePayload({
-          b: [{ y: 1, x: 2 }],
-          a: 1,
-          c: undefined,
-        }),
-      ).toBe('a=1&b=[{"x":2,"y":1}]');
-    });
-
-    it('chuỗi ký khi tạo link gồm đúng năm trường theo alphabet', () => {
-      expect(
-        buildPayosCreateLinkSignaturePayload({
-          amount: 2000,
-          cancelUrl: 'http://localhost:3000/payments/result/p1',
-          description: 'SVA1B2C3',
-          orderCode: 1795777480086123,
-          returnUrl: 'http://localhost:3000/payments/result/p1',
-        }),
-      ).toBe(
-        'amount=2000&cancelUrl=http://localhost:3000/payments/result/p1&description=SVA1B2C3' +
-          '&orderCode=1795777480086123&returnUrl=http://localhost:3000/payments/result/p1',
+    it('đọc giờ giao dịch PayOS theo giờ Việt Nam', () => {
+      expect(parsePayosDateTime('2026-11-27 14:05:00')?.toISOString()).toBe(
+        '2026-11-27T07:05:00.000Z',
       );
+      expect(parsePayosDateTime('không phải ngày')).toBeNull();
+      expect(parsePayosDateTime(null)).toBeNull();
+    });
+  });
+
+  describe('chưa cấu hình', () => {
+    it('báo lỗi cấu hình rõ ràng và không gọi PayOS', async () => {
+      const service = makeService({ checksumKey: null });
+
+      expect(service.isReady()).toBe(false);
+      expect(service.unavailableReason()).toContain('PAYOS_CHECKSUM_KEY');
+      await expect(service.createCheckout(checkoutRequest)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      await expect(service.verifyWebhook({})).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 
   describe('verifyWebhook', () => {
-    it('nhận payload có chữ ký đúng và trả dữ liệu đã chuẩn hóa', () => {
-      const result = makeService().verifyWebhook({
+    it('nhận payload mẫu của PayOS có chữ ký đúng', async () => {
+      const data = await makeService().verifyWebhook({
         code: '00',
         desc: 'success',
         success: true,
@@ -119,137 +169,176 @@ describe('PayosService', () => {
         signature: hmac(sampleSignedString),
       });
 
-      expect(result.success).toBe(true);
-      expect(result.data).toEqual({
-        orderCode: 123,
-        amount: 3000,
-        reference: 'TF230204212323',
-        transactionDateTime: '2023-02-04 18:25:00',
-        paymentLinkId: '124c33293c43417ab7879e14c8d9eb18',
-        code: '00',
-      });
+      expect(data).toMatchObject({ orderCode: 123, amount: 3000, code: '00' });
     });
 
-    it('từ chối 400 khi số tiền bị sửa sau khi ký', () => {
-      expect(() =>
+    it('từ chối payload bị sửa số tiền (chữ ký không khớp)', async () => {
+      await expect(
         makeService().verifyWebhook({
           code: '00',
           desc: 'success',
+          success: true,
           data: { ...sampleData, amount: 1 },
           signature: hmac(sampleSignedString),
         }),
-      ).toThrow(BadRequestException);
+      ).rejects.toThrow(BadRequestException);
     });
 
-    it('từ chối 400 khi thiếu data hoặc signature', () => {
+    it('từ chối payload thiếu trường hoặc thiếu chữ ký', async () => {
       const service = makeService();
-      expect(() => service.verifyWebhook({ code: '00' })).toThrow(
-        BadRequestException,
-      );
-      expect(() => service.verifyWebhook('not-an-object')).toThrow(
-        BadRequestException,
-      );
-    });
+      const { reference: _omit, ...missingReference } = sampleData;
+      void _omit;
 
-    it('success là false khi PayOS báo giao dịch không thành công', () => {
-      const data = { ...sampleData, code: '01' };
-      const result = makeService().verifyWebhook({
-        code: '00',
-        desc: 'success',
-        data,
-        signature: hmac(buildPayosDataSignaturePayload(data)),
-      });
-      expect(result.success).toBe(false);
-    });
-
-    it('trả 503 khi chưa cấu hình khóa', () => {
-      expect(() =>
-        makeService({ checksumKey: null }).verifyWebhook({
-          data: sampleData,
-          signature: 'x',
+      await expect(
+        service.verifyWebhook({
+          data: missingReference,
+          signature: hmac(sampleSignedString),
         }),
-      ).toThrow(ServiceUnavailableException);
+      ).rejects.toThrow(BadRequestException);
+      await expect(service.verifyWebhook({ data: sampleData })).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.verifyWebhook('not-an-object')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
-  describe('gọi API', () => {
-    it('tạo link kèm chữ ký và header của kênh', async () => {
+  describe('gọi API qua SDK', () => {
+    it('tạo link: ký đúng năm trường, hết hạn theo TTL, trả dữ liệu QR', async () => {
+      fetchMock.mockResolvedValue(signedResponse(createdLink));
+
+      const result = await makeService().createCheckout(checkoutRequest);
+
+      expect(result).toMatchObject({
+        paymentLinkId: 'link-abc',
+        checkoutUrl: 'https://pay.payos.vn/web/link-abc',
+        details: {
+          qrCode: createdLink.qrCode,
+          bin: '970422',
+          accountNumber: '0123456789',
+          description: 'SVA1B2C3',
+        },
+      });
+      expect(result.expiresAt.getTime()).toBe(1795778380 * 1000);
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url as string).toBe(
+        'https://api-merchant.payos.vn/v2/payment-requests',
+      );
+      const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+      expect(body.description).toBe('SVA1B2C3');
+      expect(body.returnUrl).toBe('http://localhost:3000/payments/result/p1');
+      expect(body.signature).toBe(
+        hmac(
+          'amount=2000&cancelUrl=http://localhost:3000/payments/result/p1&description=SVA1B2C3' +
+            '&orderCode=1795777480086123&returnUrl=http://localhost:3000/payments/result/p1',
+        ),
+      );
+    });
+
+    it('phản hồi tạo link sai chữ ký: lỗi chưa rõ kết quả, phải đối soát', async () => {
       fetchMock.mockResolvedValue(
-        jsonResponse({
-          code: '00',
-          desc: 'success',
-          data: {
-            paymentLinkId: 'link-1',
-            checkoutUrl: 'https://pay.payos.vn/web/link-1',
-            qrCode: '000201010212...',
-            accountNumber: '123',
-            accountName: 'NGUYEN VAN A',
-            bin: '970422',
-            description: 'SVA1B2C3',
-            amount: 2000,
-            orderCode: 1,
-            status: 'PENDING',
-          },
+        signedResponse(createdLink, { tamper: true }),
+      );
+
+      await expect(
+        makeService().createCheckout(checkoutRequest),
+      ).rejects.toMatchObject({ uncertain: true });
+    });
+
+    it('mất kết nối khi tạo link: lỗi chưa rõ kết quả', async () => {
+      fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+      const error = await makeService()
+        .createCheckout(checkoutRequest)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(PaymentGatewayError);
+      expect(error).toMatchObject({ uncertain: true });
+    });
+
+    it('PayOS báo đơn đã tồn tại khi tạo link: coi là chưa rõ', async () => {
+      fetchMock.mockResolvedValue(
+        errorResponse('231', 'Đơn thanh toán đã tồn tại'),
+      );
+
+      await expect(
+        makeService().createCheckout(checkoutRequest),
+      ).rejects.toMatchObject({ uncertain: true, code: '231' });
+    });
+
+    it('PayOS từ chối dứt khoát (mã lỗi khác): lỗi đã rõ', async () => {
+      fetchMock.mockResolvedValue(
+        errorResponse('20', 'Thông tin không hợp lệ'),
+      );
+
+      await expect(
+        makeService().createCheckout(checkoutRequest),
+      ).rejects.toMatchObject({ uncertain: false, code: '20' });
+    });
+
+    it('tra cứu: chuẩn hóa link đã trả và giao dịch kèm theo', async () => {
+      fetchMock.mockResolvedValue(
+        signedResponse({
+          id: 'link-abc',
+          orderCode: 1795777480086123,
+          amount: 2000,
+          amountPaid: 2000,
+          amountRemaining: 0,
+          status: 'PAID',
+          createdAt: '2026-11-27T14:00:00+07:00',
+          transactions: [],
+          cancellationReason: null,
+          canceledAt: null,
         }),
       );
 
-      const input = {
-        orderCode: 1,
-        amount: 2000,
-        description: 'SVA1B2C3',
-        returnUrl: 'http://localhost:3000/payments/result/p1',
-        cancelUrl: 'http://localhost:3000/payments/result/p1',
-        expiredAt: 1_795_800_000,
-      };
-      const link = await makeService().createPaymentLink(input);
-
-      expect(link.checkoutUrl).toBe('https://pay.payos.vn/web/link-1');
-      // Service luôn gọi fetch với một đối tượng URL và body là chuỗi JSON
-      const [url, init] = fetchMock.mock.calls[0];
-      expect((url as URL).href).toBe(
-        'https://api-merchant.payos.vn/v2/payment-requests',
-      );
-      expect(init?.method).toBe('POST');
-      expect(init?.headers).toMatchObject({
-        'x-client-id': 'client-id',
-        'x-api-key': 'api-key',
-      });
-      expect(JSON.parse(init?.body as string)).toEqual({
-        ...input,
-        signature: hmac(buildPayosCreateLinkSignaturePayload(input)),
+      const state = await makeService().fetchState(1795777480086123);
+      expect(state).toEqual({
+        status: 'PAID',
+        paymentLinkId: 'link-abc',
+        amountPaid: 2000,
+        transactions: [],
       });
     });
 
-    it('ném PayosApiError khi PayOS trả code khác "00"', async () => {
+    it('tra cứu orderCode chưa từng tạo (mã 101): NOT_FOUND', async () => {
       fetchMock.mockResolvedValue(
-        jsonResponse({ code: '231', desc: 'Đơn thanh toán đã tồn tại' }),
+        errorResponse('101', 'Mã thanh toán không tồn tại'),
       );
 
-      const error = await makeService()
-        .getPaymentLink(1)
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(PayosApiError);
-      expect(error).toMatchObject({
-        code: '231',
-        httpStatus: 200,
-        message: 'Đơn thanh toán đã tồn tại',
-      });
+      await expect(makeService().fetchState(1795777480086123)).resolves.toEqual(
+        { status: 'NOT_FOUND' },
+      );
     });
 
-    it('ném PayosApiError không có mã HTTP khi mạng lỗi hoặc quá thời gian', async () => {
-      fetchMock.mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
+    it('hủy link gửi lý do tới đúng orderCode', async () => {
+      fetchMock.mockResolvedValue(
+        signedResponse({
+          id: 'link-abc',
+          orderCode: 1795777480086123,
+          amount: 2000,
+          amountPaid: 0,
+          amountRemaining: 2000,
+          status: 'CANCELLED',
+          createdAt: '2026-11-27T14:00:00+07:00',
+          transactions: [],
+          cancellationReason: 'Khách đổi phương thức',
+          canceledAt: '2026-11-27T14:01:00+07:00',
+        }),
+      );
 
-      const error = await makeService()
-        .cancelPaymentLink(1, 'Đơn đã hủy')
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(PayosApiError);
-      expect(error).toMatchObject({ httpStatus: null });
-    });
+      await makeService().cancelCheckout(
+        1795777480086123,
+        'Khách đổi phương thức',
+      );
 
-    it('nối id giao dịch vào đường dẫn trang kết quả', () => {
-      expect(makeService().buildResultUrls('pay-1')).toEqual({
-        returnUrl: 'http://localhost:3000/payments/result/pay-1',
-        cancelUrl: 'http://localhost:3000/payments/result/pay-1',
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url as string).toBe(
+        'https://api-merchant.payos.vn/v2/payment-requests/1795777480086123/cancel',
+      );
+      expect(JSON.parse(init?.body as string)).toEqual({
+        cancellationReason: 'Khách đổi phương thức',
       });
     });
   });

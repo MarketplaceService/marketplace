@@ -50,7 +50,15 @@ export const envSchema = z.looseObject({
   //* MapVina (REST API key cho tìm địa chỉ). Bỏ trống thì app vẫn chạy, chỉ không có gợi ý địa chỉ
   MAPVINA_API_KEY: z.string().trim().optional(),
 
-  //* PayOS. Thiếu một trong ba khóa thì PayOS tắt, chỉ còn thanh toán tiền mặt
+  //* Chế độ thanh toán cho giao dịch mới (chỉ đặt ở server):
+  //  PAYOS_LIVE (mặc định) tạo link PayOS thật, quét QR là chuyển tiền thật.
+  //  DEMO giả lập kết quả ở backend, không gọi PayOS và không cần ba khóa bên dưới
+  PAYMENT_MODE: z.preprocess(
+    emptyAsUndefined,
+    z.enum(['DEMO', 'PAYOS_LIVE']).default('PAYOS_LIVE'),
+  ),
+
+  //* PayOS. Ở PAYOS_LIVE mà thiếu một trong ba khóa thì thanh toán online báo lỗi cấu hình, tiền mặt vẫn chạy
   PAYOS_CLIENT_ID: z.preprocess(emptyAsUndefined, z.string().trim().optional()),
   PAYOS_API_KEY: z.preprocess(emptyAsUndefined, z.string().trim().optional()),
   PAYOS_CHECKSUM_KEY: z.preprocess(

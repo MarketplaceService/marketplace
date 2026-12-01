@@ -109,8 +109,9 @@ export function useSyncPayment(options: { silent?: boolean } = {}) {
 }
 
 /**
- * Thanh toán lại hoặc đổi phương thức. redirect: true thì chuyển sang trang PayOS ngay khi có link,
- * false thì để trang đơn hiện mã QR mới.
+ * Thanh toán (sau khi thợ xác nhận), thanh toán lại hoặc đổi phương thức.
+ * redirect: true thì chuyển sang trang PayOS ngay khi có link, false thì để trang đơn hiện mã QR.
+ * Ở chế độ DEMO không có link: trang đơn hiện khung mô phỏng.
  */
 export function useRetryPayment() {
   const queryClient = useQueryClient();
@@ -130,16 +131,48 @@ export function useRetryPayment() {
         toast.success("Đã chuyển sang thanh toán tiền mặt khi nghiệm thu");
         return;
       }
-      if (payment.status === "failed" || !payment.paymentLinkUrl) {
-        toast.error("Chưa tạo được link thanh toán PayOS, vui lòng thử lại sau");
+      if (payment.status === "failed") {
+        toast.error(
+          payment.paymentDetails?.failureReason ??
+            "Chưa mở được phiên thanh toán, vui lòng thử lại sau",
+        );
+        return;
+      }
+      if (payment.mode === "DEMO") {
+        toast.success("Đã mở phiên thanh toán mô phỏng (không dùng tiền thật)");
+        return;
+      }
+      if (!payment.paymentLinkUrl) {
+        toast.warning("PayOS chưa phản hồi. Bấm kiểm tra lại sau ít phút");
         return;
       }
       if (input.redirect && redirectToPayos(payment.paymentLinkUrl)) {
         toast.success("Đang chuyển tới trang thanh toán PayOS...");
         return;
       }
-      toast.success("Đã tạo link thanh toán mới");
+      toast.success("Đã tạo link thanh toán PayOS");
     },
-    onError: mutationErrorToast("Không tạo được giao dịch thanh toán mới"),
+    onError: mutationErrorToast("Không mở được phiên thanh toán"),
+  });
+}
+
+/** Chỉ ở chế độ DEMO: ghi kết quả mô phỏng thành công hoặc thất bại, không có tiền thật */
+export function useSimulateDemoPayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { paymentId: string; outcome: "success" | "failure" }) =>
+      paymentServices.simulateDemoPayment(input.paymentId, input.outcome),
+    onSuccess: (response, input) => {
+      const key = PAYMENT_KEYS.detail(response.payment.id);
+      queryClient.setQueryData(key, response);
+      void queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all });
+      if (input.outcome === "success") {
+        toast.success("Mô phỏng thanh toán thành công (không có tiền thật)");
+      } else {
+        toast.info("Đã ghi nhận mô phỏng thanh toán thất bại");
+      }
+    },
+    onError: mutationErrorToast("Không ghi được kết quả mô phỏng"),
   });
 }

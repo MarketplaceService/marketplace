@@ -27,7 +27,10 @@ export class PaymentController {
   // Khai báo trước :id để "methods" không bị hiểu là id
   @Get('methods')
   @UseGuards(AuthGuard)
-  @ApiOperation({ summary: 'Danh sách phương thức thanh toán đang bật' })
+  @ApiOperation({
+    summary:
+      'Chế độ thanh toán (DEMO hoặc PAYOS_LIVE) và các phương thức đang bật',
+  })
   getMethods() {
     return this.paymentService.getAvailableMethods();
   }
@@ -102,7 +105,10 @@ export class BookingPaymentController {
 
   @Post()
   @RequireRoles(UserRole.CUSTOMER, UserRole.PROVIDER)
-  @ApiOperation({ summary: 'Thanh toán lại hoặc đổi phương thức thanh toán' })
+  @ApiOperation({
+    summary:
+      'Thanh toán (sau khi thợ xác nhận), thanh toán lại hoặc đổi phương thức',
+  })
   create(
     @Req() req: AuthenticatedRequest,
     @Param('bookingId', ParseUUIDPipe) bookingId: string,
@@ -112,6 +118,47 @@ export class BookingPaymentController {
       bookingId,
       { id: req.user.id, role: req.user.role },
       dto.paymentMethod,
+    );
+  }
+}
+
+/**
+ * Chỉ dùng khi server chạy PAYMENT_MODE=DEMO: khách ghi kết quả mô phỏng cho giao dịch DEMO của mình.
+ * Không sửa được giao dịch PAYOS_LIVE và không có tiền thật.
+ */
+@ApiTags('Thanh toán (payments)')
+@ApiBearerAuth()
+@Controller('demo/payments')
+export class DemoPaymentController {
+  constructor(private readonly paymentService: PaymentService) {}
+
+  @Post(':id/success')
+  @HttpCode(200)
+  @RequireRoles(UserRole.CUSTOMER, UserRole.PROVIDER)
+  @ApiOperation({ summary: 'DEMO: mô phỏng thanh toán thành công' })
+  success(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.paymentService.simulateDemoResult(
+      id,
+      { id: req.user.id, role: req.user.role },
+      'success',
+    );
+  }
+
+  @Post(':id/failure')
+  @HttpCode(200)
+  @RequireRoles(UserRole.CUSTOMER, UserRole.PROVIDER)
+  @ApiOperation({ summary: 'DEMO: mô phỏng thanh toán thất bại' })
+  failure(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.paymentService.simulateDemoResult(
+      id,
+      { id: req.user.id, role: req.user.role },
+      'failure',
     );
   }
 }

@@ -1,6 +1,7 @@
 import { Booking } from 'src/app/booking/entities/booking.entity';
 import { BaseUuidEntity } from 'src/config/database/base-uuid.entity';
 import { PaymentMethod } from 'src/shared/types/payment-method.enum';
+import { PaymentMode } from 'src/shared/types/payment-mode.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
 import { decimalColumnTransformer } from 'src/shared/utils/decimal-column.transformer';
 import {
@@ -45,6 +46,12 @@ const jsonTextTransformer: ValueTransformer = {
 @Entity('payment')
 @Index('idx_payment_booking', ['bookingId', 'createdAt'])
 @Index('idx_payment_status', ['status', 'createdAt'])
+// Mỗi đơn tối đa một khoản đã thu được tính là tiền của đơn (BR03).
+// Khoản cần admin xử lý (trả trùng, trả sau khi đơn đóng) không tính vào ràng buộc này
+@Index('uq_payment_booking_completed', ['bookingId'], {
+  unique: true,
+  where: "status = 'completed' AND manual_review_required = false",
+})
 @Unique('uq_payment_transaction_id', ['transactionId'])
 @Unique('uq_payment_payos_order_code', ['payosOrderCode'])
 @Unique('uq_payment_link_id', ['paymentLinkId'])
@@ -70,6 +77,16 @@ export class Payment extends BaseUuidEntity {
 
   @Column({ type: 'varchar', length: 3, default: 'VND' })
   currency: string;
+
+  // Chế độ lúc tạo giao dịch. Không đổi theo cấu hình PAYMENT_MODE về sau.
+  // Kiểu trong DB là payment_mode_enum, đúng tên TypeORM tự đặt nên không khai báo enumName
+  // (khai báo thì migration:generate luôn đề xuất tạo lại kiểu)
+  @Column({ type: 'enum', enum: PaymentMode })
+  mode: PaymentMode;
+
+  // Tiền thật đã về nhưng không khớp nghiệp vụ (đơn đã đóng, trả trùng, trả thiếu khi đơn bị hủy)
+  @Column({ type: 'boolean', default: false })
+  manualReviewRequired: boolean;
 
   @Column({
     type: 'enum',

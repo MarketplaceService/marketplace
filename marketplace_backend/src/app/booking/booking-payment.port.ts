@@ -5,9 +5,13 @@ export interface BookingPaymentSummary {
   id: string;
   bookingId: string;
   paymentMethod: string;
+  /** DEMO hoặc PAYOS_LIVE, cố định từ lúc tạo giao dịch */
+  mode: string;
   amount: number;
   currency: string;
   status: string;
+  /** Tiền thật đã về nhưng cần admin xử lý (trả sau khi đơn đóng, trả trùng) */
+  manualReviewRequired: boolean;
   transactionId: string | null;
   payosOrderCode: number | null;
   paymentLinkUrl: string | null;
@@ -15,13 +19,13 @@ export interface BookingPaymentSummary {
   expiresAt: string | null;
   paidAt: string | null;
   refundedAt: string | null;
+  createdAt: string;
 }
 
 /**
  * Cổng nối trừu tượng giữa BookingModule (#133) và PaymentModule (#150).
  * Các thao tác ghi nhận EntityManager của transaction hiện hành để đảm bảo atomic.
- * activatePayment và releaseGatewayLinks chạy sau khi transaction đã commit, vì chúng gọi cổng
- * thanh toán bên ngoài và không được giữ khóa hồ sơ thợ trong lúc chờ.
+ * releaseGatewayLinks chạy sau khi transaction đã commit, vì nó gọi cổng thanh toán bên ngoài.
  */
 export abstract class BookingPaymentPort {
   abstract initPayment(
@@ -35,17 +39,19 @@ export abstract class BookingPaymentPort {
     },
   ): Promise<BookingPaymentSummary | null>;
 
-  /** Tạo link ở cổng thanh toán cho giao dịch vừa tạo. Không bao giờ ném lỗi */
-  abstract activatePayment(
+  /** Chặn thợ bắt đầu làm khi đơn trả trước chưa được thanh toán (ném 409) */
+  abstract assertReadyToStart(
+    manager: EntityManager,
     bookingId: string,
-  ): Promise<BookingPaymentSummary | null>;
+  ): Promise<void>;
 
   abstract markCompletedOnAcceptance(
     manager: EntityManager,
     bookingId: string,
   ): Promise<BookingPaymentSummary | null>;
 
-  abstract cancelOrRefund(
+  /** Đơn bị hủy hoặc từ chối: hủy giao dịch còn chờ. Khoản đã thu giữ nguyên, hoàn qua yêu cầu hoàn tiền */
+  abstract cancelPendingPayments(
     manager: EntityManager,
     bookingId: string,
     reason: string,
@@ -68,15 +74,15 @@ export class NoopPaymentPort extends BookingPaymentPort {
     return Promise.resolve(null);
   }
 
-  activatePayment(): Promise<BookingPaymentSummary | null> {
-    return Promise.resolve(null);
+  assertReadyToStart(): Promise<void> {
+    return Promise.resolve();
   }
 
   markCompletedOnAcceptance(): Promise<BookingPaymentSummary | null> {
     return Promise.resolve(null);
   }
 
-  cancelOrRefund(): Promise<BookingPaymentSummary | null> {
+  cancelPendingPayments(): Promise<BookingPaymentSummary | null> {
     return Promise.resolve(null);
   }
 

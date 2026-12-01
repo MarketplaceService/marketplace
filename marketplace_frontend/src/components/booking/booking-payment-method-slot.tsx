@@ -2,49 +2,63 @@
 
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
-import type { PaymentMethod, PaymentMethodOption } from "@/types/booking.types";
-import { Banknote, CheckCircle2, QrCode, Wallet } from "lucide-react";
+import type {
+  PaymentMethod,
+  PaymentMethodsResponse,
+} from "@/types/booking.types";
+import { Banknote, CheckCircle2, FlaskConical, QrCode, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export interface BookingPaymentMethodSlotProps {
   value: PaymentMethod;
   onChange: (method: PaymentMethod) => void;
-  /** Danh sách từ GET /payments/methods. undefined khi đang tải */
-  options: PaymentMethodOption[] | undefined;
+  /** Kết quả GET /payments/methods. undefined khi đang tải */
+  data: PaymentMethodsResponse | undefined;
   isLoading?: boolean;
   totalPrice?: number;
 }
 
-const LIVE_METHODS: {
+const WALLET_METHODS: PaymentMethod[] = ["vnpay", "momo", "zalopay"];
+
+function methodCards(isDemo: boolean): {
   method: Extract<PaymentMethod, "payos" | "cod">;
   title: string;
   description: string;
   icon: LucideIcon;
-}[] = [
-  {
-    method: "payos",
-    title: "Chuyển khoản VietQR (PayOS)",
-    description: "Quét mã bằng app ngân hàng bất kỳ",
-    icon: QrCode,
-  },
-  {
-    method: "cod",
-    title: "Tiền mặt khi nghiệm thu",
-    description: "Trả trực tiếp cho thợ sau khi hoàn tất",
-    icon: Banknote,
-  },
-];
+}[] {
+  return [
+    isDemo
+      ? {
+          method: "payos",
+          title: "Thanh toán online (mô phỏng)",
+          description: "Chế độ DEMO: không dùng tiền thật",
+          icon: FlaskConical,
+        }
+      : {
+          method: "payos",
+          title: "Chuyển khoản VietQR (PayOS)",
+          description: "Trả trước sau khi thợ nhận đơn, bằng app ngân hàng",
+          icon: QrCode,
+        },
+    {
+      method: "cod",
+      title: "Tiền mặt khi nghiệm thu",
+      description: "Trả trực tiếp cho thợ sau khi hoàn tất",
+      icon: Banknote,
+    },
+  ];
+}
 
-const WALLET_METHODS: PaymentMethod[] = ["vnpay", "momo", "zalopay"];
-
-/** Bộ chọn phương thức thanh toán trên trang checkout (screen12) */
+/** Bộ chọn phương thức thanh toán trên trang checkout (screen12). Tiền chỉ được thu sau khi thợ nhận đơn */
 export function BookingPaymentMethodSlot({
   value,
   onChange,
-  options,
+  data,
   isLoading,
   totalPrice,
 }: BookingPaymentMethodSlotProps) {
+  const options = data?.methods;
+  const isDemo = data?.mode === "DEMO";
   const optionOf = (method: PaymentMethod) =>
     options?.find((item) => item.method === method);
   const walletsComingSoon = WALLET_METHODS.every(
@@ -71,7 +85,7 @@ export function BookingPaymentMethodSlot({
           aria-labelledby="booking-payment-method-label"
           className="space-y-2"
         >
-          {LIVE_METHODS.map(({ method, title, description, icon: Icon }) => {
+          {methodCards(isDemo).map(({ method, title, description, icon: Icon }) => {
             const option = optionOf(method);
             const enabled = option?.enabled ?? false;
             const selected = value === method;
@@ -143,9 +157,12 @@ export function BookingPaymentMethodSlot({
         <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
           {value === "payos" ? (
             <>
-              Sau khi bấm xác nhận, bạn được chuyển tới trang PayOS để quét mã VietQR. Link có
-              hiệu lực 15 phút; nếu chưa trả kịp, bạn có thể tạo link mới trong trang đơn hoặc đổi
-              sang tiền mặt.
+              Bạn <strong className="text-foreground">chưa phải trả tiền lúc này</strong>. Sau khi
+              thợ nhận đơn, trang đơn hiện nút thanh toán; thợ chỉ bắt đầu làm khi đơn đã được
+              thanh toán.{" "}
+              {isDemo
+                ? "Máy chủ đang chạy chế độ DEMO nên bước thanh toán chỉ là mô phỏng, không có tiền thật."
+                : "Đây là giao dịch chuyển khoản thật qua PayOS, link có hiệu lực 15 phút."}
             </>
           ) : (
             <>

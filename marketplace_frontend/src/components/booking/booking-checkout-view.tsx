@@ -14,7 +14,6 @@ import {
 import { usePaymentMethods } from "@/hooks/use-payment";
 import { usePublicProvider } from "@/hooks/use-provider";
 import { getApiErrorMessage } from "@/lib/api/api-error";
-import { redirectToPayos } from "@/lib/payment";
 import { FREE_TRAVEL_KM, formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -148,7 +147,7 @@ function BookingCheckoutContent({
 
   const { data: paymentMethods, isLoading: methodsLoading } = usePaymentMethods();
   const isMethodEnabled = (method: PaymentMethod) =>
-    paymentMethods?.some((item) => item.method === method && item.enabled) ?? false;
+    paymentMethods?.methods.some((item) => item.method === method && item.enabled) ?? false;
   // PayOS được chọn sẵn khi đã bật; lựa chọn của khách chỉ được giữ nếu phương thức đó còn bật
   const paymentMethod: PaymentMethod =
     pickedMethod && isMethodEnabled(pickedMethod)
@@ -279,21 +278,8 @@ function BookingCheckoutContent({
         paymentMethod,
       },
       {
+        // Tiền chỉ được thu sau khi thợ nhận đơn: luôn về trang đơn, giữ submittingRef để không đặt lặp
         onSuccess: (created) => {
-          const payment = created.latestPayment;
-          if (paymentMethod === "payos") {
-            // Giữ submittingRef để không bấm lại trong lúc trình duyệt rời sang trang PayOS
-            if (
-              payment?.paymentMethod === "payos" &&
-              payment.status === "pending" &&
-              redirectToPayos(payment.paymentLinkUrl)
-            ) {
-              return;
-            }
-            toast.warning(
-              "Đã tạo đơn nhưng chưa tạo được link thanh toán. Bạn có thể thử lại trong trang đơn.",
-            );
-          }
           router.push(`/bookings/${created.id}`);
         },
         onError: () => {
@@ -699,7 +685,7 @@ function BookingCheckoutContent({
                 <BookingPaymentMethodSlot
                   value={paymentMethod}
                   onChange={setPickedMethod}
-                  options={paymentMethods}
+                  data={paymentMethods}
                   isLoading={methodsLoading}
                   totalPrice={preview.pricing.totalPrice}
                 />
@@ -718,8 +704,6 @@ function BookingCheckoutContent({
                       <Loader2 className="size-4 animate-spin" />
                       Đang tạo đơn đặt lịch...
                     </>
-                  ) : paymentMethod === "payos" ? (
-                    `Đặt lịch và thanh toán (${formatVnd(preview.pricing.totalPrice)})`
                   ) : (
                     "Xác nhận đặt lịch"
                   )}
