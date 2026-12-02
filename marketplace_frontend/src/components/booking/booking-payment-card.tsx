@@ -236,13 +236,14 @@ export function BookingPaymentCard({
   canManagePayment: boolean;
 }) {
   const snapshot = booking.serviceAddressSnapshot;
+  const basePrice = Number(snapshot?.basePriceSnapshot ?? booking.totalPrice ?? 0);
+  const durationMinutes = Number(snapshot?.durationMinutesSnapshot ?? 60);
+  const distanceKm = Number(snapshot?.distanceKm ?? 0);
+  const distanceFee = Number(snapshot?.distanceFee ?? 0);
   const serviceSubtotal =
-    snapshot.priceUnitSnapshot === "HOURLY"
-      ? Math.round(
-          snapshot.basePriceSnapshot *
-            (snapshot.durationMinutesSnapshot / 60),
-        )
-      : snapshot.basePriceSnapshot;
+    snapshot?.priceUnitSnapshot === "HOURLY"
+      ? Math.round(basePrice * (durationMinutes / 60))
+      : basePrice;
 
   const payment = booking.latestPayment;
   const payable = isBookingPayable(booking.status);
@@ -441,7 +442,7 @@ export function BookingPaymentCard({
       <div className="space-y-2.5 text-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">
-            Giá dịch vụ ({snapshot.durationMinutesSnapshot} phút)
+            Giá dịch vụ ({durationMinutes} phút)
           </span>
           <span className="font-medium text-foreground">
             {formatVnd(serviceSubtotal)}
@@ -450,12 +451,10 @@ export function BookingPaymentCard({
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">
-            Phí di chuyển ({snapshot.distanceKm} km, miễn phí ≤ {FREE_TRAVEL_KM} km)
+            Phí di chuyển ({distanceKm} km, miễn phí ≤ {FREE_TRAVEL_KM} km)
           </span>
           <span className="font-medium text-foreground">
-            {snapshot.distanceFee === 0
-              ? "Miễn phí"
-              : formatVnd(snapshot.distanceFee)}
+            {distanceFee === 0 ? "Miễn phí" : formatVnd(distanceFee)}
           </span>
         </div>
 

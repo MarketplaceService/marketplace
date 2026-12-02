@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { Address } from 'src/app/address/entities/address.entity';
+import { ChatService } from 'src/app/chat/chat.service';
+import { NotificationService } from 'src/app/notification/notification.service';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
 import { ProviderServiceArea } from 'src/app/provider/entities/provider-service-area.entity';
 import { ProviderAvailability } from 'src/app/scheduling/entities/provider-availability.entity';
@@ -20,6 +22,7 @@ import {
 } from 'src/shared/helpers/api-i18n';
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
+import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
@@ -141,6 +144,8 @@ export class BookingService {
     private readonly timeOffRepo: Repository<ProviderTimeOff>,
     private readonly privateStorage: PrivateStorageService,
     private readonly bookingPaymentPort: BookingPaymentPort,
+    @Optional() private readonly chatService?: ChatService,
+    @Optional() private readonly notificationService?: NotificationService,
   ) {}
 
   async previewBooking(userId: string, dto: PreviewBookingDto) {
@@ -310,6 +315,12 @@ export class BookingService {
     }
 
     let createdId = '';
+    let createdEvent: {
+      bookingId: string;
+      bookingCode: string;
+      serviceTitle: string;
+      providerUserId: string;
+    } | null = null;
 
     try {
       await this.dataSource.transaction(async (manager) => {
@@ -487,6 +498,14 @@ export class BookingService {
         });
 
         createdId = savedBooking.id;
+        if (service.provider.userId) {
+          createdEvent = {
+            bookingId: savedBooking.id,
+            bookingCode: savedBooking.bookingCode,
+            serviceTitle: savedBooking.serviceTitleSnapshot,
+            providerUserId: service.provider.userId,
+          };
+        }
       });
     } catch (error) {
       const pgCode = getPgDriverErrorCode(error);
@@ -497,6 +516,18 @@ export class BookingService {
         apiBadRequest('errors.booking.serviceInactive');
       }
       throw error;
+    }
+
+    if (createdEvent && this.notificationService) {
+      const ev = createdEvent;
+      await this.notificationService.createNotification({
+        userId: ev.providerUserId,
+        title: 'Bạn có đơn đặt lịch mới',
+        body: `Đơn #${ev.bookingCode} (${ev.serviceTitle}) đang chờ bạn xác nhận.`,
+        type: NotificationType.BOOKING,
+        referenceType: 'BOOKING',
+        referenceId: ev.bookingId,
+      });
     }
 
     return this.getBookingDetail(
@@ -631,6 +662,12 @@ export class BookingService {
     bookingId: string,
     dto: SubmitInspectionDto,
   ) {
+    let inspectionEvent: {
+      bookingId: string;
+      bookingCode: string;
+      customerId: string;
+    } | null = null;
+
     await this.dataSource.transaction(async (manager) => {
       const booking = await manager.getRepository(Booking).findOne({
         where: { id: bookingId },
@@ -703,7 +740,24 @@ export class BookingService {
 
       booking.inspectionImages = nextInspection;
       await manager.getRepository(Booking).save(booking);
+      inspectionEvent = {
+        bookingId: booking.id,
+        bookingCode: booking.bookingCode,
+        customerId: booking.customerId,
+      };
     });
+
+    if (inspectionEvent && this.notificationService) {
+      const ev = inspectionEvent;
+      await this.notificationService.createNotification({
+        userId: ev.customerId,
+        title: `Đơn #${ev.bookingCode} đã có ảnh nghiệm thu`,
+        body: 'Thợ đã tải ảnh Trước/Sau khi sửa. Vui lòng kiểm tra và xác nhận hoàn tất đơn.',
+        type: NotificationType.BOOKING,
+        referenceType: 'BOOKING',
+        referenceId: ev.bookingId,
+      });
+    }
 
     return this.getBookingDetail(
       { id: providerUserId, role: UserRole.PROVIDER },
@@ -775,6 +829,7 @@ export class BookingService {
       .leftJoinAndSelect('provider.user', 'providerUser')
       .leftJoinAndSelect('booking.service', 'service')
       .leftJoinAndSelect('service.category', 'category')
+      .leftJoinAndSelect('booking.review', 'review')
       .where('booking.customerId = :customerUserId', { customerUserId });
 
     if (query.status) {
@@ -796,6 +851,10 @@ export class BookingService {
         qb.andWhere('booking.status IN (:...statuses)', {
           statuses: [BookingStatus.CANCELLED, BookingStatus.REJECTED],
         });
+      } else if (query.tab === 'unreviewed') {
+        qb.andWhere('booking.status = :status', {
+          status: BookingStatus.COMPLETED,
+        }).andWhere('review.id IS NULL');
       }
     }
 
@@ -806,13 +865,24 @@ export class BookingService {
       items.map((item) => item.id),
     );
 
-    const statusCountsRaw = await this.bookingRepo
-      .createQueryBuilder('booking')
-      .select('booking.status', 'status')
-      .addSelect('COUNT(*)', 'count')
-      .where('booking.customerId = :customerUserId', { customerUserId })
-      .groupBy('booking.status')
-      .getRawMany<{ status: BookingStatus; count: string }>();
+    const [statusCountsRaw, unreviewedCount] = await Promise.all([
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .select('booking.status', 'status')
+        .addSelect('COUNT(*)', 'count')
+        .where('booking.customerId = :customerUserId', { customerUserId })
+        .groupBy('booking.status')
+        .getRawMany<{ status: BookingStatus; count: string }>(),
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .leftJoin('booking.review', 'review')
+        .where('booking.customerId = :customerUserId', { customerUserId })
+        .andWhere('booking.status = :completedStatus', {
+          completedStatus: BookingStatus.COMPLETED,
+        })
+        .andWhere('review.id IS NULL')
+        .getCount(),
+    ]);
 
     const countByStatus = new Map<BookingStatus, number>();
     for (const row of statusCountsRaw) {
@@ -835,6 +905,7 @@ export class BookingService {
         active: activeCount,
         completed: completedCount,
         cancelled: cancelledCount,
+        unreviewed: unreviewedCount,
       },
       items: items.map((item) =>
         this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null),
@@ -861,6 +932,7 @@ export class BookingService {
           category: true,
         },
         cancelledByUser: true,
+        review: true,
         statusHistories: {
           changedByUser: true,
         },
@@ -886,6 +958,11 @@ export class BookingService {
 
     const payments = await this.bookingPaymentPort.findByBookingId(booking.id);
     const latestPayment = payments[0] ?? null;
+    const existingReview = booking.review ?? null;
+    const canReview =
+      isCustomer &&
+      booking.status === BookingStatus.COMPLETED &&
+      !existingReview;
 
     return {
       ...this.serializeBookingSummary(booking, latestPayment),
@@ -906,6 +983,20 @@ export class BookingService {
       hasRequiredInspection: hasRequiredInspectionPhotos(
         booking.inspectionImages,
       ),
+      canReview,
+      review: existingReview
+        ? {
+            id: existingReview.id,
+            bookingId: existingReview.bookingId,
+            rating: existingReview.rating,
+            priceMatched: existingReview.priceMatched,
+            comment: existingReview.comment,
+            createdAt: toVnIsoString(existingReview.createdAt),
+            updatedAt: toVnIsoString(
+              existingReview.updatedAt ?? existingReview.createdAt,
+            ),
+          }
+        : null,
       payments,
       statusHistories: (booking.statusHistories ?? []).map((history) => ({
         id: history.id,
@@ -1434,6 +1525,14 @@ export class BookingService {
       booking: Booking,
     ) => Promise<void>;
   }) {
+    let chatEvent: {
+      bookingId: string;
+      bookingCode: string;
+      customerId: string;
+      providerUserId: string;
+      providerDisplayName: string;
+    } | null = null;
+
     await this.dataSource.transaction(async (manager) => {
       const bookingRepo = manager.getRepository(Booking);
       const booking = await bookingRepo.findOne({
@@ -1447,7 +1546,7 @@ export class BookingService {
 
       const provider = await manager.getRepository(ProviderProfile).findOne({
         where: { id: booking.providerId },
-        select: { id: true, userId: true },
+        select: { id: true, userId: true, displayName: true },
       });
 
       const isCustomerOwner = booking.customerId === input.actorUser.id;
@@ -1504,7 +1603,162 @@ export class BookingService {
       if (input.onAfterStatusUpdate) {
         await input.onAfterStatusUpdate(manager, savedBooking);
       }
+
+      if (provider?.userId) {
+        chatEvent = {
+          bookingId: savedBooking.id,
+          bookingCode: savedBooking.bookingCode,
+          customerId: savedBooking.customerId,
+          providerUserId: provider.userId,
+          providerDisplayName: provider.displayName ?? 'Nhà cung cấp',
+        };
+      }
     });
+
+    if (chatEvent && this.chatService) {
+      const ev = chatEvent;
+      const content = this.buildBookingSystemMessage(
+        ev.bookingCode,
+        ev.providerDisplayName,
+        input.targetStatus,
+        input.historyReason,
+      );
+      if (content) {
+        try {
+          await this.chatService.createSystemMessageForBooking({
+            bookingId: ev.bookingId,
+            customerId: ev.customerId,
+            providerUserId: ev.providerUserId,
+            actorUserId: input.actorUser.id,
+            content,
+          });
+        } catch {
+          // Không làm gián đoạn giao dịch chuyển trạng thái đơn nếu đồng bộ tin nhắn hệ thống lỗi
+        }
+      }
+    }
+
+    if (chatEvent && this.notificationService) {
+      await this.emitBookingStatusNotification({
+        bookingId: chatEvent.bookingId,
+        bookingCode: chatEvent.bookingCode,
+        customerId: chatEvent.customerId,
+        providerUserId: chatEvent.providerUserId,
+        providerDisplayName: chatEvent.providerDisplayName,
+        targetStatus: input.targetStatus,
+        actorUserId: input.actorUser.id,
+        reason: input.historyReason,
+      });
+    }
+  }
+
+  private async emitBookingStatusNotification(input: {
+    bookingId: string;
+    bookingCode: string;
+    customerId: string;
+    providerUserId: string;
+    providerDisplayName: string;
+    targetStatus: BookingStatus;
+    actorUserId: string;
+    reason: string;
+  }) {
+    if (!this.notificationService) return;
+
+    const payloads: Array<{ userId: string; title: string; body: string }> = [];
+
+    switch (input.targetStatus) {
+      case BookingStatus.CONFIRMED:
+        payloads.push({
+          userId: input.customerId,
+          title: `Đơn #${input.bookingCode} đã được xác nhận`,
+          body: `${input.providerDisplayName} đã xác nhận nhận đơn đặt lịch của bạn.`,
+        });
+        break;
+      case BookingStatus.IN_PROGRESS:
+        payloads.push({
+          userId: input.customerId,
+          title: `Thợ đang thực hiện đơn #${input.bookingCode}`,
+          body: `${input.providerDisplayName} đã bắt đầu thực hiện công việc.`,
+        });
+        break;
+      case BookingStatus.COMPLETED:
+        payloads.push({
+          userId: input.providerUserId,
+          title: `Đơn #${input.bookingCode} đã hoàn tất`,
+          body: 'Khách hàng đã xác nhận nghiệm thu và hoàn tất đơn hàng.',
+        });
+        break;
+      case BookingStatus.REJECTED:
+        payloads.push({
+          userId: input.customerId,
+          title: `Đơn #${input.bookingCode} đã bị từ chối`,
+          body: `Lý do: ${input.reason}`,
+        });
+        break;
+      case BookingStatus.CANCELLED:
+        if (input.actorUserId === input.customerId) {
+          payloads.push({
+            userId: input.providerUserId,
+            title: `Đơn #${input.bookingCode} đã bị khách hủy`,
+            body: `Lý do: ${input.reason}`,
+          });
+        } else if (input.actorUserId === input.providerUserId) {
+          payloads.push({
+            userId: input.customerId,
+            title: `Đơn #${input.bookingCode} đã bị hủy`,
+            body: `${input.providerDisplayName} đã hủy đơn. Lý do: ${input.reason}`,
+          });
+        } else {
+          payloads.push(
+            {
+              userId: input.customerId,
+              title: `Đơn #${input.bookingCode} đã bị hủy bởi quản trị viên`,
+              body: `Lý do: ${input.reason}`,
+            },
+            {
+              userId: input.providerUserId,
+              title: `Đơn #${input.bookingCode} đã bị hủy bởi quản trị viên`,
+              body: `Lý do: ${input.reason}`,
+            },
+          );
+        }
+        break;
+      default:
+        break;
+    }
+
+    for (const item of payloads) {
+      await this.notificationService.createNotification({
+        userId: item.userId,
+        title: item.title,
+        body: item.body,
+        type: NotificationType.BOOKING,
+        referenceType: 'BOOKING',
+        referenceId: input.bookingId,
+      });
+    }
+  }
+
+  private buildBookingSystemMessage(
+    bookingCode: string,
+    providerDisplayName: string,
+    targetStatus: BookingStatus,
+    reason: string,
+  ): string | null {
+    switch (targetStatus) {
+      case BookingStatus.CONFIRMED:
+        return `Đơn đặt lịch #${bookingCode} đã được Nhà cung cấp ${providerDisplayName} xác nhận`;
+      case BookingStatus.IN_PROGRESS:
+        return `Nhà cung cấp ${providerDisplayName} đã bắt đầu thực hiện đơn #${bookingCode}`;
+      case BookingStatus.COMPLETED:
+        return `Đơn đặt lịch #${bookingCode} đã hoàn tất nghiệm thu thành công`;
+      case BookingStatus.REJECTED:
+        return `Đơn đặt lịch #${bookingCode} đã bị từ chối: ${reason}`;
+      case BookingStatus.CANCELLED:
+        return `Đơn đặt lịch #${bookingCode} đã bị hủy: ${reason}`;
+      default:
+        return null;
+    }
   }
 
   private serializeBookingSummary(
@@ -1535,6 +1789,7 @@ export class BookingService {
       },
       hasInspectionReport: Boolean(booking.inspectionImages?.submittedAt),
       inspectionSubmittedAt: booking.inspectionImages?.submittedAt ?? null,
+      hasReview: Boolean(booking.review),
       service: booking.service
         ? {
             id: booking.service.id,

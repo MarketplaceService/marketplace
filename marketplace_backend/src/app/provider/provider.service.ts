@@ -3,9 +3,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PrivateStorageService } from 'src/app/storage/private-storage.service';
+import { NotificationService } from 'src/app/notification/notification.service';
+import { ReviewService } from 'src/app/review/review.service';
+import { StorageService } from 'src/app/storage/storage.service';
 import { User } from 'src/app/user/entities/user.entity';
 import { apiBadRequest, apiNotFound } from 'src/shared/helpers/api-i18n';
 import { UserRole } from 'src/shared/types/user-role.enum';
@@ -25,6 +29,7 @@ import { PROVIDER_DOCUMENT_EXTENSIONS } from './provider-document-upload';
 import { Service } from 'src/app/service/entities/service.entity';
 import { ServiceCategory } from 'src/app/service/entities/service-category.entity';
 import { PriceUnit } from 'src/shared/types/price-unit.enum';
+import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 
 function calculateHaversineKm(
@@ -62,6 +67,9 @@ export class ProviderService {
     private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly privateStorage: PrivateStorageService,
+    private readonly storageService: StorageService,
+    private readonly reviewService: ReviewService,
+    @Optional() private readonly notificationService?: NotificationService,
   ) {}
 
   private getDocumentPrefix(userId: string): string {
@@ -498,6 +506,9 @@ export class ProviderService {
     }
 
     const [enriched] = await this.attachCategoryNames([profile]);
+    const ratingSummary = await this.reviewService.getProviderRatingSummary(
+      profile.id,
+    );
     const area = profile.serviceAreas.find((item) => item.isActive) ?? null;
     const activeServices = (profile.services ?? [])
       .filter((item) => item.status === ServiceStatus.ACTIVE)
@@ -520,6 +531,8 @@ export class ProviderService {
       experienceYears: profile.experienceYears,
       isOnline: profile.isOnline ?? true,
       verifiedAt: profile.approvedAt,
+      ratingAverage: ratingSummary.ratingAverage,
+      reviewCount: ratingSummary.reviewCount,
       serviceArea: area
         ? { areaName: area.areaName, radiusKm: Number(area.radiusKm) }
         : null,
@@ -771,6 +784,17 @@ export class ProviderService {
         );
     });
 
+    if (this.notificationService) {
+      await this.notificationService.createNotification({
+        userId: profile.userId,
+        title: 'Hồ sơ thợ đã được phê duyệt',
+        body: 'Chúc mừng! Hồ sơ đối tác của bạn đã được Admin duyệt. Bạn đã có thể bật trạng thái sẵn sàng nhận việc.',
+        type: NotificationType.SYSTEM,
+        referenceType: 'PROVIDER_PROFILE',
+        referenceId: profile.id,
+      });
+    }
+
     return this.getDetailForAdmin(providerId);
   }
 
@@ -792,6 +816,18 @@ export class ProviderService {
     profile.rejectionReason = reason;
 
     await this.profileRepo.save(profile);
+
+    if (this.notificationService) {
+      await this.notificationService.createNotification({
+        userId: profile.userId,
+        title: 'Hồ sơ thợ bị từ chối',
+        body: `Hồ sơ đăng ký đối tác chưa đạt yêu cầu. Lý do: ${reason}`,
+        type: NotificationType.SYSTEM,
+        referenceType: 'PROVIDER_PROFILE',
+        referenceId: profile.id,
+      });
+    }
+
     return this.getDetailForAdmin(providerId);
   }
 }

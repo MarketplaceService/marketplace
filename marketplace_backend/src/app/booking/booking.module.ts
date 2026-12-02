@@ -10,6 +10,10 @@ import { PaymentModule } from '../payment/payment.module';
 import { StorageModule } from '../storage/storage.module';
 import { BookingSyncController } from './booking-sync.controller';
 import { BookingSyncService } from './booking-sync.service';
+import { ReviewModule } from '../review/review.module';
+import { ChatModule } from '../chat/chat.module';
+import { NotificationModule } from '../notification/notification.module';
+import { BookingPaymentPort, NoopPaymentPort } from './booking-payment.port';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
 import { BookingStatusHistory } from './entities/booking-status-history.entity';
@@ -31,6 +35,9 @@ import { ProviderBookingController } from './provider-booking.controller';
     StorageModule,
     // Cung cấp BookingPaymentPort (bản TypeOrmPaymentPort)
     PaymentModule,
+    ReviewModule,
+    ChatModule,
+    NotificationModule,
   ],
   controllers: [
     BookingController,

@@ -1,13 +1,15 @@
 "use client";
 
 import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
-import { Bell, Handshake } from "lucide-react";
+import { useChatInboxRealtime, useConversations } from "@/hooks/use-chat";
+import { Handshake } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { BrandLogo } from "./brand-logo";
 import { HeaderMobileNav } from "./header-mobile-nav";
 import { BECOME_PROVIDER_ITEM, HEADER_NAV_ITEMS } from "./header-nav-items";
-import { HeaderAction, NavLink, notifyComingSoon } from "./header-nav-link";
+import { HeaderAction, NavLink } from "./header-nav-link";
 import { UserMenu } from "./header-user-menu";
+import { NotificationBell } from "./notification-bell";
 
 export function Header() {
   const pathname = usePathname();
@@ -16,6 +18,19 @@ export function Header() {
     success: "Đã đăng xuất",
   });
   const showBecomeProvider = user?.role === "customer";
+  const canUseChat = Boolean(
+    user &&
+      !user.isAnonymous &&
+      (user.role === "customer" || user.role === "provider"),
+  );
+  const { data: customerConversations } = useConversations(
+    { scope: "customer" },
+    canUseChat,
+  );
+  useChatInboxRealtime(canUseChat, user?.id);
+
+  const unreadChatCount =
+    customerConversations?.counts?.totalUnreadMessages ?? 0;
 
   // Trang chủ (/) dành cho khách vãng lai dùng Guest Header thiết kế riêng
   if (pathname === "/" && !user) {
@@ -26,7 +41,10 @@ export function Header() {
     <header className="sticky top-0 z-40 h-16 w-full shrink-0 border-b border-border bg-card/95 shadow-sm backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-1">
-          <HeaderMobileNav showBecomeProvider={showBecomeProvider} />
+          <HeaderMobileNav
+            showBecomeProvider={showBecomeProvider}
+            unreadChatCount={unreadChatCount}
+          />
           <BrandLogo href="/" size="md" />
 
         </div>
@@ -36,6 +54,7 @@ export function Header() {
             <NavLink
               key={item.label}
               item={item}
+              badge={item.href === "/messages" ? unreadChatCount : undefined}
             />
           ))}
         </nav>
@@ -51,16 +70,9 @@ export function Header() {
             </HeaderAction>
           )}
 
-          {user && (
+          {user && !user.isAnonymous && (
             <>
-              <button
-                type="button"
-                aria-label="Thông báo"
-                className="rounded-full p-2 text-muted-foreground transition duration-150 hover:bg-muted hover:text-foreground"
-                onClick={notifyComingSoon}
-              >
-                <Bell className="h-5 w-5" />
-              </button>
+              <NotificationBell user={user} />
               <div className="hidden h-6 w-px bg-border sm:block" />
             </>
           )}

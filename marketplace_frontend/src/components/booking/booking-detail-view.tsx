@@ -2,6 +2,7 @@
 
 import { BeforeAfterSlider } from "@/components/booking/before-after-slider";
 import { BookingPaymentCard } from "@/components/booking/booking-payment-card";
+import { BookingReviewSection } from "@/components/booking/booking-review-section";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { ProviderSettlementCard } from "@/components/booking/provider-settlement-card";
 import { RefundRequestCard } from "@/components/booking/refund-request-card";
@@ -23,6 +24,7 @@ import {
   useCancelBooking,
   useCompleteBooking,
 } from "@/hooks/use-bookings";
+import { useCreateConversation } from "@/hooks/use-chat";
 import {
   useConfirmBooking,
   useRejectBooking,
@@ -52,11 +54,11 @@ import {
   Phone,
   Play,
   RefreshCw,
-  Star,
   Wrench,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const PROGRESS_STEPS: { status: BookingStatus; label: string }[] = [
@@ -83,8 +85,11 @@ export function BookingDetailView({
   portal?: "customer" | "provider";
 }) {
   const isProviderPortal = portal === "provider";
+  const router = useRouter();
   const Wrapper = isProviderPortal ? "div" : "main";
   const { data: currentUser } = useCurrentUser();
+  const { mutate: openConversation, isPending: isOpeningChat } =
+    useCreateConversation();
   const {
     data: booking,
     isLoading,
@@ -594,10 +599,27 @@ export function BookingDetailView({
               <Button
                 type="button"
                 variant="outline"
-                onClick={notifyComingSoon}
+                disabled={isOpeningChat}
+                onClick={() =>
+                  openConversation(
+                    { bookingId: booking.id },
+                    {
+                      onSuccess: (conv) => {
+                        const base = isProviderPortal
+                          ? "/provider/messages"
+                          : "/messages";
+                        router.push(`${base}?conversationId=${conv.id}`);
+                      },
+                    },
+                  )
+                }
                 className="min-h-[44px] shrink-0"
               >
-                <MessageSquare className="size-4" />
+                {isOpeningChat ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <MessageSquare className="size-4" />
+                )}
                 Nhắn tin
               </Button>
             </div>
@@ -718,28 +740,12 @@ export function BookingDetailView({
             </section>
           )}
 
-          {/* Khối Đánh giá dịch vụ placeholder cho #134 */}
-          {booking.status === "COMPLETED" && isCustomerOwner && (
-            <section className="rounded-2xl border border-dashed border-border bg-card p-6 space-y-3">
-              <div className="flex items-center gap-2">
-                <Star className="size-4 text-amber-500" />
-                <h2 className="text-base font-semibold text-foreground">
-                  Đánh giá chất lượng dịch vụ
-                </h2>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Tính năng đánh giá 5 sao &amp; minh bạch chi phí cho thợ đang được tích hợp ở phân hệ Đánh giá &amp; Uy tín (#134).
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={notifyComingSoon}
-                className="min-h-[44px]"
-              >
-                Gửi đánh giá (Sắp ra mắt)
-              </Button>
-            </section>
-          )}
+          {/* Khối Đánh giá dịch vụ 5 sao & Minh bạch giá niêm yết (S25.1, S25.3) */}
+          <BookingReviewSection
+            booking={booking}
+            providerDisplayName={booking.provider?.displayName}
+            isCustomerOwner={isCustomerOwner}
+          />
 
           {/* Nhật ký trạng thái */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
