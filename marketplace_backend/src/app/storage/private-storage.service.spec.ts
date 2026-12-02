@@ -1,6 +1,7 @@
 import { BadGatewayException } from '@nestjs/common';
 import {
   PrivateStorageService,
+  SIGNED_URL_REUSE_MS,
   SIGNED_URL_TTL_SECONDS,
 } from './private-storage.service';
 
@@ -157,6 +158,88 @@ describe('PrivateStorageService', () => {
       await expect(service.signPaths([PATH])).rejects.toBeInstanceOf(
         BadGatewayException,
       );
+    });
+
+    describe('dùng lại URL đã ký', () => {
+      let now: number;
+      let token: number;
+
+      beforeEach(() => {
+        now = 1_800_000_000_000;
+        token = 0;
+        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        // Mỗi lần ký ra token khác, giống Supabase thật
+        bucket.createSignedUrls.mockImplementation((paths: string[]) => {
+          token += 1;
+          return Promise.resolve({
+            data: paths.map((path) => ({
+              path,
+              error: null,
+              signedUrl: `${SIGN_PREFIX}${path}?token=${token}`,
+            })),
+            error: null,
+          });
+        });
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it('trong 30 phút trả lại đúng URL cũ, không gọi Supabase', async () => {
+        const first = await service.signPaths([PATH]);
+        now += SIGNED_URL_REUSE_MS - 1;
+        const second = await service.signPaths([PATH]);
+
+        expect(second.get(PATH)).toBe(first.get(PATH));
+        expect(bucket.createSignedUrls).toHaveBeenCalledTimes(1);
+      });
+
+      it('chỉ gửi Supabase những path chưa có URL dùng lại được', async () => {
+        const other = 'bookings/initial/user-1/a.png';
+        await service.signPaths([PATH]);
+
+        const signed = await service.signPaths([PATH, other]);
+
+        expect(bucket.createSignedUrls).toHaveBeenLastCalledWith(
+          [other],
+          SIGNED_URL_TTL_SECONDS,
+        );
+        expect(signed.get(PATH)).toBe(`${SIGN_PREFIX}${PATH}?token=1`);
+        expect(signed.get(other)).toBe(`${SIGN_PREFIX}${other}?token=2`);
+      });
+
+      it('quá 30 phút thì ký lại để URL trả ra luôn còn hạn', async () => {
+        await service.signPaths([PATH]);
+        now += SIGNED_URL_REUSE_MS;
+
+        const renewed = await service.signPaths([PATH]);
+
+        expect(bucket.createSignedUrls).toHaveBeenCalledTimes(2);
+        expect(renewed.get(PATH)).toBe(`${SIGN_PREFIX}${PATH}?token=2`);
+      });
+
+      it('file vừa xóa thì lần sau ký lại', async () => {
+        await service.signPaths([PATH]);
+        await service.remove(PATH);
+
+        await service.signPaths([PATH]);
+
+        expect(bucket.createSignedUrls).toHaveBeenCalledTimes(2);
+      });
+
+      it('không nhớ file không còn trong bucket', async () => {
+        bucket.createSignedUrls.mockResolvedValueOnce({
+          data: [{ path: PATH, error: 'Object not found', signedUrl: null }],
+          error: null,
+        });
+        await service.signPaths([PATH]);
+
+        const signed = await service.signPaths([PATH]);
+
+        expect(bucket.createSignedUrls).toHaveBeenCalledTimes(2);
+        expect(signed.has(PATH)).toBe(true);
+      });
     });
   });
 

@@ -8,6 +8,8 @@ import { ProviderTimeOff } from '../scheduling/entities/provider-time-off.entity
 import { Service } from '../service/entities/service.entity';
 import { PaymentModule } from '../payment/payment.module';
 import { StorageModule } from '../storage/storage.module';
+import { BookingSyncController } from './booking-sync.controller';
+import { BookingSyncService } from './booking-sync.service';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
 import { BookingStatusHistory } from './entities/booking-status-history.entity';
@@ -30,8 +32,12 @@ import { ProviderBookingController } from './provider-booking.controller';
     // Cung cấp BookingPaymentPort (bản TypeOrmPaymentPort)
     PaymentModule,
   ],
-  controllers: [BookingController, ProviderBookingController],
-  providers: [BookingService],
+  controllers: [
+    BookingController,
+    ProviderBookingController,
+    BookingSyncController,
+  ],
+  providers: [BookingService, BookingSyncService],
   exports: [BookingService],
 })
 export class BookingModule {}

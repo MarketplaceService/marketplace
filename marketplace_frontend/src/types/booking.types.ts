@@ -269,6 +269,11 @@ export interface BookingDetail extends BookingSummaryItem {
   statusHistories: BookingStatusHistoryItem[];
 }
 
+/** GET /bookings/my/revision: chuỗi đổi khi đơn, thanh toán, hoàn tiền hay quyết toán của tôi thay đổi */
+export interface BookingRevision {
+  revision: string;
+}
+
 export type CustomerBookingTab =
   | "all"
   | "pending"

@@ -12,6 +12,14 @@ import { SUPABASE_CLIENT } from './storage.service';
 /** URL có chữ ký hết hạn sau 1 giờ */
 export const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
+/**
+ * Một URL đã ký được dùng lại trong 30 phút đầu, nên URL trả ra luôn còn ít nhất 30 phút hiệu lực.
+ * Trang đơn tự tải lại khi có thay đổi. Nhờ URL giữ nguyên, ảnh không bị tải lại hay chớp,
+ * và server bớt được một lần gọi Supabase.
+ */
+export const SIGNED_URL_REUSE_MS = 30 * 60 * 1000;
+const SIGNED_URL_CACHE_LIMIT = 5000;
+
 const hasScheme = (value: string) => /^[a-z][a-z0-9+.-]*:/i.test(value);
 
 /**
@@ -21,6 +29,11 @@ const hasScheme = (value: string) => /^[a-z][a-z0-9+.-]*:/i.test(value);
 @Injectable()
 export class PrivateStorageService {
   private readonly bucket: string;
+  // path -> URL đã ký. Map giữ thứ tự chèn nên mục đầu là mục cũ nhất
+  private readonly signedUrlCache = new Map<
+    string,
+    { url: string; reuseUntil: number }
+  >();
 
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly client: SupabaseClient,
@@ -95,15 +108,22 @@ export class PrivateStorageService {
   /**
    * Ký một lần cho cả nhóm path, trả Map từ giá trị gốc sang URL xem được.
    * Giá trị đã là URL (URL công khai cũ trên máy chưa chạy storage:move-private) được giữ nguyên.
+   * Path vừa ký trong SIGNED_URL_REUSE_MS dùng lại URL cũ, không gọi Supabase.
    * File không còn trong bucket thì không có trong Map.
    */
   async signPaths(refs: Array<string | null | undefined>) {
     const result = new Map<string, string>();
     const paths = new Set<string>();
+    const now = Date.now();
 
     for (const ref of refs) {
       if (!ref) continue;
-      if (hasScheme(ref)) result.set(ref, ref);
+      if (hasScheme(ref)) {
+        result.set(ref, ref);
+        continue;
+      }
+      const cached = this.signedUrlCache.get(ref);
+      if (cached && cached.reuseUntil > now) result.set(ref, cached.url);
       else paths.add(ref);
     }
 
@@ -126,6 +146,7 @@ export class PrivateStorageService {
     for (const item of data) {
       if (item.path && item.signedUrl) {
         result.set(item.path, item.signedUrl);
+        this.rememberSignedUrl(item.path, item.signedUrl, now);
       } else {
         this.logger.warn({
           msg: 'privateStorage.sign.missing',
@@ -138,6 +159,19 @@ export class PrivateStorageService {
     return result;
   }
 
+  private rememberSignedUrl(path: string, url: string, now: number) {
+    this.signedUrlCache.delete(path);
+    this.signedUrlCache.set(path, {
+      url,
+      reuseUntil: now + SIGNED_URL_REUSE_MS,
+    });
+    // Quá giới hạn thì bỏ các mục cũ nhất; xóa trong lúc duyệt Map vẫn an toàn
+    for (const oldest of this.signedUrlCache.keys()) {
+      if (this.signedUrlCache.size <= SIGNED_URL_CACHE_LIMIT) break;
+      this.signedUrlCache.delete(oldest);
+    }
+  }
+
   // Dọn file cũ thất bại không nên làm hỏng thao tác của người dùng
   async remove(path: string) {
     await this.removeMany([path]);
@@ -145,6 +179,8 @@ export class PrivateStorageService {
 
   async removeMany(paths: string[]) {
     if (paths.length === 0) return;
+
+    for (const path of paths) this.signedUrlCache.delete(path);
 
     const { error } = await this.files.remove(paths);
 
