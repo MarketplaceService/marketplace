@@ -6,7 +6,10 @@ import { ProviderServiceArea } from '../provider/entities/provider-service-area.
 import { ProviderAvailability } from '../scheduling/entities/provider-availability.entity';
 import { ProviderTimeOff } from '../scheduling/entities/provider-time-off.entity';
 import { Service } from '../service/entities/service.entity';
+import { PaymentModule } from '../payment/payment.module';
 import { StorageModule } from '../storage/storage.module';
+import { BookingSyncController } from './booking-sync.controller';
+import { BookingSyncService } from './booking-sync.service';
 import { ReviewModule } from '../review/review.module';
 import { ChatModule } from '../chat/chat.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -30,15 +33,18 @@ import { ProviderBookingController } from './provider-booking.controller';
       ProviderTimeOff,
     ]),
     StorageModule,
+    // Cung cấp BookingPaymentPort (bản TypeOrmPaymentPort)
+    PaymentModule,
     ReviewModule,
     ChatModule,
     NotificationModule,
   ],
-  controllers: [BookingController, ProviderBookingController],
-  providers: [
-    BookingService,
-    { provide: BookingPaymentPort, useClass: NoopPaymentPort },
+  controllers: [
+    BookingController,
+    ProviderBookingController,
+    BookingSyncController,
   ],
-  exports: [BookingService, BookingPaymentPort],
+  providers: [BookingService, BookingSyncService],
+  exports: [BookingService],
 })
 export class BookingModule {}

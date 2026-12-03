@@ -5,20 +5,27 @@ export interface BookingPaymentSummary {
   id: string;
   bookingId: string;
   paymentMethod: string;
+  /** DEMO hoặc PAYOS_LIVE, cố định từ lúc tạo giao dịch */
+  mode: string;
   amount: number;
   currency: string;
   status: string;
+  /** Tiền thật đã về nhưng cần admin xử lý (trả sau khi đơn đóng, trả trùng) */
+  manualReviewRequired: boolean;
   transactionId: string | null;
+  payosOrderCode: number | null;
   paymentLinkUrl: string | null;
   paymentDetails: Record<string, unknown> | null;
   expiresAt: string | null;
   paidAt: string | null;
   refundedAt: string | null;
+  createdAt: string;
 }
 
 /**
  * Cổng nối trừu tượng giữa BookingModule (#133) và PaymentModule (#150).
- * Toàn bộ thao tác ghi nhận EntityManager của transaction hiện hành để đảm bảo atomic.
+ * Các thao tác ghi nhận EntityManager của transaction hiện hành để đảm bảo atomic.
+ * releaseGatewayLinks chạy sau khi transaction đã commit, vì nó gọi cổng thanh toán bên ngoài.
  */
 export abstract class BookingPaymentPort {
   abstract initPayment(
@@ -32,16 +39,26 @@ export abstract class BookingPaymentPort {
     },
   ): Promise<BookingPaymentSummary | null>;
 
+  /** Chặn thợ bắt đầu làm khi đơn trả trước chưa được thanh toán (ném 409) */
+  abstract assertReadyToStart(
+    manager: EntityManager,
+    bookingId: string,
+  ): Promise<void>;
+
   abstract markCompletedOnAcceptance(
     manager: EntityManager,
     bookingId: string,
   ): Promise<BookingPaymentSummary | null>;
 
-  abstract cancelOrRefund(
+  /** Đơn bị hủy hoặc từ chối: hủy giao dịch còn chờ. Khoản đã thu giữ nguyên, hoàn qua yêu cầu hoàn tiền */
+  abstract cancelPendingPayments(
     manager: EntityManager,
     bookingId: string,
     reason: string,
   ): Promise<BookingPaymentSummary | null>;
+
+  /** Hủy link ở cổng thanh toán của các giao dịch vừa bị hủy. Không bao giờ ném lỗi */
+  abstract releaseGatewayLinks(bookingId: string): Promise<void>;
 
   abstract findByBookingId(bookingId: string): Promise<BookingPaymentSummary[]>;
 
@@ -50,19 +67,27 @@ export abstract class BookingPaymentPort {
   ): Promise<Map<string, BookingPaymentSummary>>;
 }
 
-/** Bản mặc định khi chưa tích hợp bảng payment */
+/** Bản rỗng, chỉ còn dùng trong test */
 @Injectable()
 export class NoopPaymentPort extends BookingPaymentPort {
   initPayment(): Promise<BookingPaymentSummary | null> {
     return Promise.resolve(null);
   }
 
+  assertReadyToStart(): Promise<void> {
+    return Promise.resolve();
+  }
+
   markCompletedOnAcceptance(): Promise<BookingPaymentSummary | null> {
     return Promise.resolve(null);
   }
 
-  cancelOrRefund(): Promise<BookingPaymentSummary | null> {
+  cancelPendingPayments(): Promise<BookingPaymentSummary | null> {
     return Promise.resolve(null);
+  }
+
+  releaseGatewayLinks(): Promise<void> {
+    return Promise.resolve();
   }
 
   findByBookingId(): Promise<BookingPaymentSummary[]> {

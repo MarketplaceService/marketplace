@@ -4,6 +4,8 @@ import { BeforeAfterSlider } from "@/components/booking/before-after-slider";
 import { BookingPaymentCard } from "@/components/booking/booking-payment-card";
 import { BookingReviewSection } from "@/components/booking/booking-review-section";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
+import { ProviderSettlementCard } from "@/components/booking/provider-settlement-card";
+import { RefundRequestCard } from "@/components/booking/refund-request-card";
 import { notifyComingSoon } from "@/components/header/header-nav-link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,11 @@ import {
   useStartBooking,
 } from "@/hooks/use-provider-bookings";
 import { getApiErrorMessage } from "@/lib/api/api-error";
+import {
+  isCountedPaid,
+  isPaymentReadyForAcceptance,
+  isPaymentReadyForStart,
+} from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -178,6 +185,9 @@ export function BookingDetailView({
     isCustomerOwner &&
     booking.status === "IN_PROGRESS" &&
     booking.hasRequiredInspection;
+  // Đơn trả trước phải trả xong thì thợ mới bắt đầu làm và khách mới nghiệm thu; tiền mặt chốt lúc nghiệm thu
+  const isPaymentReady = isPaymentReadyForAcceptance(booking.latestPayment);
+  const isReadyToStart = isPaymentReadyForStart(booking.latestPayment);
   const hasActions =
     canAcceptAndComplete ||
     canProviderConfirmOrReject ||
@@ -616,7 +626,16 @@ export function BookingDetailView({
           </section>
 
           {/* Thanh toán */}
-          <BookingPaymentCard booking={booking} />
+          <BookingPaymentCard
+            booking={booking}
+            canManagePayment={isCustomerOwner}
+          />
+
+          {/* Yêu cầu hoàn tiền (mô phỏng) */}
+          {isCustomerOwner && <RefundRequestCard booking={booking} />}
+
+          {/* Quyết toán cho thợ (mô phỏng) */}
+          {isProviderOwner && <ProviderSettlementCard booking={booking} />}
 
           {/* Thẻ Hành động chính */}
           {hasActions && (
@@ -656,32 +675,49 @@ export function BookingDetailView({
               )}
 
               {canProviderStart && (
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={isStarting || isCancelling}
-                  onClick={() => startBooking(booking.id)}
-                  className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-                >
-                  {isStarting ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Play className="size-4" />
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={isStarting || isCancelling || !isReadyToStart}
+                    onClick={() => startBooking(booking.id)}
+                    className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
+                  >
+                    {isStarting ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Play className="size-4" />
+                    )}
+                    Bắt đầu làm
+                  </Button>
+                  {!isReadyToStart && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Khách chọn thanh toán online và chưa thanh toán. Bạn bắt đầu làm được khi đơn đã
+                      được thanh toán, hoặc khi khách đổi sang tiền mặt.
+                    </p>
                   )}
-                  Bắt đầu làm
-                </Button>
+                </div>
               )}
 
               {canAcceptAndComplete && (
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={() => setConfirmAcceptOpen(true)}
-                  className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-                >
-                  <CheckCircle2 className="size-4" />
-                  Xác nhận nghiệm thu &amp; Hoàn tất đơn
-                </Button>
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={!isPaymentReady}
+                    onClick={() => setConfirmAcceptOpen(true)}
+                    className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
+                  >
+                    <CheckCircle2 className="size-4" />
+                    Xác nhận nghiệm thu &amp; Hoàn tất đơn
+                  </Button>
+                  {!isPaymentReady && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Đơn chưa được thanh toán. Hãy hoàn tất thanh toán online ở thẻ &quot;Chi tiết
+                      thanh toán&quot;, hoặc đổi sang tiền mặt, rồi mới nghiệm thu.
+                    </p>
+                  )}
+                </div>
               )}
 
               {canCancel && (
@@ -804,6 +840,12 @@ export function BookingDetailView({
                 : "Vui lòng nhập lý do hủy đơn. Khung giờ hẹn sẽ được giải phóng ngay lập tức."}
             </DialogDescription>
           </DialogHeader>
+          {reasonDialogMode === "cancel" && isCountedPaid(booking.latestPayment) && (
+            <p className="rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+              Đơn đã được thanh toán online. Hủy đơn không tự hoàn tiền: sau khi hủy, khách gửi yêu
+              cầu hoàn tiền ở trang đơn để admin xét duyệt.
+            </p>
+          )}
           <div className="space-y-2 py-2">
             <Label htmlFor="detail-action-reason">
               {reasonDialogMode === "reject"

@@ -24,6 +24,8 @@
     "migration:revert": "pnpm typeorm migration:revert -d src/config/database/data-source.ts",
     "migration:show": "pnpm typeorm migration:show -d src/config/database/data-source.ts",
     "seed:discovery": "ts-node -r tsconfig-paths/register src/seeds/seed-discovery.ts",
+    "storage:move-private": "node --env-file=.env.dev scripts/move-private-files.mjs",
+    "payos:confirm-webhook": "node --env-file=.env.dev scripts/payos-confirm-webhook.mjs"
     "seed:review": "ts-node -r tsconfig-paths/register src/seeds/seed-reviews.ts"
   },
   "dependencies": {
@@ -36,6 +38,7 @@
     "@nestjs/swagger": "^12.0.5",
     "@nestjs/throttler": "^6.7.1",
     "@nestjs/typeorm": "^12.0.2",
+    "@payos/node": "2.0.6",
     "@nestjs/websockets": "^11.2.11",
     "@supabase/supabase-js": "^2.119.0",
     "class-transformer": "^0.5.1",

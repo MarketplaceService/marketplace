@@ -3,6 +3,7 @@ import type {
   BookingDetail,
   BookingPreviewPayload,
   BookingPreviewResponse,
+  BookingRevision,
   BookingReviewItem,
   BookingStatus,
   CreateBookingPayload,
@@ -10,6 +11,7 @@ import type {
   CustomerBookingTab,
   InspectionPhoto,
   MyBookingsResponse,
+  PaymentMethod,
   ProviderBookingTab,
   ProviderBookingsResponse,
   ProviderWalletResponse,
@@ -61,6 +63,15 @@ export const bookingServices = {
 
   getBookingDetail: async (id: string): Promise<BookingDetail> => {
     const { data } = await axiosInstance.get<BookingDetail>(`/bookings/${id}`);
+    return data;
+  },
+
+  /** Dấu vân tay các đơn của tôi (khách hoặc thợ), đổi khi có gì thay đổi. Chạy nền nên không toast lỗi */
+  getMyBookingsRevision: async (): Promise<BookingRevision> => {
+    const { data } = await axiosInstance.get<BookingRevision>(
+      "/bookings/my/revision",
+      { silent: true },
+    );
     return data;
   },
 
@@ -168,6 +179,7 @@ export const bookingServices = {
     month?: string;
     page?: number;
     limit?: number;
+    paymentMethod?: PaymentMethod;
   }): Promise<ProviderWalletResponse> => {
     const { data } = await axiosInstance.get<ProviderWalletResponse>(
       "/provider/wallet",

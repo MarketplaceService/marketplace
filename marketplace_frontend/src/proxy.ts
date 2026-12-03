@@ -60,5 +60,6 @@ export const config = {
     "/bookings/:path*",
     "/messages/:path*",
     "/providers/:id/book",
+    "/payments/:path*",
   ],
 };

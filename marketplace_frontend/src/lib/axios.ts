@@ -1,6 +1,16 @@
 import axios, { AxiosError } from "axios";
 import { toast } from "sonner";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /**
+     * Không hiện toast lỗi 403 và lỗi mất kết nối. Dùng cho request chạy nền như polling,
+     * để mất mạng không làm toast hiện lại sau mỗi vài giây. 401 vẫn chuyển sang trang đăng nhập.
+     */
+    silent?: boolean;
+  }
+}
+
 const axiosInstance = axios.create({
   baseURL: "/api/nest",
   timeout: 30000,
@@ -21,11 +31,13 @@ axiosInstance.interceptors.response.use(
       window.location.href = `/auth/signin?redirect=${redirect}`;
     }
 
-    if (error.response?.status === 403 && typeof window !== "undefined") {
+    const silent = error.config?.silent === true;
+
+    if (error.response?.status === 403 && typeof window !== "undefined" && !silent) {
       toast.error("Bạn không có quyền thực hiện thao tác này");
     }
 
-    if (!error.response && typeof window !== "undefined") {
+    if (!error.response && typeof window !== "undefined" && !silent) {
       toast.error("Không kết nối được máy chủ, vui lòng thử lại sau");
     }
 

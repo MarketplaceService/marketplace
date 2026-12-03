@@ -12,7 +12,7 @@ import { buildDaySlots } from 'src/app/scheduling/slot-calculator';
 import { MAX_DAYS_AHEAD } from 'src/app/scheduling/slot.service';
 import { Service } from 'src/app/service/entities/service.entity';
 import { calculateHaversineKm } from 'src/app/service/service.service';
-import { StorageService } from 'src/app/storage/storage.service';
+import { PrivateStorageService } from 'src/app/storage/private-storage.service';
 import {
   apiBadRequest,
   apiConflict,
@@ -21,10 +21,12 @@ import {
   translateApiMessage,
 } from 'src/shared/helpers/api-i18n';
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
+import { PaymentStatus } from 'src/shared/types/payment-status.enum';
 import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
+import { getPgDriverErrorCode } from 'src/shared/utils/pg-error';
 import {
   addDays,
   dayOfWeekOf,
@@ -88,14 +90,6 @@ interface AreaEvaluation {
   matchedRadiusKm: number | null;
 }
 
-function getPgDriverErrorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined;
-  const err = error as { code?: unknown; driverError?: { code?: unknown } };
-  if (typeof err.driverError?.code === 'string') return err.driverError.code;
-  if (typeof err.code === 'string') return err.code;
-  return undefined;
-}
-
 function buildMonthSequence(endMonth: string, count: number): string[] {
   const [yearStr, monthStr] = endMonth.split('-');
   const year = Number(yearStr);
@@ -148,7 +142,7 @@ export class BookingService {
     private readonly availabilityRepo: Repository<ProviderAvailability>,
     @InjectRepository(ProviderTimeOff)
     private readonly timeOffRepo: Repository<ProviderTimeOff>,
-    private readonly storageService: StorageService,
+    private readonly privateStorage: PrivateStorageService,
     private readonly bookingPaymentPort: BookingPaymentPort,
     @Optional() private readonly chatService?: ChatService,
     @Optional() private readonly notificationService?: NotificationService,
@@ -298,13 +292,13 @@ export class BookingService {
       validFiles.map(async (file) => {
         const ext = BOOKING_IMAGE_EXTENSIONS.get(file.mimetype) ?? 'jpg';
         const path = `bookings/initial/${userId}/${uuidv7()}.${ext}`;
-        const url = await this.storageService.upload(
+        const { signedUrl } = await this.privateStorage.upload(
           path,
           file.buffer,
           file.mimetype,
         );
         return {
-          url,
+          url: signedUrl,
           capturedAt: nowIso,
         };
       }),
@@ -448,17 +442,14 @@ export class BookingService {
         const inspectionImages: BookingInspectionData | null =
           dto.initialImages && dto.initialImages.length > 0
             ? {
-                initial: dto.initialImages.map((img) => {
-                  this.assertManagedImageUrl(
+                initial: dto.initialImages.map((img) => ({
+                  url: this.toManagedImagePath(
                     img.url,
                     `bookings/initial/${userId}/`,
-                  );
-                  return {
-                    url: img.url,
-                    caption: img.caption,
-                    capturedAt: img.capturedAt,
-                  };
-                }),
+                  ),
+                  caption: img.caption,
+                  capturedAt: img.capturedAt,
+                })),
               }
             : null;
 
@@ -592,13 +583,14 @@ export class BookingService {
       forcedActorRole: 'PROVIDER',
       historyReason: cleanReason,
       onAfterStatusUpdate: async (manager, booking) => {
-        await this.bookingPaymentPort.cancelOrRefund(
+        await this.bookingPaymentPort.cancelPendingPayments(
           manager,
           booking.id,
           cleanReason,
         );
       },
     });
+    await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
     return this.getBookingDetail(
       { id: providerUserId, role: UserRole.PROVIDER },
@@ -613,6 +605,9 @@ export class BookingService {
       actorUser: { id: providerUserId, role: UserRole.PROVIDER },
       forcedActorRole: 'PROVIDER',
       historyReason: 'Nhà cung cấp đã bắt đầu thực hiện công việc',
+      // Đơn trả trước phải được thanh toán xong mới bắt đầu làm (BR05)
+      onBeforeTransition: (manager, booking) =>
+        this.bookingPaymentPort.assertReadyToStart(manager, booking.id),
     });
 
     return this.getBookingDetail(
@@ -650,14 +645,14 @@ export class BookingService {
 
     const ext = BOOKING_IMAGE_EXTENSIONS.get(file.mimetype) ?? 'jpg';
     const path = `bookings/inspections/${bookingId}/${kind}/${uuidv7()}.${ext}`;
-    const url = await this.storageService.upload(
+    const { signedUrl } = await this.privateStorage.upload(
       path,
       file.buffer,
       file.mimetype,
     );
 
     return {
-      url,
+      url: signedUrl,
       capturedAt: new Date().toISOString(),
     };
   }
@@ -704,28 +699,22 @@ export class BookingService {
         ...(booking.inspectionImages?.initial?.length
           ? { initial: booking.inspectionImages.initial }
           : {}),
-        before: dto.before.map((item) => {
-          this.assertManagedImageUrl(
+        before: dto.before.map((item) => ({
+          url: this.toManagedImagePath(
             item.url,
             `bookings/inspections/${bookingId}/before/`,
-          );
-          return {
-            url: item.url,
-            ...(item.caption ? { caption: item.caption } : {}),
-            capturedAt: item.capturedAt,
-          };
-        }),
-        after: dto.after.map((item) => {
-          this.assertManagedImageUrl(
+          ),
+          ...(item.caption ? { caption: item.caption } : {}),
+          capturedAt: item.capturedAt,
+        })),
+        after: dto.after.map((item) => ({
+          url: this.toManagedImagePath(
             item.url,
             `bookings/inspections/${bookingId}/after/`,
-          );
-          return {
-            url: item.url,
-            ...(item.caption ? { caption: item.caption } : {}),
-            capturedAt: item.capturedAt,
-          };
-        }),
+          ),
+          ...(item.caption ? { caption: item.caption } : {}),
+          capturedAt: item.capturedAt,
+        })),
         ...(dto.technicalSpecs?.length
           ? {
               technicalSpecs: dto.technicalSpecs.map((spec) => ({
@@ -817,13 +806,14 @@ export class BookingService {
         booking.cancelReason = cleanReason;
       },
       onAfterStatusUpdate: async (manager, booking) => {
-        await this.bookingPaymentPort.cancelOrRefund(
+        await this.bookingPaymentPort.cancelPendingPayments(
           manager,
           booking.id,
           cleanReason,
         );
       },
     });
+    await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
     return this.getBookingDetail(actorUser, bookingId);
   }
@@ -987,7 +977,9 @@ export class BookingService {
           }
         : null,
       serviceAddressSnapshot: booking.serviceAddressSnapshot,
-      inspectionImages: booking.inspectionImages,
+      inspectionImages: await this.signInspectionImages(
+        booking.inspectionImages,
+      ),
       hasRequiredInspection: hasRequiredInspectionPhotos(
         booking.inspectionImages,
       ),
@@ -1184,84 +1176,106 @@ export class BookingService {
     const chartStart = monthRangeInVn(months[0]).start;
     const chartEnd = monthRangeInVn(currentMonth).end;
 
-    const [monthAgg, inProgressAgg, lifetimeAgg, chartRows, txRawResult] =
-      await Promise.all([
-        this.bookingRepo
-          .createQueryBuilder('booking')
-          .select('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
-          .addSelect('COUNT(*)', 'count')
-          .where('booking.providerId = :providerId', {
-            providerId: profile.id,
-          })
-          .andWhere('booking.status = :status', {
-            status: BookingStatus.COMPLETED,
-          })
-          .andWhere(`${COMPLETED_AT_EXPR} >= :monthStart`, { monthStart })
-          .andWhere(`${COMPLETED_AT_EXPR} < :monthEnd`, { monthEnd })
-          .getRawOne<{ revenue: string; count: string }>(),
+    // Bảng sao kê trong tháng. Lọc theo phương thức chỉ áp cho bảng, các thẻ tổng hợp giữ nguyên
+    const txQuery = this.bookingRepo
+      .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.customer', 'customer')
+      .addSelect(COMPLETED_AT_EXPR, 'booking_completed_at')
+      .where('booking.providerId = :providerId', {
+        providerId: profile.id,
+      })
+      .andWhere('booking.status = :status', {
+        status: BookingStatus.COMPLETED,
+      })
+      .andWhere(`${COMPLETED_AT_EXPR} >= :monthStart`, { monthStart })
+      .andWhere(`${COMPLETED_AT_EXPR} < :monthEnd`, { monthEnd });
+    if (query.paymentMethod) {
+      txQuery.andWhere(
+        // Chỉ tính khoản thu của đơn, bỏ khoản cần admin xử lý (trả trùng, trả sau khi đơn đóng)
+        `EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id AND p.payment_method = :walletPaymentMethod AND p.status = :walletPaidStatus AND p.manual_review_required = false)`,
+        {
+          walletPaymentMethod: query.paymentMethod,
+          walletPaidStatus: PaymentStatus.COMPLETED,
+        },
+      );
+    }
 
-        this.bookingRepo
-          .createQueryBuilder('booking')
-          .select('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
-          .addSelect('COUNT(*)', 'count')
-          .where('booking.providerId = :providerId', {
-            providerId: profile.id,
-          })
-          .andWhere('booking.status IN (:...statuses)', {
-            statuses: ACTIVE_BOOKING_STATUSES,
-          })
-          .getRawOne<{ revenue: string; count: string }>(),
+    const [
+      monthAgg,
+      inProgressAgg,
+      lifetimeAgg,
+      chartRows,
+      txRawResult,
+      filteredTxCount,
+    ] = await Promise.all([
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .select('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
+        .addSelect('COUNT(*)', 'count')
+        .where('booking.providerId = :providerId', {
+          providerId: profile.id,
+        })
+        .andWhere('booking.status = :status', {
+          status: BookingStatus.COMPLETED,
+        })
+        .andWhere(`${COMPLETED_AT_EXPR} >= :monthStart`, { monthStart })
+        .andWhere(`${COMPLETED_AT_EXPR} < :monthEnd`, { monthEnd })
+        .getRawOne<{ revenue: string; count: string }>(),
 
-        this.bookingRepo
-          .createQueryBuilder('booking')
-          .select('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
-          .addSelect('COUNT(*)', 'count')
-          .where('booking.providerId = :providerId', {
-            providerId: profile.id,
-          })
-          .andWhere('booking.status = :status', {
-            status: BookingStatus.COMPLETED,
-          })
-          .getRawOne<{ revenue: string; count: string }>(),
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .select('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
+        .addSelect('COUNT(*)', 'count')
+        .where('booking.providerId = :providerId', {
+          providerId: profile.id,
+        })
+        .andWhere('booking.status IN (:...statuses)', {
+          statuses: ACTIVE_BOOKING_STATUSES,
+        })
+        .getRawOne<{ revenue: string; count: string }>(),
 
-        this.bookingRepo
-          .createQueryBuilder('booking')
-          .select(
-            `to_char((${COMPLETED_AT_EXPR}) AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM')`,
-            'month',
-          )
-          .addSelect('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
-          .addSelect('COUNT(*)', 'count')
-          .where('booking.providerId = :providerId', {
-            providerId: profile.id,
-          })
-          .andWhere('booking.status = :status', {
-            status: BookingStatus.COMPLETED,
-          })
-          .andWhere(`${COMPLETED_AT_EXPR} >= :chartStart`, { chartStart })
-          .andWhere(`${COMPLETED_AT_EXPR} < :chartEnd`, { chartEnd })
-          .groupBy(
-            `to_char((${COMPLETED_AT_EXPR}) AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM')`,
-          )
-          .getRawMany<{ month: string; revenue: string; count: string }>(),
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .select('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
+        .addSelect('COUNT(*)', 'count')
+        .where('booking.providerId = :providerId', {
+          providerId: profile.id,
+        })
+        .andWhere('booking.status = :status', {
+          status: BookingStatus.COMPLETED,
+        })
+        .getRawOne<{ revenue: string; count: string }>(),
 
-        this.bookingRepo
-          .createQueryBuilder('booking')
-          .leftJoinAndSelect('booking.customer', 'customer')
-          .addSelect(COMPLETED_AT_EXPR, 'booking_completed_at')
-          .where('booking.providerId = :providerId', {
-            providerId: profile.id,
-          })
-          .andWhere('booking.status = :status', {
-            status: BookingStatus.COMPLETED,
-          })
-          .andWhere(`${COMPLETED_AT_EXPR} >= :monthStart`, { monthStart })
-          .andWhere(`${COMPLETED_AT_EXPR} < :monthEnd`, { monthEnd })
-          .orderBy('booking_completed_at', 'DESC')
-          .offset(skip)
-          .limit(limit)
-          .getRawAndEntities<{ booking_completed_at: Date | string }>(),
-      ]);
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .select(
+          `to_char((${COMPLETED_AT_EXPR}) AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM')`,
+          'month',
+        )
+        .addSelect('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
+        .addSelect('COUNT(*)', 'count')
+        .where('booking.providerId = :providerId', {
+          providerId: profile.id,
+        })
+        .andWhere('booking.status = :status', {
+          status: BookingStatus.COMPLETED,
+        })
+        .andWhere(`${COMPLETED_AT_EXPR} >= :chartStart`, { chartStart })
+        .andWhere(`${COMPLETED_AT_EXPR} < :chartEnd`, { chartEnd })
+        .groupBy(
+          `to_char((${COMPLETED_AT_EXPR}) AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM')`,
+        )
+        .getRawMany<{ month: string; revenue: string; count: string }>(),
+
+      txQuery
+        .clone()
+        .orderBy('booking_completed_at', 'DESC')
+        .offset(skip)
+        .limit(limit)
+        .getRawAndEntities<{ booking_completed_at: Date | string }>(),
+
+      query.paymentMethod ? txQuery.clone().getCount() : null,
+    ]);
 
     const chartMap = new Map<
       string,
@@ -1287,7 +1301,8 @@ export class BookingService {
 
     const txItems = txRawResult.entities;
     const txRawRows = txRawResult.raw;
-    const txTotal = Number(monthAgg?.count) || 0;
+    const completedCountThisMonth = Number(monthAgg?.count) || 0;
+    const txTotal = filteredTxCount ?? completedCountThisMonth;
     const paymentMap = await this.bookingPaymentPort.findLatestByBookingIds(
       txItems.map((item) => item.id),
     );
@@ -1296,7 +1311,7 @@ export class BookingService {
       month: selectedMonth,
       summary: {
         completedThisMonth: Math.round(Number(monthAgg?.revenue) || 0),
-        completedCountThisMonth: txTotal,
+        completedCountThisMonth,
         inProgressRevenue: Math.round(Number(inProgressAgg?.revenue) || 0),
         inProgressCount: Number(inProgressAgg?.count) || 0,
         totalLifetimeRevenue: Math.round(Number(lifetimeAgg?.revenue) || 0),
@@ -1333,15 +1348,38 @@ export class BookingService {
     };
   }
 
-  private assertManagedImageUrl(url: string, expectedPrefix: string): void {
-    const storagePath = this.storageService.getPathFromUrl(url);
-    if (
-      !storagePath ||
-      storagePath.includes('..') ||
-      !storagePath.startsWith(expectedPrefix)
-    ) {
+  /**
+   * Trả path của ảnh trong bucket riêng tư. Client gửi lại URL có chữ ký nhận được lúc tải lên
+   * hoặc lúc xem đơn; database chỉ lưu path.
+   */
+  private toManagedImagePath(url: string, expectedPrefix: string): string {
+    const storagePath = this.privateStorage.toPath(url);
+    if (!storagePath || !storagePath.startsWith(expectedPrefix)) {
       apiBadRequest('errors.booking.invalidImageUrl');
     }
+    return storagePath;
+  }
+
+  // Thay path của ảnh bằng URL có chữ ký, một lần ký cho cả đơn
+  private async signInspectionImages(
+    data: BookingInspectionData | null,
+  ): Promise<BookingInspectionData | null> {
+    if (!data) return null;
+
+    const groups = ['initial', 'before', 'after'] as const;
+    const signed = await this.privateStorage.signPaths(
+      groups.flatMap((group) => (data[group] ?? []).map((photo) => photo.url)),
+    );
+
+    const result: BookingInspectionData = { ...data };
+    for (const group of groups) {
+      if (!data[group]) continue;
+      result[group] = data[group].map((photo) => ({
+        ...photo,
+        url: signed.get(photo.url) ?? null,
+      }));
+    }
+    return result;
   }
 
   private evaluateServiceArea(

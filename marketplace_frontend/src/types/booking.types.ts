@@ -8,19 +8,80 @@ export type BookingStatus =
   | "REJECTED"
   | "CANCELLED";
 
+export type PaymentMethod =
+  | "cod"
+  | "bank_transfer"
+  | "payos"
+  | "vnpay"
+  | "momo"
+  | "zalopay";
+
+/** Chế độ do server quyết định lúc tạo giao dịch: DEMO không có tiền thật, PAYOS_LIVE là chuyển khoản thật */
+export type PaymentMode = "DEMO" | "PAYOS_LIVE";
+
+export type PaymentStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "expired"
+  | "refunded";
+
+/** Các trường công khai trong payment_details. Với PayOS là dữ liệu để vẽ QR và hiện thông tin chuyển khoản */
+export interface PayosPaymentDetails {
+  qrCode?: string;
+  bin?: string;
+  accountNumber?: string;
+  accountName?: string;
+  description?: string;
+  amountPaid?: number;
+  cancellationReason?: string;
+  refundNote?: string;
+  failureReason?: string;
+  /** Lý do khoản tiền thật cần admin xử lý */
+  manualReviewReason?:
+    | "paid_after_booking_closed"
+    | "duplicate_payment"
+    | "partial_payment_booking_closed";
+}
+
 export interface BookingPaymentSummary {
   id: string;
   bookingId: string;
-  paymentMethod: string;
+  paymentMethod: PaymentMethod;
+  mode: PaymentMode;
   amount: number;
   currency: string;
-  status: string;
+  status: PaymentStatus;
+  /** Tiền thật đã về nhưng cần admin xử lý (trả sau khi đơn đóng, trả trùng) */
+  manualReviewRequired: boolean;
+  /** Mã tham chiếu giao dịch ngân hàng */
   transactionId: string | null;
+  payosOrderCode: number | null;
   paymentLinkUrl: string | null;
-  paymentDetails: Record<string, unknown> | null;
+  paymentDetails: PayosPaymentDetails | null;
   expiresAt: string | null;
   paidAt: string | null;
   refundedAt: string | null;
+  createdAt: string;
+}
+
+export interface PaymentMethodOption {
+  method: PaymentMethod;
+  enabled: boolean;
+  reason: string | null;
+}
+
+export interface PaymentMethodsResponse {
+  /** Chế độ của giao dịch mới, do server quyết định */
+  mode: PaymentMode;
+  methods: PaymentMethodOption[];
+}
+
+export interface PaymentStatusResponse {
+  payment: BookingPaymentSummary;
+  booking: { id: string; bookingCode: string; status: BookingStatus };
 }
 
 export interface BookingAddressSnapshot {
@@ -132,7 +193,7 @@ export interface BookingPreviewResponse {
 export interface CreateBookingPayload extends BookingPreviewPayload {
   customerNote?: string;
   initialImages?: InspectionPhoto[];
-  paymentMethod?: string;
+  paymentMethod?: PaymentMethod;
 }
 
 export interface BookingSummaryItem {
@@ -229,6 +290,11 @@ export interface BookingDetail extends BookingSummaryItem {
   statusHistories: BookingStatusHistoryItem[];
 }
 
+/** GET /bookings/my/revision: chuỗi đổi khi đơn, thanh toán, hoàn tiền hay quyết toán của tôi thay đổi */
+export interface BookingRevision {
+  revision: string;
+}
+
 export type CustomerBookingTab =
   | "all"
   | "pending"
@@ -291,8 +357,8 @@ export interface ProviderWalletTransaction {
   completedAt: string;
   totalPrice: number;
   distanceFee: number;
-  paymentMethod: string | null;
-  paymentStatus: string | null;
+  paymentMethod: PaymentMethod | null;
+  paymentStatus: PaymentStatus | null;
   latestPayment: BookingPaymentSummary | null;
 }
 
@@ -319,4 +385,116 @@ export interface ProviderWalletResponse {
     limit: number;
     totalPages: number;
   };
+}
+
+/** Hoàn tiền chỉ là quyết định mô phỏng: approved_simulated không có nghĩa là đã chuyển tiền */
+export type RefundRequestStatus = "requested" | "rejected" | "approved_simulated";
+
+export interface RefundRequest {
+  id: string;
+  bookingId: string;
+  paymentId: string;
+  amount: number;
+  reason: string;
+  status: RefundRequestStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  /** Luôn false: hệ thống không chuyển tiền hoàn thật */
+  isRealTransfer: false;
+  paymentMode: PaymentMode;
+  paymentMethod: PaymentMethod;
+}
+
+export interface AdminRefundRequest extends RefundRequest {
+  booking: { id: string; bookingCode: string; status: BookingStatus };
+  customer: { id: string; name: string; email: string | null } | null;
+  provider: { id: string; displayName: string } | null;
+  payment: {
+    transactionId: string | null;
+    paidAt: string | null;
+    manualReviewRequired: boolean;
+    manualReviewReason: string | null;
+  };
+  settlementRecorded: boolean;
+  reviewedByName: string | null;
+}
+
+export interface ManualReviewPayment {
+  paymentId: string;
+  bookingId: string;
+  bookingCode: string;
+  bookingStatus: BookingStatus;
+  customerName: string | null;
+  amount: number;
+  mode: PaymentMode;
+  status: PaymentStatus;
+  paidAt: string | null;
+  reason: string | null;
+  refundStatus: RefundRequestStatus | null;
+}
+
+export type AdminRefundFilter = "all" | RefundRequestStatus;
+
+export interface AdminRefundListResponse {
+  items: AdminRefundRequest[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  counts: Record<AdminRefundFilter, number>;
+  manualReviewPayments: ManualReviewPayment[];
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface EligibleSettlement {
+  bookingId: string;
+  bookingCode: string;
+  providerId: string;
+  providerName: string | null;
+  customerName: string | null;
+  serviceTitle: string;
+  completedAt: string;
+  paymentId: string;
+  /** MVP: thợ nhận 100% số tiền khách đã trả, chưa tính hoa hồng */
+  amount: number;
+  paymentMode: PaymentMode;
+  paidAt: string | null;
+}
+
+export interface ProviderSettlement {
+  id: string;
+  bookingId: string;
+  bookingCode: string;
+  providerId: string;
+  providerName: string | null;
+  paymentId: string;
+  amount: number;
+  paymentMode: PaymentMode;
+  status: "recorded_simulated";
+  /** Luôn true: chỉ là ghi nhận, không có tiền nào được chuyển cho thợ */
+  isSimulated: true;
+  recordedByName: string | null;
+  recordedAt: string;
+}
+
+export type ProviderSettlementState =
+  | "recorded_simulated"
+  | "awaiting_admin"
+  | "refund_blocked"
+  | "not_completed"
+  | "cash_direct"
+  | "not_applicable";
+
+export interface ProviderSettlementInfo {
+  state: ProviderSettlementState;
+  settlement: ProviderSettlement | null;
+  message: string;
 }

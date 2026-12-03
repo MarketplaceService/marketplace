@@ -1,15 +1,240 @@
 "use client";
 
 import { PaymentStatusBadge } from "@/components/booking/booking-status-badge";
+import { DemoPaymentPanel } from "@/components/booking/demo-payment-panel";
+import {
+  PaymentRetryButtons,
+  PayosPaymentPanel,
+} from "@/components/booking/payos-payment-panel";
+import { Button } from "@/components/ui/button";
+import { usePaymentMethods, useRetryPayment } from "@/hooks/use-payment";
+import {
+  getPaymentMethodLabel,
+  hasCheckout,
+  isBookingPayable,
+  isCountedPaid,
+  isPaymentLinkExpired,
+  isPaymentPending,
+} from "@/lib/payment";
 import { FREE_TRAVEL_KM, formatVnd } from "@/lib/travel-fee";
-import type { BookingDetail } from "@/types/booking.types";
-import { ReceiptText, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatVnDateTime } from "@/lib/vn-time";
+import type {
+  BookingDetail,
+  BookingPaymentSummary,
+  PaymentMode,
+} from "@/types/booking.types";
+import {
+  AlertTriangle,
+  Banknote,
+  CheckCircle2,
+  ChevronDown,
+  CreditCard,
+  FlaskConical,
+  Loader2,
+  ReceiptText,
+  ShieldCheck,
+  Undo2,
+} from "lucide-react";
+
+const NOTE_BOX = "rounded-xl border p-3 text-xs leading-relaxed";
+const INFO_BOX = "space-y-3 rounded-xl border border-border bg-muted/40 p-3";
+
+const MANUAL_REVIEW_TEXT: Record<string, string> = {
+  paid_after_booking_closed: "sau khi đơn đã đóng",
+  duplicate_payment: "thêm một lần dù đơn đã được thanh toán",
+  partial_payment_booking_closed: "một phần trước khi đơn bị hủy",
+};
+
+export function PaymentModeBadge({ mode }: { mode: PaymentMode }) {
+  if (mode !== "DEMO") return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/70 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:border-violet-700/60 dark:bg-violet-950/40 dark:text-violet-300">
+      <FlaskConical className="size-3" />
+      Mô phỏng
+    </span>
+  );
+}
+
+function PaidNote({ payment }: { payment: BookingPaymentSummary }) {
+  const isDemo = payment.mode === "DEMO";
+  return (
+    <div
+      className={cn(
+        NOTE_BOX,
+        "space-y-1 border-emerald-300/70 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200",
+      )}
+    >
+      <p className="flex items-center gap-1.5 text-sm font-semibold">
+        <CheckCircle2 className="size-4" />
+        {isDemo ? "Đã thanh toán (mô phỏng)" : "Đã thanh toán"}
+        {payment.paidAt ? ` lúc ${formatVnDateTime(payment.paidAt)}` : ""}
+      </p>
+      {payment.transactionId && (
+        <p className="font-mono break-all">Mã giao dịch: {payment.transactionId}</p>
+      )}
+      {isDemo && <p>Chế độ DEMO: không có tiền thật được chuyển.</p>}
+    </div>
+  );
+}
+
+function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
+  const reason = payment.paymentDetails?.manualReviewReason;
+  return (
+    <div
+      className={cn(
+        NOTE_BOX,
+        "flex items-start gap-2 border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200",
+      )}
+    >
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+      <span>
+        Servigo đã nhận {formatVnd(payment.amount)}
+        {payment.mode === "DEMO" ? " (mô phỏng)" : ""}{" "}
+        {(reason && MANUAL_REVIEW_TEXT[reason]) ?? "ngoài luồng thông thường"}. Khoản này đang chờ
+        admin xử lý thủ công, đơn không được mở lại.
+      </span>
+    </div>
+  );
+}
+
+function LegacyRefundNote({ payment }: { payment: BookingPaymentSummary }) {
+  return (
+    <div
+      className={cn(
+        NOTE_BOX,
+        "flex items-start gap-2 border-sky-300/70 bg-sky-50 text-sky-900 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-200",
+      )}
+    >
+      <Undo2 className="mt-0.5 size-4 shrink-0" />
+      <span>
+        Khoản thanh toán {formatVnd(payment.amount)} được ghi nhận hoàn tiền thủ công từ trước khi có
+        quy trình yêu cầu hoàn tiền.
+      </span>
+    </div>
+  );
+}
+
+function PaymentNote({ payment }: { payment: BookingPaymentSummary }) {
+  const details = payment.paymentDetails;
+  const text =
+    details?.failureReason ??
+    details?.cancellationReason ??
+    (payment.status === "expired" ? "Hết hạn thanh toán" : null);
+  return text ? <p className="text-xs text-muted-foreground">{text}</p> : null;
+}
+
+/** Lịch sử các lần thanh toán của đơn: thanh toán lại, đổi phương thức, phiên hết hạn */
+function PaymentHistory({ payments }: { payments: BookingPaymentSummary[] }) {
+  if (payments.length < 2) return null;
+  const ordered = [...payments].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  return (
+    <details className="group rounded-xl border border-border">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-foreground">
+        Lịch sử giao dịch ({payments.length})
+        <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <ol className="divide-y divide-border border-t border-border">
+        {ordered.map((item) => (
+          <li key={item.id} className="space-y-1 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                {getPaymentMethodLabel(item.paymentMethod, item.mode)}
+                <PaymentModeBadge mode={item.mode} />
+              </span>
+              <PaymentStatusBadge status={item.status} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {formatVnd(item.amount)} · tạo lúc {formatVnDateTime(item.createdAt)}
+              {item.paidAt ? ` · trả lúc ${formatVnDateTime(item.paidAt)}` : ""}
+            </p>
+            <PaymentNote payment={item} />
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+/** Nút mở phiên thanh toán online lần đầu sau khi thợ nhận đơn */
+function StartOnlinePayment({
+  bookingId,
+  serverMode,
+  onlineEnabled,
+  onlineReason,
+}: {
+  bookingId: string;
+  serverMode: PaymentMode | undefined;
+  onlineEnabled: boolean;
+  onlineReason: string | null;
+}) {
+  const { mutate: pay, isPending, variables } = useRetryPayment();
+  const isDemo = serverMode === "DEMO";
+
+  return (
+    <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+      <p className="text-sm text-foreground">
+        Thợ đã nhận đơn. Thanh toán ngay để thợ bắt đầu làm.
+      </p>
+      {onlineEnabled ? (
+        <>
+          {isDemo ? (
+            <p className="flex items-start gap-1.5 text-xs font-medium text-violet-800 dark:text-violet-300">
+              <FlaskConical className="mt-0.5 size-3.5 shrink-0" />
+              Máy chủ chạy chế độ DEMO: không sử dụng tiền thật.
+            </p>
+          ) : (
+            <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              Giao dịch chuyển khoản thật qua PayOS: tiền được trừ khỏi tài khoản ngân hàng của bạn.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={isPending}
+              onClick={() => pay({ bookingId, method: "payos", redirect: false })}
+              className="min-h-[40px]"
+            >
+              {isPending && variables?.method === "payos" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : isDemo ? (
+                <FlaskConical className="size-4" />
+              ) : (
+                <CreditCard className="size-4" />
+              )}
+              {isDemo ? "Thanh toán mô phỏng" : "Thanh toán qua PayOS"}
+            </Button>
+            <PaymentRetryButtons bookingId={bookingId} offerPayos={false} offerCod />
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Thanh toán online chưa khả dụng{onlineReason ? `: ${onlineReason}` : ""}.
+          </p>
+          <PaymentRetryButtons bookingId={bookingId} offerPayos={false} offerCod />
+        </>
+      )}
+    </div>
+  );
+}
 
 /**
- * Thẻ hiển thị bảng kê giá cố định và trạng thái thanh toán của đơn đặt lịch (screen4).
- * Issue #150 (Module Payment) sẽ mở rộng khu vực dưới cùng để hiển thị QR VietQR / link PayOS.
+ * Bảng kê giá và trạng thái thanh toán của đơn (screen4).
+ * canManagePayment: người xem là khách của đơn, được thanh toán, thanh toán lại hoặc đổi phương thức.
+ * Tiền chỉ được thu sau khi thợ nhận đơn và trước khi thợ bắt đầu làm (với đơn trả trước).
  */
-export function BookingPaymentCard({ booking }: { booking: BookingDetail }) {
+export function BookingPaymentCard({
+  booking,
+  canManagePayment,
+}: {
+  booking: BookingDetail;
+  canManagePayment: boolean;
+}) {
   const snapshot = booking.serviceAddressSnapshot;
   const basePrice = Number(snapshot?.basePriceSnapshot ?? booking.totalPrice ?? 0);
   const durationMinutes = Number(snapshot?.durationMinutesSnapshot ?? 60);
@@ -20,19 +245,195 @@ export function BookingPaymentCard({ booking }: { booking: BookingDetail }) {
       ? Math.round(basePrice * (durationMinutes / 60))
       : basePrice;
 
+  const payment = booking.latestPayment;
+  const payable = isBookingPayable(booking.status);
+  const canAct = canManagePayment && payable;
+  const { data: methodsData } = usePaymentMethods({ enabled: canAct });
+  const serverMode = methodsData?.mode;
+  const onlineOption = methodsData?.methods.find((item) => item.method === "payos");
+  const onlineEnabled = onlineOption?.enabled ?? false;
+  const onlineLabel =
+    serverMode === "DEMO" ? "Mở phiên mô phỏng mới" : "Tạo link thanh toán mới";
+
+  const renderCustomerState = (current: BookingPaymentSummary) => {
+    if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
+    if (isCountedPaid(current)) return <PaidNote payment={current} />;
+    if (current.status === "refunded") return <LegacyRefundNote payment={current} />;
+
+    const isOnline = current.paymentMethod === "payos";
+
+    if (booking.status === "PENDING") {
+      return (
+        <div className={INFO_BOX}>
+          <p className="text-sm text-foreground">
+            {isOnline ? (
+              <>
+                Bạn sẽ thanh toán online sau khi thợ nhận đơn. Thợ chỉ bắt đầu làm khi đơn đã được
+                thanh toán.
+              </>
+            ) : (
+              <>
+                Trả <strong>{formatVnd(current.amount)}</strong> tiền mặt cho thợ sau khi nghiệm
+                thu đạt yêu cầu.
+              </>
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Bạn có thể đổi phương thức sau khi thợ nhận đơn.
+          </p>
+        </div>
+      );
+    }
+
+    if (!payable) {
+      return (
+        <div className={INFO_BOX}>
+          <p className="text-sm text-foreground">
+            {isOnline
+              ? "Đơn đã kết thúc khi chưa thanh toán online. Không có khoản tiền nào bị trừ."
+              : "Đơn đã kết thúc, không phát sinh thanh toán tiền mặt."}
+          </p>
+        </div>
+      );
+    }
+
+    if (isOnline) {
+      if (current.status === "pending" && !hasCheckout(current)) {
+        return (
+          <StartOnlinePayment
+            bookingId={booking.id}
+            serverMode={serverMode}
+            onlineEnabled={onlineEnabled}
+            onlineReason={onlineOption?.reason ?? null}
+          />
+        );
+      }
+
+      const sessionUsable =
+        isPaymentPending(current.status) &&
+        (current.status === "processing" || !isPaymentLinkExpired(current));
+
+      if (sessionUsable && current.mode === "DEMO") {
+        return <DemoPaymentPanel key={current.id} bookingId={booking.id} payment={current} />;
+      }
+      if (sessionUsable && current.paymentLinkUrl) {
+        return (
+          <PayosPaymentPanel
+            key={current.id}
+            bookingId={booking.id}
+            payment={current}
+            payosEnabled={onlineEnabled}
+          />
+        );
+      }
+
+      return (
+        <div className={INFO_BOX}>
+          <p className="text-sm text-foreground">
+            {current.status === "failed"
+              ? "Thanh toán chưa thành công."
+              : current.status === "cancelled"
+                ? "Lần thanh toán này đã hủy, không có khoản tiền nào bị trừ."
+                : current.status === "pending"
+                  ? "Đang chờ PayOS xác nhận link thanh toán."
+                  : "Phiên thanh toán đã hết hạn."}
+          </p>
+          <PaymentNote payment={current} />
+          <PaymentRetryButtons
+            bookingId={booking.id}
+            offerPayos={onlineEnabled}
+            offerCod
+            payosLabel={onlineLabel}
+          />
+        </div>
+      );
+    }
+
+    if (current.status === "pending") {
+      return (
+        <div className={INFO_BOX}>
+          <p className="text-sm text-foreground">
+            Trả <strong>{formatVnd(current.amount)}</strong> tiền mặt cho thợ sau khi nghiệm thu
+            đạt yêu cầu.
+          </p>
+          {onlineEnabled && (
+            <PaymentRetryButtons
+              bookingId={booking.id}
+              offerPayos
+              offerCod={false}
+              payosLabel={serverMode === "DEMO" ? "Trả trước online (mô phỏng)" : "Trả trước qua PayOS"}
+            />
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className={INFO_BOX}>
+        <p className="text-sm text-foreground">Giao dịch tiền mặt đã hủy.</p>
+        <PaymentRetryButtons
+          bookingId={booking.id}
+          offerPayos={onlineEnabled}
+          offerCod
+          payosLabel={serverMode === "DEMO" ? "Thanh toán mô phỏng" : "Thanh toán qua PayOS"}
+        />
+      </div>
+    );
+  };
+
+  // Thợ và admin chỉ thấy trạng thái, không thấy QR hay nút thanh toán
+  const renderObserverState = (current: BookingPaymentSummary) => {
+    if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
+    if (isCountedPaid(current)) return <PaidNote payment={current} />;
+    if (current.status === "refunded") return <LegacyRefundNote payment={current} />;
+
+    let text: string;
+    if (current.paymentMethod === "cod") {
+      text =
+        current.status === "pending"
+          ? "Khách trả tiền mặt khi nghiệm thu."
+          : "Giao dịch tiền mặt đã hủy.";
+    } else if (booking.status === "PENDING") {
+      text = "Khách chọn thanh toán online, sẽ trả sau khi thợ nhận đơn.";
+    } else if (payable) {
+      text =
+        current.status === "processing"
+          ? "Ngân hàng đang xử lý giao dịch của khách."
+          : "Khách chưa thanh toán online. Thợ chỉ bắt đầu làm khi đơn đã được thanh toán.";
+    } else {
+      text = "Đơn đã kết thúc khi khách chưa thanh toán.";
+    }
+
+    return (
+      <p
+        className={cn(
+          NOTE_BOX,
+          "border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200",
+        )}
+      >
+        {text}
+      </p>
+    );
+  };
+
   return (
     <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      {/* Cột phải của trang thợ hẹp: nhãn xuống dòng thay vì bóp tiêu đề */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ReceiptText className="size-4 text-primary" />
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="text-base font-semibold text-foreground whitespace-nowrap">
             Chi tiết thanh toán
           </h2>
         </div>
-        {booking.latestPayment ? (
-          <PaymentStatusBadge status={booking.latestPayment.status} />
+        {payment ? (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <PaymentModeBadge mode={payment.mode} />
+            <PaymentStatusBadge status={payment.status} />
+          </span>
         ) : (
-          <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            <Banknote className="size-3.5" />
             Thanh toán khi nghiệm thu
           </span>
         )}
@@ -57,29 +458,29 @@ export function BookingPaymentCard({ booking }: { booking: BookingDetail }) {
           </span>
         </div>
 
+        {payment && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">Phương thức thanh toán</span>
+            <span className="font-medium text-foreground text-right">
+              {getPaymentMethodLabel(payment.paymentMethod, payment.mode)}
+            </span>
+          </div>
+        )}
+
         <div className="border-t border-border pt-2.5 flex items-baseline justify-between">
-          <span className="font-bold text-foreground">Tổng thanh toán sàn</span>
+          <span className="font-bold text-foreground">Tổng thanh toán</span>
           <span className="text-xl font-bold text-primary">
             {formatVnd(booking.totalPrice)}
           </span>
         </div>
       </div>
 
-      {booking.latestPayment && (
-        <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
-          <p>
-            Phương thức:{" "}
-            <strong className="uppercase text-foreground">
-              {booking.latestPayment.paymentMethod}
-            </strong>
-          </p>
-          {booking.latestPayment.transactionId && (
-            <p className="font-mono">
-              Mã giao dịch: {booking.latestPayment.transactionId}
-            </p>
-          )}
-        </div>
-      )}
+      {payment &&
+        (canManagePayment
+          ? renderCustomerState(payment)
+          : renderObserverState(payment))}
+
+      <PaymentHistory payments={booking.payments} />
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground leading-relaxed">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />

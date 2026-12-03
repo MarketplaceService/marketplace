@@ -4,6 +4,7 @@ import {
   DashboardNavItem,
   DashboardShell,
 } from "@/components/layout/dashboard-shell";
+import { useBookingLiveSync } from "@/hooks/use-booking-live-sync";
 import { useChatInboxRealtime, useConversations } from "@/hooks/use-chat";
 import { useMyProviderProfile } from "@/hooks/use-provider";
 import {
@@ -70,6 +71,8 @@ export default function ProviderLayout({
 }) {
   const { data: myProfile } = useMyProviderProfile();
   const isApprovedProvider = myProfile?.status === "APPROVED";
+  // Mọi trang của thợ (badge, danh sách, chi tiết, nghiệm thu, ví) tự làm mới khi khách thao tác
+  useBookingLiveSync(isApprovedProvider);
   const { data: pendingBookings } = useProviderBookings(
     { tab: "pending", page: 1, limit: 1 },
     isApprovedProvider,

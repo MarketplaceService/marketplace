@@ -5,10 +5,12 @@ import {
   DashboardShell,
 } from "@/components/layout/dashboard-shell";
 import { useAdminProviders } from "@/hooks/use-provider";
+import { useAdminRefunds } from "@/hooks/use-refunds";
 import {
+  ClipboardCheck,
   Flag,
-  Gavel,
   TrendingUp,
+  Undo2,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -20,6 +22,8 @@ export default function AdminLayout({
 }) {
   const { data: adminData } = useAdminProviders();
   const pendingCount = adminData?.stats?.pending ?? 0;
+  const { data: refundData } = useAdminRefunds({ status: "requested", page: 1, limit: 1 });
+  const openRefunds = refundData?.counts?.requested ?? 0;
 
   const navItems: DashboardNavItem[] = [
     {
@@ -34,9 +38,15 @@ export default function AdminLayout({
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
     {
-      label: "Xử lý tranh chấp",
-      icon: Gavel,
-      disabled: true,
+      label: "Yêu cầu hoàn tiền",
+      href: "/admin/refunds",
+      icon: Undo2,
+      badge: openRefunds > 0 ? openRefunds : undefined,
+    },
+    {
+      label: "Quyết toán thợ",
+      href: "/admin/settlements",
+      icon: ClipboardCheck,
     },
     {
       label: "Báo cáo vi phạm",
