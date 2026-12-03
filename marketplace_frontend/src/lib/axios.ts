@@ -13,7 +13,9 @@ declare module "axios" {
 
 const axiosInstance = axios.create({
   baseURL: "/api/nest",
-  timeout: 30000,
+  // Backend trên Render free ngủ sau 15 phút không có request và cần tới khoảng 1 phút để thức,
+  // nên request đầu tiên sau đó có thể chậm. Để 65 giây cho request đó không bị báo mất kết nối
+  timeout: 65000,
   headers: {
     "Content-Type": "application/json",
   },

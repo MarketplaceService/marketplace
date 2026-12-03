@@ -1,0 +1,31 @@
+# Giữ backend trên Render free không ngủ trong giờ có người dùng, và giữ project Supabase gói free
+# không bị tạm dừng (health check chạy SELECT 1).
+#
+# Render free ngủ sau 15 phút không có request. 750 giờ miễn phí mỗi tháng tính chung cho cả workspace,
+# nên chỉ ping từ 07:00 đến 23:50 giờ Việt Nam (khoảng 520 giờ/tháng) thay vì cả ngày.
+#
+# Cần biến repo BACKEND_HEALTH_URL (Settings > Secrets and variables > Actions > Variables), ví dụ
+# https://servigo-api.onrender.com/api/v1/health. Chưa đặt biến này thì workflow không làm gì.
+name: Keep backend awake
+
+on:
+  schedule:
+    # Mỗi 10 phút, từ 00:00 đến 16:50 UTC
+    - cron: "*/10 0-16 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.BACKEND_HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping health endpoint
+        env:
+          HEALTH_URL: ${{ vars.BACKEND_HEALTH_URL }}
+        # Lần đầu sau khi ngủ có thể mất tới khoảng 1 phút; không làm job lỗi để khỏi gửi email báo lỗi
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 90 "$HEALTH_URL" || true)
+          echo "health status: ${status:-timeout}"

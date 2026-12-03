@@ -22,6 +22,7 @@ import { BookingModule } from './app/booking/booking.module';
 import { ReviewModule } from './app/review/review.module';
 import { ChatModule } from './app/chat/chat.module';
 import { NotificationModule } from './app/notification/notification.module';
+import { HealthModule } from './app/health/health.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 const envFile =
@@ -53,6 +54,7 @@ const envFile =
     ReviewModule,
     ChatModule,
     NotificationModule,
+    HealthModule,
     ScheduleModule.forRoot(),
   ],
   providers: [

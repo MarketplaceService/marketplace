@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { buildPgSsl } from './pg-ssl';
 
 export const DATABASE_CONFIG = 'database';
 
@@ -9,6 +10,7 @@ export default registerAs(DATABASE_CONFIG, () => ({
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
+  ssl: buildPgSsl(process.env.DB_SSL, process.env.DB_SSL_CA),
   extra: {
     max: parseInt(process.env.DB_POOL_MAX ?? '20', 10),
     min: parseInt(process.env.DB_POOL_MIN ?? '2', 10),
@@ -16,7 +18,7 @@ export default registerAs(DATABASE_CONFIG, () => ({
       process.env.DB_POOL_CONNECTION_TIMEOUT_MS ?? '5000',
       10,
     ),
-    idleTimeoutMillies: parseInt(
+    idleTimeoutMillis: parseInt(
       process.env.DB_POOL_IDLE_TIMEOUT_MS ?? '30000',
       10,
     ),

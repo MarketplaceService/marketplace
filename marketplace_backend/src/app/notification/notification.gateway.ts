@@ -10,6 +10,7 @@ import type { Server, Socket } from 'socket.io';
 import { SessionAuthService } from 'src/app/auth/session-auth/session-auth.service';
 import { User } from 'src/app/user/entities/user.entity';
 import { UserRole } from 'src/shared/types/user-role.enum';
+import { socketAuthHeaders } from 'src/shared/utils/socket-auth';
 import {
   NotificationRealtimePublisher,
   notificationUserRoom,
@@ -48,7 +49,7 @@ export class NotificationGateway implements OnGatewayInit, OnGatewayConnection {
   async handleConnection(client: AuthenticatedSocket) {
     try {
       const user = await this.sessionAuthService.resolveAuthenticatedUser(
-        client.handshake.headers,
+        socketAuthHeaders(client.handshake),
       );
 
       if (
