@@ -134,6 +134,7 @@ describe('ProviderService.register', () => {
       } as never,
       dataSource as never,
       privateStorage as never,
+      {} as never,
     );
   });
 

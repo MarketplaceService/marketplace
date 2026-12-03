@@ -7,6 +7,7 @@ import {
 import { BookingStatusHistory } from 'src/app/booking/entities/booking-status-history.entity';
 import { Booking } from 'src/app/booking/entities/booking.entity';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
+import { PrivateStorageService } from 'src/app/storage/private-storage.service';
 import {
   apiBadRequest,
   apiConflict,
@@ -52,26 +53,34 @@ function getPgDriverErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
+function mapSignedPhotos(
+  photos: InspectionPhoto[] | undefined,
+  signedUrls: Map<string, string>,
+): InspectionPhoto[] {
+  if (!Array.isArray(photos)) return [];
+
+  const mapped: InspectionPhoto[] = [];
+  for (const photo of photos) {
+    if (!photo?.url) continue;
+    const url = signedUrls.get(photo.url);
+    if (!url) continue;
+    mapped.push({
+      url,
+      ...(photo.caption ? { caption: photo.caption } : {}),
+      capturedAt: photo.capturedAt,
+    });
+  }
+  return mapped;
+}
+
 function extractBeforeAfterImages(
   inspectionImages: BookingInspectionData | null | undefined,
+  signedUrls: Map<string, string>,
 ): { before: InspectionPhoto[]; after: InspectionPhoto[] } | null {
   if (!inspectionImages) return null;
 
-  const before = Array.isArray(inspectionImages.before)
-    ? inspectionImages.before.map((photo) => ({
-        url: photo.url,
-        ...(photo.caption ? { caption: photo.caption } : {}),
-        capturedAt: photo.capturedAt,
-      }))
-    : [];
-
-  const after = Array.isArray(inspectionImages.after)
-    ? inspectionImages.after.map((photo) => ({
-        url: photo.url,
-        ...(photo.caption ? { caption: photo.caption } : {}),
-        capturedAt: photo.capturedAt,
-      }))
-    : [];
+  const before = mapSignedPhotos(inspectionImages.before, signedUrls);
+  const after = mapSignedPhotos(inspectionImages.after, signedUrls);
 
   if (before.length === 0 && after.length === 0) {
     return null;
@@ -92,6 +101,7 @@ export class ReviewService {
     private readonly historyRepo: Repository<BookingStatusHistory>,
     @InjectRepository(ProviderProfile)
     private readonly profileRepo: Repository<ProviderProfile>,
+    private readonly privateStorage: PrivateStorageService,
   ) {}
 
   serializeReview(review: Review): SerializedReview {
@@ -288,6 +298,20 @@ export class ReviewService {
         .getManyAndCount(),
     ]);
 
+    const photoRefs = reviews.flatMap((review) => {
+      const images = review.booking.inspectionImages;
+      if (!images) return [];
+      return [
+        ...(Array.isArray(images.before)
+          ? images.before.map((photo) => photo?.url)
+          : []),
+        ...(Array.isArray(images.after)
+          ? images.after.map((photo) => photo?.url)
+          : []),
+      ];
+    });
+    const signedUrls = await this.privateStorage.signPaths(photoRefs);
+
     return {
       ratingAverage: summary.ratingAverage,
       reviewCount: summary.reviewCount,
@@ -309,6 +333,7 @@ export class ReviewService {
         },
         inspectionImages: extractBeforeAfterImages(
           review.booking.inspectionImages,
+          signedUrls,
         ),
       })),
       total,

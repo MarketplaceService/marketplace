@@ -9,7 +9,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PrivateStorageService } from 'src/app/storage/private-storage.service';
 import { NotificationService } from 'src/app/notification/notification.service';
 import { ReviewService } from 'src/app/review/review.service';
-import { StorageService } from 'src/app/storage/storage.service';
 import { User } from 'src/app/user/entities/user.entity';
 import { apiBadRequest, apiNotFound } from 'src/shared/helpers/api-i18n';
 import { UserRole } from 'src/shared/types/user-role.enum';
@@ -67,7 +66,6 @@ export class ProviderService {
     private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly privateStorage: PrivateStorageService,
-    private readonly storageService: StorageService,
     private readonly reviewService: ReviewService,
     @Optional() private readonly notificationService?: NotificationService,
   ) {}

@@ -36,6 +36,7 @@ describe('ReviewService & Radar Calculation', () => {
   let bookingRepo: { createQueryBuilder: jest.Mock };
   let historyRepo: { createQueryBuilder: jest.Mock };
   let profileRepo: { findOne: jest.Mock };
+  let privateStorage: { signPaths: jest.Mock };
   let dataSource: { transaction: jest.Mock };
   let service: ReviewService;
 
@@ -82,12 +83,29 @@ describe('ReviewService & Radar Calculation', () => {
       }),
     };
 
+    privateStorage = {
+      signPaths: jest.fn((refs: Array<string | null | undefined>) => {
+        const result = new Map<string, string>();
+        for (const ref of refs) {
+          if (!ref) continue;
+          result.set(
+            ref,
+            /^[a-z][a-z0-9+.-]*:/i.test(ref)
+              ? ref
+              : `https://project.supabase.co/storage/v1/object/sign/private-files/${ref}?token=mock`,
+          );
+        }
+        return Promise.resolve(result);
+      }),
+    };
+
     service = new ReviewService(
       dataSource as never,
       reviewRepo as never,
       bookingRepo as never,
       historyRepo as never,
       profileRepo as never,
+      privateStorage as never,
     );
   });
 
@@ -389,6 +407,10 @@ describe('ReviewService & Radar Calculation', () => {
         limit: 10,
       });
 
+      expect(privateStorage.signPaths).toHaveBeenCalledWith([
+        'https://before.jpg',
+        'https://after.jpg',
+      ]);
       expect(res.ratingAverage).toBe(5);
       expect(res.reviewCount).toBe(1);
       expect(res.items).toHaveLength(1);
@@ -405,6 +427,141 @@ describe('ReviewService & Radar Calculation', () => {
         'technicalSpecs',
       );
       expect(res.items[0].customer).not.toHaveProperty('phone');
+    });
+
+    it('ký một lần các path ảnh private bucket, giữ nguyên URL cũ và bỏ qua ảnh đã mất khỏi bucket', async () => {
+      const beforePath = `bookings/inspections/${BOOKING_ID}/before/b.jpg`;
+      const afterPath = `bookings/inspections/${BOOKING_ID}/after/a.jpg`;
+      const legacyUrl = 'https://legacy.example/before.jpg';
+      const missingPath = 'bookings/inspections/missing/before/x.jpg';
+
+      privateStorage.signPaths.mockResolvedValueOnce(
+        new Map<string, string>([
+          [
+            beforePath,
+            `https://project.supabase.co/storage/v1/object/sign/private-files/${beforePath}?token=sig`,
+          ],
+          [
+            afterPath,
+            `https://project.supabase.co/storage/v1/object/sign/private-files/${afterPath}?token=sig`,
+          ],
+          [legacyUrl, legacyUrl],
+        ]),
+      );
+
+      const summaryQb = {
+        innerJoin: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
+        getRawMany: jest
+          .fn()
+          .mockResolvedValue([
+            { providerId: PROVIDER_ID, reviewCount: '3', ratingAverage: '5' },
+          ]),
+      };
+
+      const listQb = {
+        innerJoinAndSelect: jest.fn().mockReturnThis(),
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([
+          [
+            {
+              id: 'rev-private',
+              bookingId: BOOKING_ID,
+              rating: 5,
+              priceMatched: true,
+              comment: 'Sạch sẽ',
+              createdAt: new Date('2026-12-03T08:00:00Z'),
+              booking: {
+                serviceTitleSnapshot: 'Vệ sinh máy lạnh',
+                serviceAddressSnapshot: { fullName: 'Khách A', ward: 'Dĩ An' },
+                customer: { name: 'Khách A', image: null },
+                inspectionImages: {
+                  before: [{ url: beforePath, capturedAt: '2026-12-03' }],
+                  after: [{ url: afterPath, capturedAt: '2026-12-03' }],
+                },
+              },
+            },
+            {
+              id: 'rev-legacy',
+              bookingId: '66666666-6666-4666-8666-666666666666',
+              rating: 5,
+              priceMatched: true,
+              comment: null,
+              createdAt: new Date('2026-11-29T08:00:00Z'),
+              booking: {
+                serviceTitleSnapshot: 'Bảo dưỡng',
+                serviceAddressSnapshot: { fullName: 'Khách B', ward: 'Dĩ An' },
+                customer: { name: 'Khách B', image: null },
+                inspectionImages: {
+                  before: [{ url: legacyUrl, capturedAt: '2026-11-29' }],
+                  after: [],
+                },
+              },
+            },
+            {
+              id: 'rev-missing',
+              bookingId: '77777777-7777-4777-8777-777777777777',
+              rating: 4,
+              priceMatched: true,
+              comment: null,
+              createdAt: new Date('2026-11-28T08:00:00Z'),
+              booking: {
+                serviceTitleSnapshot: 'Sửa ống nước',
+                serviceAddressSnapshot: { fullName: 'Khách C', ward: 'Dĩ An' },
+                customer: { name: 'Khách C', image: null },
+                inspectionImages: {
+                  before: [{ url: missingPath, capturedAt: '2026-11-28' }],
+                  after: [],
+                },
+              },
+            },
+          ],
+          3,
+        ]),
+      };
+
+      reviewRepo.createQueryBuilder
+        .mockReturnValueOnce(summaryQb)
+        .mockReturnValueOnce(listQb);
+
+      const res = await service.getProviderReviews(PROVIDER_ID, {
+        page: 1,
+        limit: 10,
+      });
+
+      expect(privateStorage.signPaths).toHaveBeenCalledTimes(1);
+      expect(privateStorage.signPaths).toHaveBeenCalledWith([
+        beforePath,
+        afterPath,
+        legacyUrl,
+        missingPath,
+      ]);
+      expect(res.items[0].inspectionImages).toEqual({
+        before: [
+          {
+            url: `https://project.supabase.co/storage/v1/object/sign/private-files/${beforePath}?token=sig`,
+            capturedAt: '2026-12-03',
+          },
+        ],
+        after: [
+          {
+            url: `https://project.supabase.co/storage/v1/object/sign/private-files/${afterPath}?token=sig`,
+            capturedAt: '2026-12-03',
+          },
+        ],
+      });
+      expect(res.items[1].inspectionImages).toEqual({
+        before: [{ url: legacyUrl, capturedAt: '2026-11-29' }],
+        after: [],
+      });
+      expect(res.items[2].inspectionImages).toBeNull();
     });
   });
 
