@@ -16,6 +16,7 @@ import { SessionAuthService } from 'src/app/auth/session-auth/session-auth.servi
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
 import { User } from 'src/app/user/entities/user.entity';
 import { UserRole } from 'src/shared/types/user-role.enum';
+import { socketAuthHeaders } from 'src/shared/utils/socket-auth';
 import { Repository } from 'typeorm';
 import {
   ChatRealtimePublisher,
@@ -95,7 +96,7 @@ export class ChatGateway
   async handleConnection(client: AuthenticatedSocket) {
     try {
       const user = await this.sessionAuthService.resolveAuthenticatedUser(
-        client.handshake.headers,
+        socketAuthHeaders(client.handshake),
       );
 
       if (!user || user.isAnonymous || !ALLOWED_CHAT_ROLES.has(user.role)) {

@@ -1,12 +1,14 @@
 import { getPublicApiRoot } from "@/lib/api/api-url";
+import { socketAuth } from "@/lib/realtime/socket-auth";
 import { io, type Socket } from "socket.io-client";
 
 let notificationSocket: Socket | null = null;
 let notificationSocketUserId: string | null = null;
 
 /**
- * Kết nối trực tiếp tới Socket.IO namespace `/notifications` của NestJS
- * kèm `withCredentials: true` để trình duyệt tự đính kèm cookie phiên Better Auth.
+ * Kết nối trực tiếp tới Socket.IO namespace `/notifications` của NestJS.
+ * Handshake gửi session token qua `auth` (xem `socketAuth`), vì khi deploy frontend và backend khác site
+ * nên cookie phiên không đi theo; ở local, `withCredentials: true` vẫn đính kèm cookie.
  */
 export function getNotificationSocket(userId?: string): Socket {
   if (
@@ -25,6 +27,7 @@ export function getNotificationSocket(userId?: string): Socket {
     const apiRoot = getPublicApiRoot();
     notificationSocket = io(`${apiRoot}/notifications`, {
       withCredentials: true,
+      auth: socketAuth,
       autoConnect: false,
       forceNew: true,
       transports: ["websocket", "polling"],

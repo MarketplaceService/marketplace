@@ -1,0 +1,84 @@
+# Blueprint của Render cho backend NestJS (gói Free, vùng Singapore cạnh Supabase ap-southeast-1).
+# Hướng dẫn đầy đủ: docs/deploy.md
+#
+# Biến có `value` là cấu hình chung, không bí mật.
+# Biến `sync: false` là giá trị riêng của project hoặc khóa bí mật: Render hỏi khi tạo Blueprint,
+# sau đó sửa ở Dashboard > servigo-api > Environment. Không ghi các giá trị này vào file.
+services:
+  - type: web
+    name: servigo-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Render chỉ build lại khi có thay đổi trong thư mục này
+    rootDir: marketplace_backend
+    autoDeployTrigger: commit
+    # Cần devDependencies (Nest CLI, TypeScript) để build, nên ép cài cả khi NODE_ENV=production
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: node dist/main
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Session pooler của Supabase (IPv4); DB_HOST và DB_USERNAME lấy ở nút Connect của project
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: postgres
+      - key: DB_SSL
+        value: "true"
+      # Session pooler gói free chỉ có khoảng 15 kết nối, chia với better-auth và lệnh chạy tay
+      - key: DB_POOL_MAX
+        value: "8"
+      - key: DB_POOL_MIN
+        value: "1"
+      - key: DB_POOL_CONNECTION_TIMEOUT_MS
+        value: "10000"
+      # Render free không có pre-deploy command, nên migration chạy lúc khởi động
+      - key: DB_RUN_MIGRATIONS
+        value: "true"
+      - key: PAYMENT_MODE
+        value: PAYOS_LIVE
+      # Render free chặn cổng SMTP, gửi mail qua Web App của Google Apps Script
+      - key: EMAIL_PROVIDER
+        value: apps_script
+      - key: SUPABASE_BUCKET_NAME
+        value: avatars
+      - key: SUPABASE_PRIVATE_BUCKET_NAME
+        value: private-files
+      # Domain frontend trên Vercel, ví dụ https://servigo.vercel.app
+      - key: CLIENT_URL
+        sync: false
+      # <domain frontend>/payments/result
+      - key: PAYOS_RETURN_URL
+        sync: false
+      - key: PAYOS_CANCEL_URL
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Hai secret này phải trùng giá trị đặt trên Vercel
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: MAPVINA_API_KEY
+        sync: false
+      - key: PAYOS_CLIENT_ID
+        sync: false
+      - key: PAYOS_API_KEY
+        sync: false
+      - key: PAYOS_CHECKSUM_KEY
+        sync: false
+      - key: APPS_SCRIPT_MAIL_URL
+        sync: false
+      - key: APPS_SCRIPT_MAIL_SECRET
+        sync: false

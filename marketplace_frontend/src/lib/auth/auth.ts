@@ -17,15 +17,31 @@ function getAppUrl(): string {
 
 const appUrl = getAppUrl();
 
+/**
+ * SSL cho Postgres trên cloud. Supabase pooler cần SSL; Postgres trong Docker thì không.
+ * DB_SSL=true thì mã hóa kết nối; có thêm DB_SSL_CA (PEM, xuống dòng viết thành \n) thì kiểm chứng chỉ server.
+ */
+function poolSsl() {
+  if (process.env.DB_SSL?.trim().toLowerCase() !== "true") return undefined;
+  const ca = process.env.DB_SSL_CA?.trim();
+  return ca
+    ? { ca: ca.replace(/\\n/g, "\n"), rejectUnauthorized: true }
+    : { rejectUnauthorized: false };
+}
+
+// Trên Vercel mỗi instance có pool riêng, nên production đặt DB_POOL_MAX nhỏ (5)
+// và nối qua transaction pooler của Supabase (cổng 6543)
 const pool = new Pool({
   host: process.env.DB_HOST || "localhost",
   port: parseInt(process.env.DB_PORT || "5432", 10),
   user: process.env.DB_USERNAME || "postgres",
   password: process.env.DB_PASSWORD || "postgres",
   database: process.env.DB_NAME || "ecommerce",
-  max: 20, //* Số kết nối tối đa mà pool có thể giữ cùng 1 lúc
+  ssl: poolSsl(),
+  max: parseInt(process.env.DB_POOL_MAX || "20", 10), //* Số kết nối tối đa mà pool có thể giữ cùng 1 lúc
   idleTimeoutMillis: 30000, //* Thời gian 1 kết nối rãnh trước khi pool đóng lại
-  connectionTimeoutMillis: 2000, //* Thời gian tối đa mà pool chờ để lấy kết nối trước khi báo lỗi
+  //* Thời gian tối đa mà pool chờ để lấy kết nối trước khi báo lỗi
+  connectionTimeoutMillis: parseInt(process.env.DB_POOL_CONNECTION_TIMEOUT_MS || "2000", 10),
 });
 
 export const auth = betterAuth({

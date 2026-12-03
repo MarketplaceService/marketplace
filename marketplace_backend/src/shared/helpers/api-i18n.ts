@@ -149,6 +149,7 @@ const messages: Record<string, string> = {
     'Ảnh gửi trong tin nhắn phải là định dạng JPG, PNG hoặc WebP và tối đa 5MB',
   'errors.notification.notFound': 'Không tìm thấy thông báo',
   'errors.notification.forbidden': 'Bạn không có quyền truy cập thông báo này',
+  'errors.health.databaseDown': 'Server chưa kết nối được database',
 };
 
 export function translateApiMessage(key: string) {

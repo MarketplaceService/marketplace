@@ -1,13 +1,15 @@
 import { getPublicApiRoot } from "@/lib/api/api-url";
+import { socketAuth } from "@/lib/realtime/socket-auth";
 import { io, type Socket } from "socket.io-client";
 
 let chatSocket: Socket | null = null;
 let chatSocketUserId: string | null = null;
 
 /**
- * Kết nối trực tiếp tới Socket.IO namespace `/chat` của NestJS kèm `withCredentials: true`
- * để trình duyệt tự đính kèm cookie phiên Better Auth (Next.js `/api/nest` không proxy WebSocket).
- * Khi đổi tài khoản (`userId` thay đổi), tự động ngắt kết nối cũ để handshake lại bằng cookie phiên mới.
+ * Kết nối trực tiếp tới Socket.IO namespace `/chat` của NestJS (Next.js `/api/nest` không proxy WebSocket).
+ * Handshake gửi session token qua `auth` (xem `socketAuth`), vì khi deploy frontend và backend khác site
+ * nên cookie phiên không đi theo; ở local, `withCredentials: true` vẫn đính kèm cookie.
+ * Khi đổi tài khoản (`userId` thay đổi), tự động ngắt kết nối cũ để handshake lại bằng phiên mới.
  */
 export function getChatSocket(userId?: string): Socket {
   if (userId && chatSocket && chatSocketUserId && chatSocketUserId !== userId) {
@@ -21,6 +23,7 @@ export function getChatSocket(userId?: string): Socket {
     const apiRoot = getPublicApiRoot();
     chatSocket = io(`${apiRoot}/chat`, {
       withCredentials: true,
+      auth: socketAuth,
       autoConnect: false,
       forceNew: true,
       transports: ["websocket", "polling"],
