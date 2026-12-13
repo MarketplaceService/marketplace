@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportFormDialog } from "@/components/report/report-form-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
@@ -12,6 +13,7 @@ import {
 import {
   BadgeCheck,
   ChevronRight,
+  Flag,
   Loader2,
   MapPin,
   MessageSquare,
@@ -39,6 +41,7 @@ export function ProviderPublicView({
 }) {
   const router = useRouter();
   const [reviewsPage, setReviewsPage] = useState(1);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const { data: currentUser } = useCurrentUser();
   const { data: provider, isLoading, isError } = usePublicProvider(providerId);
   const { data: radar, isLoading: radarLoading } = useProviderRadar(providerId);
@@ -63,6 +66,15 @@ export function ProviderPublicView({
         },
       },
     );
+  };
+
+  const handleOpenReportProvider = () => {
+    if (!currentUser || currentUser.isAnonymous) {
+      const redirect = encodeURIComponent(`/providers/${providerId}`);
+      router.push(`/auth/signin?redirect=${redirect}`);
+      return;
+    }
+    setReportDialogOpen(true);
   };
 
   if (isLoading) {
@@ -214,7 +226,7 @@ export function ProviderPublicView({
               </p>
             )}
 
-            <div className="pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Button
                 type="button"
                 variant="outline"
@@ -229,6 +241,18 @@ export function ProviderPublicView({
                 )}
                 Nhắn tin tư vấn
               </Button>
+
+              {currentUser?.role !== "admin" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={handleOpenReportProvider}
+                  className="min-h-[42px] gap-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Flag className="size-3.5" />
+                  Báo cáo nhà cung cấp
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -256,6 +280,12 @@ export function ProviderPublicView({
           />
         </section>
       </div>
+      <ReportFormDialog
+        open={reportDialogOpen}
+        onOpenChange={setReportDialogOpen}
+        reportedProviderId={provider.id}
+        providerName={provider.displayName}
+      />
     </div>
   );
 }

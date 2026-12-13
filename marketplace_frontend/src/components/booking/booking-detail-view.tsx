@@ -6,7 +6,7 @@ import { BookingReviewSection } from "@/components/booking/booking-review-sectio
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { ProviderSettlementCard } from "@/components/booking/provider-settlement-card";
 import { RefundRequestCard } from "@/components/booking/refund-request-card";
-import { notifyComingSoon } from "@/components/header/header-nav-link";
+import { ReportFormDialog } from "@/components/report/report-form-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +48,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Flag,
   Loader2,
   MapPin,
   MessageSquare,
@@ -107,6 +108,7 @@ export function BookingDetailView({
   const { mutate: startBooking, isPending: isStarting } = useStartBooking();
 
   const [confirmAcceptOpen, setConfirmAcceptOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reasonDialogMode, setReasonDialogMode] = useState<
     "cancel" | "reject" | null
   >(null);
@@ -200,6 +202,18 @@ export function BookingDetailView({
   const initialPhotos = inspection?.initial ?? [];
   const technicalSpecs = inspection?.technicalSpecs ?? [];
   const extraMaterials = inspection?.extraMaterials ?? [];
+  const extraMaterialsTotal = Math.round(
+    extraMaterials.reduce(
+      (sum, item) => sum + Number(item.quantity) * Number(item.unitPrice),
+      0,
+    ),
+  );
+  const prepaidBalanceDue =
+    isCountedPaid(booking.latestPayment) &&
+    booking.latestPayment &&
+    booking.totalPrice > booking.latestPayment.amount
+      ? Math.round(booking.totalPrice - booking.latestPayment.amount)
+      : 0;
 
   const handleConfirmComplete = () => {
     completeBooking(booking.id, {
@@ -264,17 +278,30 @@ export function BookingDetailView({
           </p>
         </div>
 
-        {isProviderOwner && booking.status === "IN_PROGRESS" && (
-          <Link
-            href={`/provider/inspections/${booking.id}`}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
-          >
-            <ClipboardCheck className="size-4" />
-            {booking.hasInspectionReport
-              ? "Cập nhật biên bản nghiệm thu"
-              : "Nộp biên bản nghiệm thu"}
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isCustomerOwner && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReportDialogOpen(true)}
+              className="min-h-[44px] rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Flag className="size-4" />
+              Báo cáo sự cố / Khiếu nại
+            </Button>
+          )}
+          {isProviderOwner && booking.status === "IN_PROGRESS" && (
+            <Link
+              href={`/provider/inspections/${booking.id}`}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+            >
+              <ClipboardCheck className="size-4" />
+              {booking.hasInspectionReport
+                ? "Cập nhật biên bản nghiệm thu"
+                : "Nộp biên bản nghiệm thu"}
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Stepper 4 bước hoặc Banner hủy/từ chối */}
@@ -430,13 +457,15 @@ export function BookingDetailView({
               </div>
             )}
 
-            {/* Vật tư phát sinh tham khảo */}
+            {/* Vật tư phát sinh */}
             {extraMaterials.length > 0 && (
               <div className="space-y-3 pt-2 border-t border-border">
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    <strong>Vật tư phát sinh tham khảo:</strong> Chỉ thực hiện khi khách hàng đồng ý trực tiếp tại chỗ — <strong>không tự động cộng vào tổng thanh toán qua sàn</strong>.
+                    <strong>Vật tư phát sinh:</strong> Đã được cộng vào tổng giá trị đơn hàng (
+                    <strong className="tabular-nums">+{formatVnd(extraMaterialsTotal)}</strong>).
+                    Vui lòng đối chiếu số lượng và đơn giá trước khi xác nhận nghiệm thu.
                   </span>
                 </div>
 
@@ -449,6 +478,9 @@ export function BookingDetailView({
                         <th className="px-3 py-2 font-semibold text-right">
                           Đơn giá
                         </th>
+                        <th className="px-3 py-2 font-semibold text-right">
+                          Thành tiền
+                        </th>
                         <th className="px-3 py-2 font-semibold">Lý do</th>
                       </tr>
                     </thead>
@@ -458,11 +490,18 @@ export function BookingDetailView({
                           <td className="px-3 py-2.5 font-medium text-foreground">
                             {item.name}
                           </td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="px-3 py-2.5 text-right tabular-nums">
                             {item.quantity}
                           </td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="px-3 py-2.5 text-right tabular-nums">
                             {formatVnd(item.unitPrice)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-semibold text-foreground tabular-nums">
+                            {formatVnd(
+                              Math.round(
+                                Number(item.quantity) * Number(item.unitPrice),
+                              ),
+                            )}
                           </td>
                           <td className="px-3 py-2.5 text-xs text-muted-foreground">
                             {item.reason}
@@ -470,6 +509,20 @@ export function BookingDetailView({
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot className="border-t border-border bg-muted/40">
+                      <tr>
+                        <td
+                          colSpan={3}
+                          className="px-3 py-2.5 text-xs font-semibold text-muted-foreground"
+                        >
+                          Tổng vật tư phát sinh
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-bold text-primary tabular-nums">
+                          +{formatVnd(extraMaterialsTotal)}
+                        </td>
+                        <td />
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>
@@ -788,7 +841,10 @@ export function BookingDetailView({
           <DialogHeader>
             <DialogTitle>Xác nhận nghiệm thu &amp; Hoàn tất đơn</DialogTitle>
             <DialogDescription>
-              Bạn xác nhận đã kiểm tra đối chiếu ảnh Before/After và hài lòng với kết quả sửa chữa? Sau khi hoàn tất, đơn sẽ chốt doanh thu {formatVnd(booking.totalPrice)} cho nhà cung cấp.
+              Bạn xác nhận đã kiểm tra đối chiếu ảnh Before/After và hài lòng với kết quả sửa chữa? Sau khi hoàn tất, đơn sẽ chốt tổng giá trị {formatVnd(booking.totalPrice)} cho nhà cung cấp.
+              {prepaidBalanceDue > 0
+                ? ` Phần phụ phí vật tư phát sinh (${formatVnd(prepaidBalanceDue)}) được thanh toán trực tiếp cho thợ khi bàn giao.`
+                : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -819,6 +875,18 @@ export function BookingDetailView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Dialog gửi báo cáo / khiếu nại đơn hàng (S29.1) */}
+      {isCustomerOwner && (
+        <ReportFormDialog
+          open={reportDialogOpen}
+          onOpenChange={setReportDialogOpen}
+          bookingId={booking.id}
+          bookingCode={booking.bookingCode}
+          reportedProviderId={booking.provider?.id}
+          providerName={booking.provider?.displayName}
+        />
+      )}
 
       {/* Dialog hủy / từ chối đơn */}
       <Dialog

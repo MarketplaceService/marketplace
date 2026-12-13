@@ -16,10 +16,13 @@ import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { PaymentMethod } from 'src/shared/types/payment-method.enum';
 import { PaymentMode } from 'src/shared/types/payment-mode.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
+import { RefundRequestStatus } from 'src/shared/types/refund-request-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { toVnIsoString } from 'src/shared/utils/vn-time';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { PaymentRefund } from './entities/payment-refund.entity';
 import { Payment } from './entities/payment.entity';
+import { ProviderSettlement } from './entities/provider-settlement.entity';
 import {
   GatewayLinkState,
   PaymentGatewayError,
@@ -385,6 +388,151 @@ export class PaymentService {
 
     if (changed.length > 0) {
       await repo.save(changed);
+    }
+
+    const primary = pickPrimaryPayment(payments);
+    return primary ? toPaymentSummary(primary) : null;
+  }
+
+  /**
+   * Chạy trong transaction cập nhật biên bản nghiệm thu khi thợ thêm/sửa/xóa vật tư phát sinh.
+   * - Đơn đã thanh toán online trước (completed): giữ nguyên giao dịch đã chốt, không sửa số tiền đã thu.
+   * - Đơn COD hoặc online chưa mở link checkout: cập nhật payment.amount theo tổng tiền mới.
+   * - Đơn online đã mở link PayOS/DEMO với số tiền cũ nhưng chưa thanh toán: hủy link cũ và tạo ý định mới.
+   */
+  async syncAmountOnBookingUpdate(
+    manager: EntityManager,
+    bookingId: string,
+    newAmount: number,
+  ): Promise<BookingPaymentSummary | null> {
+    const normalized = Math.round(Number(newAmount));
+    if (!(normalized > 0)) return null;
+
+    const repo = manager.getRepository(Payment);
+    const payments = await repo.find({
+      where: { bookingId },
+      order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (payments.length === 0) return null;
+
+    const paid = payments.find((p) => isCountedPaid(p));
+    if (paid) return toPaymentSummary(paid);
+
+    const pendingPayments = payments.filter(
+      (p) => p.status === PaymentStatus.PENDING,
+    );
+    if (pendingPayments.length === 0) {
+      const primary = pickPrimaryPayment(payments);
+      return primary ? toPaymentSummary(primary) : null;
+    }
+
+    const updatedList: Payment[] = [...payments];
+    let replacementCreated = false;
+
+    for (const payment of pendingPayments) {
+      if (Math.round(Number(payment.amount)) === normalized) continue;
+
+      if (
+        payment.paymentMethod === PaymentMethod.COD ||
+        !hasCheckout(payment)
+      ) {
+        payment.amount = normalized;
+        await repo.save(payment);
+      } else {
+        this.markCancelled(
+          payment,
+          'Tổng tiền đơn đã cập nhật do vật tư phát sinh',
+        );
+        await repo.save(payment);
+
+        if (!replacementCreated) {
+          const fresh = await this.insertPayment(
+            manager,
+            bookingId,
+            payment.paymentMethod,
+            normalized,
+          );
+          updatedList.unshift(fresh);
+          replacementCreated = true;
+        }
+      }
+    }
+
+    const primary = pickPrimaryPayment(updatedList);
+    return primary ? toPaymentSummary(primary) : null;
+  }
+
+  /**
+   * Chạy trong transaction Admin phân xử tranh chấp chấp nhận hoàn tiền cho khách (#137 S30.2).
+   * - Chặn 409 nếu đơn đã được ghi nhận quyết toán cho thợ.
+   * - Hủy các giao dịch đang chờ, gắn cờ manual_review nếu đang processing, và chuyển giao dịch đã thu
+   *   sang trạng thái refunded kèm refundNote.
+   * - Đồng bộ đóng yêu cầu hoàn tiền đang mở (nếu có) sang approved_simulated.
+   */
+  async cancelOrRefund(
+    manager: EntityManager,
+    bookingId: string,
+    reason: string,
+    adminId?: string,
+  ): Promise<BookingPaymentSummary | null> {
+    const settled = await manager
+      .getRepository(ProviderSettlement)
+      .exists({ where: { bookingId } });
+    if (settled) {
+      apiConflict('errors.refund.settlementRecorded');
+    }
+
+    const repo = manager.getRepository(Payment);
+    const payments = await repo.find({
+      where: { bookingId },
+      order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    const changed: Payment[] = [];
+    const now = new Date();
+    for (const payment of payments) {
+      if (payment.status === PaymentStatus.PENDING) {
+        this.markCancelled(payment, reason);
+        changed.push(payment);
+      } else if (payment.status === PaymentStatus.PROCESSING) {
+        this.flagManualReview(payment, 'partial_payment_booking_closed');
+        if (hasLiveFootprint(payment)) {
+          payment.paymentDetails = mergeDetails(payment.paymentDetails, {
+            gatewayCancelPending: true,
+            cancellationReason: reason,
+          });
+        }
+        changed.push(payment);
+      } else if (isCountedPaid(payment)) {
+        payment.status = PaymentStatus.REFUNDED;
+        payment.refundedAt = now;
+        payment.paymentDetails = mergeDetails(payment.paymentDetails, {
+          refundNote: reason,
+        });
+        changed.push(payment);
+      }
+    }
+
+    if (changed.length > 0) {
+      await repo.save(changed);
+    }
+
+    const refundRepo = manager.getRepository(PaymentRefund);
+    const openRefunds = await refundRepo.find({
+      where: { bookingId, status: RefundRequestStatus.REQUESTED },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (openRefunds.length > 0) {
+      for (const refund of openRefunds) {
+        refund.status = RefundRequestStatus.APPROVED_SIMULATED;
+        refund.reviewedBy = adminId ?? null;
+        refund.reviewNote = reason;
+        refund.reviewedAt = now;
+      }
+      await refundRepo.save(openRefunds);
     }
 
     const primary = pickPrimaryPayment(payments);

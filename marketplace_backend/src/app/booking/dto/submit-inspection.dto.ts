@@ -72,7 +72,7 @@ export class TechnicalSpecItemDto {
 }
 
 export class ExtraMaterialItemDto {
-  @ApiProperty({ description: 'Tên vật tư/linh kiện phát sinh tham khảo' })
+  @ApiProperty({ description: 'Tên vật tư/linh kiện phát sinh' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(150)
@@ -87,7 +87,7 @@ export class ExtraMaterialItemDto {
   @Min(0.01)
   quantity: number;
 
-  @ApiProperty({ description: 'Đơn giá tham khảo (VND)' })
+  @ApiProperty({ description: 'Đơn giá vật tư (VND)' })
   @Type(() => Number)
   @IsNumber()
   @Min(0)
@@ -138,7 +138,7 @@ export class SubmitInspectionDto {
   technicalSpecs?: TechnicalSpecItemDto[];
 
   @ApiPropertyOptional({
-    description: 'Vật tư phát sinh tham khảo (không tự cộng vào total_price)',
+    description: 'Vật tư phát sinh (được cộng vào total_price của đơn)',
     type: [ExtraMaterialItemDto],
   })
   @IsOptional()

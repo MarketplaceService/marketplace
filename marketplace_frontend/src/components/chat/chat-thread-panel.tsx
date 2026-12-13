@@ -11,6 +11,7 @@ import {
   Camera,
   Check,
   CheckCheck,
+  Copy,
   FileText,
   Info,
   Loader2,
@@ -86,6 +87,14 @@ function formatDateSeparatorLabel(vnDateKey: string): string {
   return `${d}/${m}/${y}`;
 }
 
+function formatPhoneDisplay(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  return raw;
+}
+
 export function ChatThreadPanel({
   portal,
   currentUserId,
@@ -97,12 +106,10 @@ export function ChatThreadPanel({
   isFetchingMore,
   isSending,
   isUploadingImage,
-  callDisabled,
   onBackMobile,
   onLoadMore,
   onSendMessage,
   onUploadImage,
-  onStartCall,
   onOpenLightbox,
   className,
 }: {
@@ -116,16 +123,15 @@ export function ChatThreadPanel({
   isFetchingMore: boolean;
   isSending: boolean;
   isUploadingImage: boolean;
-  callDisabled: boolean;
   onBackMobile: () => void;
   onLoadMore: () => Promise<unknown>;
   onSendMessage: (content: string) => void;
   onUploadImage: (file: File) => void;
-  onStartCall: () => void;
   onOpenLightbox: (url: string, caption?: string) => void;
   className?: string;
 }) {
   const [draft, setDraft] = useState("");
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -237,7 +243,7 @@ export function ChatThreadPanel({
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Chọn một cuộc trò chuyện ở danh sách bên trái để xem lịch sử tin
-            nhắn, gửi ảnh hiện trường sự cố hoặc gọi thoại trực tiếp.
+            nhắn và gửi ảnh hiện trường sự cố.
           </p>
         </div>
       </section>
@@ -251,6 +257,20 @@ export function ChatThreadPanel({
     : null;
 
   const quickReplies = QUICK_REPLIES_BY_PORTAL[portal];
+
+  const partnerPhone = conversation.partner.phone?.trim() || null;
+
+  const handleCopyPartnerPhone = async () => {
+    if (!partnerPhone) return;
+    try {
+      await navigator.clipboard.writeText(partnerPhone);
+      setCopiedPhone(true);
+      toast.success("Đã sao chép số điện thoại");
+      setTimeout(() => setCopiedPhone(false), 2000);
+    } catch {
+      toast.error("Không thể sao chép số điện thoại");
+    }
+  };
 
   return (
     <section
@@ -330,23 +350,31 @@ export function ChatThreadPanel({
           </div>
         </div>
 
-        {/* Cụm nút tác vụ đầu header */}
+        {/* Cụm thông tin liên hệ & chi tiết đơn đầu header */}
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            disabled={callDisabled}
-            onClick={onStartCall}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition",
-              callDisabled
-                ? "cursor-not-allowed opacity-50"
-                : "cursor-pointer hover:border-primary hover:text-primary",
-            )}
-            title="Gọi thoại trực tuyến miễn phí qua trình duyệt"
-          >
-            <Phone className="size-4 text-primary" />
-            <span className="hidden sm:inline">Gọi thoại (Miễn phí)</span>
-          </button>
+          {partnerPhone ? (
+            <button
+              type="button"
+              onClick={() => void handleCopyPartnerPhone()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition hover:border-primary/40 hover:bg-muted"
+              title="Nhấn để sao chép số điện thoại"
+            >
+              <Phone className="size-3.5 shrink-0 text-primary" />
+              <span className="font-mono tabular-nums">
+                {formatPhoneDisplay(partnerPhone)}
+              </span>
+              {copiedPhone ? (
+                <Check className="size-3.5 shrink-0 text-primary" />
+              ) : (
+                <Copy className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
+            </button>
+          ) : (
+            <span className="hidden items-center gap-1.5 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground sm:inline-flex">
+              <Phone className="size-3.5 shrink-0" />
+              <span>Chưa cập nhật SĐT</span>
+            </span>
+          )}
 
           {orderDetailHref && (
             <Link
