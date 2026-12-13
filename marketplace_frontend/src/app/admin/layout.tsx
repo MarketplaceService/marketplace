@@ -5,12 +5,11 @@ import {
   DashboardShell,
 } from "@/components/layout/dashboard-shell";
 import { useAdminProviders } from "@/hooks/use-provider";
-import { useAdminRefunds } from "@/hooks/use-refunds";
+import { useAdminReports } from "@/hooks/use-reports";
 import {
-  ClipboardCheck,
   Flag,
+  Scale,
   TrendingUp,
-  Undo2,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -22,8 +21,11 @@ export default function AdminLayout({
 }) {
   const { data: adminData } = useAdminProviders();
   const pendingCount = adminData?.stats?.pending ?? 0;
-  const { data: refundData } = useAdminRefunds({ status: "requested", page: 1, limit: 1 });
-  const openRefunds = refundData?.counts?.requested ?? 0;
+  const { data: reportData } = useAdminReports({ status: "ALL", page: 1, limit: 1 });
+  const openReports = reportData?.counts?.open ?? 0;
+  const activeDisputes =
+    (reportData?.bookingDisputeCounts?.open ?? 0) +
+    (reportData?.bookingDisputeCounts?.reviewing ?? 0);
 
   const navItems: DashboardNavItem[] = [
     {
@@ -38,20 +40,17 @@ export default function AdminLayout({
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
     {
-      label: "Yêu cầu hoàn tiền",
-      href: "/admin/refunds",
-      icon: Undo2,
-      badge: openRefunds > 0 ? openRefunds : undefined,
-    },
-    {
-      label: "Quyết toán thợ",
-      href: "/admin/settlements",
-      icon: ClipboardCheck,
+      label: "Xử lý tranh chấp",
+      href: "/admin/disputes",
+      icon: Scale,
+      badge: activeDisputes > 0 ? activeDisputes : undefined,
     },
     {
       label: "Báo cáo vi phạm",
+      href: "/admin/reports",
       icon: Flag,
-      disabled: true,
+      badge: openReports > 0 ? openReports : undefined,
+      badgeVariant: "destructive",
     },
     {
       label: "Tài khoản",

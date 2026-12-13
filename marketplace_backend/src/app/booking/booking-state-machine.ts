@@ -16,7 +16,6 @@ interface TransitionRule {
 }
 
 const TERMINAL_STATUSES = new Set<BookingStatus>([
-  BookingStatus.COMPLETED,
   BookingStatus.CANCELLED,
   BookingStatus.REJECTED,
 ]);
@@ -52,6 +51,12 @@ const TRANSITION_RULES: TransitionRule[] = [
     to: BookingStatus.COMPLETED,
     allowedActors: ['CUSTOMER'],
     requireInspectionImages: true,
+  },
+  // Ngoại lệ duy nhất cho Admin khi phân xử tranh chấp chấp nhận hủy đơn & hoàn tiền (#137 S30.2)
+  {
+    from: BookingStatus.COMPLETED,
+    to: BookingStatus.CANCELLED,
+    allowedActors: ['ADMIN'],
   },
 ];
 

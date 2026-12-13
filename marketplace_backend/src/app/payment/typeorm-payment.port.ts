@@ -50,6 +50,27 @@ export class TypeOrmPaymentPort extends BookingPaymentPort {
     return this.payments.cancelPendingPayments(manager, bookingId, reason);
   }
 
+  syncAmountOnBookingUpdate(
+    manager: EntityManager,
+    bookingId: string,
+    newAmount: number,
+  ): Promise<BookingPaymentSummary | null> {
+    return this.payments.syncAmountOnBookingUpdate(
+      manager,
+      bookingId,
+      newAmount,
+    );
+  }
+
+  cancelOrRefund(
+    manager: EntityManager,
+    bookingId: string,
+    reason: string,
+    adminId?: string,
+  ): Promise<BookingPaymentSummary | null> {
+    return this.payments.cancelOrRefund(manager, bookingId, reason, adminId);
+  }
+
   releaseGatewayLinks(bookingId: string): Promise<void> {
     return this.payments.releaseGatewayLinks(bookingId);
   }

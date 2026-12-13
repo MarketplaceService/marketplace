@@ -98,19 +98,26 @@ function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
   );
 }
 
-function LegacyRefundNote({ payment }: { payment: BookingPaymentSummary }) {
+function RefundedPaymentNote({ payment }: { payment: BookingPaymentSummary }) {
+  const refundNote = payment.paymentDetails?.refundNote;
   return (
     <div
       className={cn(
         NOTE_BOX,
-        "flex items-start gap-2 border-sky-300/70 bg-sky-50 text-sky-900 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-200",
+        "space-y-1 border-sky-300/70 bg-sky-50 text-sky-900 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-200",
       )}
     >
-      <Undo2 className="mt-0.5 size-4 shrink-0" />
-      <span>
-        Khoản thanh toán {formatVnd(payment.amount)} được ghi nhận hoàn tiền thủ công từ trước khi có
-        quy trình yêu cầu hoàn tiền.
-      </span>
+      <p className="flex items-start gap-2 font-semibold">
+        <Undo2 className="mt-0.5 size-4 shrink-0" />
+        <span>
+          Khoản thanh toán {formatVnd(payment.amount)} đã được ghi nhận hoàn tiền
+          {payment.mode === "DEMO" ? " (mô phỏng)" : " trong hệ thống"}
+          {payment.refundedAt ? ` lúc ${formatVnDateTime(payment.refundedAt)}` : ""}.
+        </span>
+      </p>
+      {typeof refundNote === "string" && refundNote.trim() && (
+        <p className="pl-6 text-xs opacity-90">Ghi chú: {refundNote}</p>
+      )}
     </div>
   );
 }
@@ -244,8 +251,22 @@ export function BookingPaymentCard({
     snapshot?.priceUnitSnapshot === "HOURLY"
       ? Math.round(basePrice * (durationMinutes / 60))
       : basePrice;
+  const extraMaterialsTotal = Math.round(
+    (booking.inspectionImages?.extraMaterials ?? []).reduce(
+      (sum, item) => sum + Number(item.quantity) * Number(item.unitPrice),
+      0,
+    ),
+  );
 
   const payment = booking.latestPayment;
+  const paidOnlineAmount =
+    payment && isCountedPaid(payment) && payment.paymentMethod !== "cod"
+      ? Math.round(Number(payment.amount))
+      : null;
+  const extraBalanceDue =
+    paidOnlineAmount !== null && booking.totalPrice > paidOnlineAmount
+      ? Math.round(booking.totalPrice - paidOnlineAmount)
+      : 0;
   const payable = isBookingPayable(booking.status);
   const canAct = canManagePayment && payable;
   const { data: methodsData } = usePaymentMethods({ enabled: canAct });
@@ -258,7 +279,7 @@ export function BookingPaymentCard({
   const renderCustomerState = (current: BookingPaymentSummary) => {
     if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
     if (isCountedPaid(current)) return <PaidNote payment={current} />;
-    if (current.status === "refunded") return <LegacyRefundNote payment={current} />;
+    if (current.status === "refunded") return <RefundedPaymentNote payment={current} />;
 
     const isOnline = current.paymentMethod === "payos";
 
@@ -385,7 +406,7 @@ export function BookingPaymentCard({
   const renderObserverState = (current: BookingPaymentSummary) => {
     if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
     if (isCountedPaid(current)) return <PaidNote payment={current} />;
-    if (current.status === "refunded") return <LegacyRefundNote payment={current} />;
+    if (current.status === "refunded") return <RefundedPaymentNote payment={current} />;
 
     let text: string;
     if (current.paymentMethod === "cod") {
@@ -458,6 +479,15 @@ export function BookingPaymentCard({
           </span>
         </div>
 
+        {extraMaterialsTotal > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">Vật tư phát sinh</span>
+            <span className="font-medium text-foreground tabular-nums">
+              +{formatVnd(extraMaterialsTotal)}
+            </span>
+          </div>
+        )}
+
         {payment && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Phương thức thanh toán</span>
@@ -469,10 +499,25 @@ export function BookingPaymentCard({
 
         <div className="border-t border-border pt-2.5 flex items-baseline justify-between">
           <span className="font-bold text-foreground">Tổng thanh toán</span>
-          <span className="text-xl font-bold text-primary">
+          <span className="text-xl font-bold text-primary tabular-nums">
             {formatVnd(booking.totalPrice)}
           </span>
         </div>
+
+        {extraBalanceDue > 0 && paidOnlineAmount !== null && (
+          <div className="rounded-xl border border-amber-300/70 bg-amber-50/80 p-3 text-xs space-y-1 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex items-center justify-between gap-2">
+              <span>Đã thanh toán online trước</span>
+              <span className="font-semibold tabular-nums">
+                {formatVnd(paidOnlineAmount)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 font-semibold">
+              <span>Phụ phí vật tư trả trực tiếp cho thợ</span>
+              <span className="tabular-nums">{formatVnd(extraBalanceDue)}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {payment &&
@@ -485,7 +530,7 @@ export function BookingPaymentCard({
       <p className="flex items-start gap-2 text-xs text-muted-foreground leading-relaxed">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
         <span>
-          Số tiền này được giữ cố định từ lúc đặt lịch. Vật tư phát sinh (nếu có) chỉ thanh toán riêng khi hai bên đồng ý trực tiếp tại chỗ.
+          Giá dịch vụ và phí di chuyển được chốt rõ từ lúc đặt lịch. Vật tư phát sinh (nếu có) chỉ được cộng khi thợ kê khai minh bạch trong biên bản nghiệm thu và khách xác nhận.
         </span>
       </p>
     </section>

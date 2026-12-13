@@ -164,6 +164,9 @@ export function useNotificationsRealtime(
       } else if (payload.notification.type === "SYSTEM") {
         void queryClient.invalidateQueries({ queryKey: ["provider"] });
         void queryClient.invalidateQueries({ queryKey: ["auth"] });
+        if (payload.notification.referenceType === "REPORT") {
+          void queryClient.invalidateQueries({ queryKey: ["reports"] });
+        }
       }
 
       playNotificationSound();

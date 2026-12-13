@@ -52,7 +52,11 @@ import {
   BookingPaymentPort,
   BookingPaymentSummary,
 } from './booking-payment.port';
-import { calculateBookingPrice } from './booking-pricing';
+import {
+  calculateBaseTotalFromSnapshot,
+  calculateBookingPrice,
+  calculateExtraMaterialsTotal,
+} from './booking-pricing';
 import {
   assertBookingTransition,
   BookingActorRole,
@@ -738,14 +742,32 @@ export class BookingService {
         submittedAt: new Date().toISOString(),
       };
 
+      const baseTotal = calculateBaseTotalFromSnapshot(
+        booking.serviceAddressSnapshot,
+        Number(booking.totalPrice),
+        booking.inspectionImages?.extraMaterials,
+      );
+      const extraMaterialsTotal = calculateExtraMaterialsTotal(
+        nextInspection.extraMaterials,
+      );
+      const nextTotalPrice = baseTotal + extraMaterialsTotal;
+
       booking.inspectionImages = nextInspection;
+      booking.totalPrice = nextTotalPrice;
       await manager.getRepository(Booking).save(booking);
+      await this.bookingPaymentPort.syncAmountOnBookingUpdate(
+        manager,
+        booking.id,
+        nextTotalPrice,
+      );
       inspectionEvent = {
         bookingId: booking.id,
         bookingCode: booking.bookingCode,
         customerId: booking.customerId,
       };
     });
+
+    await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
     if (inspectionEvent && this.notificationService) {
       const ev = inspectionEvent;
@@ -816,6 +838,92 @@ export class BookingService {
     await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
     return this.getBookingDetail(actorUser, bookingId);
+  }
+
+  /**
+   * Admin phân xử tranh chấp chấp nhận hoàn tiền cho khách (#137 S30.2).
+   * Chạy trong cùng transaction với ReportService.resolveReport để chuyển trạng thái đơn
+   * (ngoại lệ duy nhất COMPLETED -> CANCELLED cho ADMIN, hoặc PENDING/CONFIRMED -> CANCELLED),
+   * ghi đầy đủ vào booking_status_history và cập nhật hoàn tiền qua BookingPaymentPort.cancelOrRefund.
+   */
+  async cancelBookingInDispute(
+    manager: EntityManager,
+    input: { bookingId: string; adminId: string; reason: string },
+  ): Promise<{
+    bookingId: string;
+    bookingCode: string;
+    customerId: string;
+    providerUserId: string | null;
+    providerDisplayName: string;
+  }> {
+    const cleanReason = input.reason.trim();
+    if (!cleanReason) {
+      apiBadRequest('errors.booking.reasonRequired');
+    }
+
+    const bookingRepo = manager.getRepository(Booking);
+    const booking = await bookingRepo.findOne({
+      where: { id: input.bookingId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!booking) {
+      apiNotFound('errors.booking.notFound');
+    }
+
+    const oldStatus = booking.status;
+    assertBookingTransition({
+      currentStatus: oldStatus,
+      targetStatus: BookingStatus.CANCELLED,
+      actor: 'ADMIN',
+      hasInspectionImages: hasRequiredInspectionPhotos(
+        booking.inspectionImages,
+      ),
+    });
+
+    booking.status = BookingStatus.CANCELLED;
+    booking.cancelledBy = input.adminId;
+    booking.cancelReason = cleanReason;
+    await bookingRepo.save(booking);
+
+    const historyRepo = manager.getRepository(BookingStatusHistory);
+    await historyRepo.save(
+      historyRepo.create({
+        bookingId: booking.id,
+        oldStatus,
+        newStatus: BookingStatus.CANCELLED,
+        changedBy: input.adminId,
+        reason: cleanReason,
+      }),
+    );
+
+    await this.bookingPaymentPort.cancelOrRefund(
+      manager,
+      booking.id,
+      cleanReason,
+      input.adminId,
+    );
+
+    const provider = await manager.getRepository(ProviderProfile).findOne({
+      where: { id: booking.providerId },
+      select: { id: true, userId: true, displayName: true },
+    });
+
+    return {
+      bookingId: booking.id,
+      bookingCode: booking.bookingCode,
+      customerId: booking.customerId,
+      providerUserId: provider?.userId ?? null,
+      providerDisplayName: provider?.displayName ?? 'Nhà cung cấp',
+    };
+  }
+
+  /**
+   * Ký lại URL ảnh nghiệm thu từ bucket riêng tư (dùng chung cho admin đối soát tranh chấp #137 S30.2).
+   */
+  signBookingInspectionImages(
+    data: BookingInspectionData | null,
+  ): Promise<BookingInspectionData | null> {
+    return this.signInspectionImages(data);
   }
 
   async getMyBookings(customerUserId: string, query: GetMyBookingsQueryDto) {

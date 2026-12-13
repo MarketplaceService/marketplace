@@ -1,5 +1,9 @@
 import { PriceUnit } from 'src/shared/types/price-unit.enum';
-import { calculateBookingPrice } from './booking-pricing';
+import {
+  calculateBaseTotalFromSnapshot,
+  calculateBookingPrice,
+  calculateExtraMaterialsTotal,
+} from './booking-pricing';
 
 describe('calculateBookingPrice', () => {
   it('tính đúng giá FIXED với cự ly 0km và 3.0km (miễn phí di chuyển)', () => {
@@ -67,5 +71,44 @@ describe('calculateBookingPrice', () => {
     });
     expect(hourly45m.serviceSubtotal).toBe(112500);
     expect(hourly45m.totalPrice).toBe(112500);
+  });
+});
+
+describe('calculateExtraMaterialsTotal & calculateBaseTotalFromSnapshot', () => {
+  it('tính đúng tổng tiền vật tư phát sinh và bỏ qua dữ liệu rỗng/không hợp lệ', () => {
+    expect(calculateExtraMaterialsTotal(null)).toBe(0);
+    expect(calculateExtraMaterialsTotal([])).toBe(0);
+    expect(
+      calculateExtraMaterialsTotal([
+        { name: 'Ống đồng', quantity: 2, unitPrice: 50000 },
+        { name: 'Gas lạnh', quantity: 1.5, unitPrice: 80000 },
+      ]),
+    ).toBe(220000);
+  });
+
+  it('tính đúng tổng tiền gốc từ snapshot FIXED, HOURLY và fallback khi thiếu snapshot', () => {
+    expect(
+      calculateBaseTotalFromSnapshot({
+        basePriceSnapshot: 200000,
+        priceUnitSnapshot: PriceUnit.FIXED,
+        durationMinutesSnapshot: 60,
+        distanceFee: 15000,
+      }),
+    ).toBe(215000);
+
+    expect(
+      calculateBaseTotalFromSnapshot({
+        basePriceSnapshot: 200000,
+        priceUnitSnapshot: PriceUnit.HOURLY,
+        durationMinutesSnapshot: 90,
+        distanceFee: 10000,
+      }),
+    ).toBe(310000);
+
+    expect(
+      calculateBaseTotalFromSnapshot(null, 350000, [
+        { name: 'Ống đồng', quantity: 2, unitPrice: 50000 },
+      ]),
+    ).toBe(250000);
   });
 });

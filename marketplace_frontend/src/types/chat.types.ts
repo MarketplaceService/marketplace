@@ -81,17 +81,3 @@ export interface MarkReadResponse {
   userId: string;
   lastReadAt: string;
 }
-
-export type VoiceCallStatus =
-  | "idle"
-  | "calling"
-  | "incoming"
-  | "connecting"
-  | "connected";
-
-export interface VoiceCallPeerInfo {
-  conversationId: string;
-  name: string;
-  avatarUrl: string | null;
-  subtitle?: string;
-}

@@ -149,6 +149,22 @@ const messages: Record<string, string> = {
     'Ảnh gửi trong tin nhắn phải là định dạng JPG, PNG hoặc WebP và tối đa 5MB',
   'errors.notification.notFound': 'Không tìm thấy thông báo',
   'errors.notification.forbidden': 'Bạn không có quyền truy cập thông báo này',
+  'errors.report.notFound': 'Không tìm thấy báo cáo hoặc khiếu nại',
+  'errors.report.forbidden': 'Bạn không có quyền truy cập báo cáo này',
+  'errors.report.targetRequired':
+    'Vui lòng chọn đơn đặt lịch hoặc nhà cung cấp cần báo cáo',
+  'errors.report.providerMismatch':
+    'Nhà cung cấp được báo cáo không khớp với đơn đặt lịch đã chọn',
+  'errors.report.selfReport': 'Bạn không thể tự gửi báo cáo về chính mình',
+  'errors.report.alreadyClaimed':
+    'Báo cáo này đã được quản trị viên khác tiếp nhận hoặc đã đóng',
+  'errors.report.alreadyClosed': 'Báo cáo này đã được xử lý và đóng trước đó',
+  'errors.report.noteRequired':
+    'Vui lòng nhập ghi chú kết luận xử lý trước khi xác nhận',
+  'errors.report.bookingRequiredForRefund':
+    'Chỉ áp dụng hủy đơn & hoàn tiền cho khiếu nại gắn với đơn đặt lịch',
+  'errors.report.bookingNotRefundable':
+    'Đơn đặt lịch hiện không ở trạng thái có thể hủy và hoàn tiền qua phân xử tranh chấp',
   'errors.health.databaseDown': 'Server chưa kết nối được database',
 };
 
