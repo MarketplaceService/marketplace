@@ -32,6 +32,10 @@ import { BookingStatusHistory } from './booking-status-history.entity';
   'chk_booking_schedule_price',
   'scheduled_end_at > scheduled_start_at AND total_price >= 0',
 )
+@Check(
+  'chk_booking_commission_rate',
+  'commission_rate >= 0 AND commission_rate <= 30',
+)
 export class Booking extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 30, unique: true })
   bookingCode: string;
@@ -61,6 +65,15 @@ export class Booking extends BaseUuidEntity {
     transformer: decimalColumnTransformer,
   })
   totalPrice: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 10,
+    transformer: decimalColumnTransformer,
+  })
+  commissionRate: number;
 
   @Column({ type: 'varchar', length: 200 })
   serviceTitleSnapshot: string;

@@ -39,8 +39,13 @@ function resolveNotificationTarget(
   user: User,
   pathname: string,
 ): string | null {
-  const { referenceType, referenceId, title } = notification;
-  if (!referenceType) return null;
+  const { referenceType, referenceId, title, type } = notification;
+  if (!referenceType) {
+    if (type === "SYSTEM" && title.toLowerCase().includes("hoa hồng")) {
+      return user.role === "provider" ? "/provider/wallet" : "/admin/commission";
+    }
+    return null;
+  }
 
   switch (referenceType) {
     case "BOOKING": {

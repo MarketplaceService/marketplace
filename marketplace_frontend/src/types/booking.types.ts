@@ -196,6 +196,15 @@ export interface CreateBookingPayload extends BookingPreviewPayload {
   paymentMethod?: PaymentMethod;
 }
 
+export interface BookingCommissionBreakdown {
+  serviceSubtotal: number;
+  distanceFee: number;
+  extraMaterialsTotal: number;
+  commissionRate: number;
+  estimatedCommission: number;
+  estimatedNetIncome: number;
+}
+
 export interface BookingSummaryItem {
   id: string;
   bookingCode: string;
@@ -203,6 +212,7 @@ export interface BookingSummaryItem {
   scheduledStartAt: string;
   scheduledEndAt: string;
   totalPrice: number;
+  commissionBreakdown?: BookingCommissionBreakdown;
   serviceTitleSnapshot: string;
   addressSummary: {
     fullName: string;
@@ -356,7 +366,17 @@ export interface ProviderWalletTransaction {
   scheduledStartAt: string;
   completedAt: string;
   totalPrice: number;
+  serviceSubtotal: number;
   distanceFee: number;
+  extraMaterialsTotal: number;
+  commissionRate: number;
+  commissionAmount: number;
+  netAmount: number;
+  settlementStatus:
+    | "RECORDED_SIMULATED"
+    | "PENDING"
+    | "CASH_DIRECT"
+    | "REFUND_BLOCKED";
   paymentMethod: PaymentMethod | null;
   paymentStatus: PaymentStatus | null;
   latestPayment: BookingPaymentSummary | null;
@@ -366,10 +386,14 @@ export interface ProviderWalletResponse {
   month: string;
   summary: {
     completedThisMonth: number;
+    completedCommissionThisMonth: number;
+    completedNetThisMonth: number;
     completedCountThisMonth: number;
     inProgressRevenue: number;
     inProgressCount: number;
     totalLifetimeRevenue: number;
+    totalLifetimeCommission: number;
+    totalLifetimeNetRevenue: number;
     totalCompletedCount: number;
   };
   monthlyChart: {
@@ -463,8 +487,17 @@ export interface EligibleSettlement {
   serviceTitle: string;
   completedAt: string;
   paymentId: string;
-  /** MVP: thợ nhận 100% số tiền khách đã trả, chưa tính hoa hồng */
+  /** Tiền quyết toán cho Thợ sau khi trừ hoa hồng sàn */
   amount: number;
+  grossAmount: number;
+  onlinePaidAmount: number;
+  directCashAmount: number;
+  serviceSubtotal: number;
+  distanceFee: number;
+  extraMaterialsTotal: number;
+  commissionRate: number;
+  commissionAmount: number;
+  netAmount: number;
   paymentMode: PaymentMode;
   paidAt: string | null;
 }
@@ -477,6 +510,14 @@ export interface ProviderSettlement {
   providerName: string | null;
   paymentId: string;
   amount: number;
+  grossAmount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  netAmount: number;
+  serviceSubtotal: number;
+  distanceFee: number;
+  extraMaterialsTotal: number;
+  directCashAmount: number;
   paymentMode: PaymentMode;
   status: "recorded_simulated";
   /** Luôn true: chỉ là ghi nhận, không có tiền nào được chuyển cho thợ */

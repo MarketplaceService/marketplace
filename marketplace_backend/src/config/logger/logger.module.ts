@@ -36,7 +36,7 @@ import { CORRELATION_ID_HEADER } from 'src/shared/constants/correlation-id';
               //Che những thông tin nhạy cảm
               paths: [
                 'req.headers.authorization',
-                'req.headers.cookies',
+                'req.headers.cookie',
                 'req.body.password',
                 'req.headers["set-cookie"]',
               ],

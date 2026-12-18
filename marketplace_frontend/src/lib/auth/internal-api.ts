@@ -2,7 +2,11 @@ import "server-only";
 import axios from "axios";
 
 export function internalApiBaseUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080").trim();
+  const raw = (
+    process.env.INTERNAL_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://localhost:8080"
+  ).trim();
   const root = raw.replace(/\/+$/, "");
   return `${root}/api/v1/internal`;
 }

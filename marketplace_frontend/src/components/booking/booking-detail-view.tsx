@@ -690,6 +690,48 @@ export function BookingDetailView({
           {/* Quyết toán cho thợ (mô phỏng) */}
           {isProviderOwner && <ProviderSettlementCard booking={booking} />}
 
+          {/* Phân tích thu nhập & hoa hồng (chỉ hiển thị cho Thợ/Admin, không hiển thị cho Khách) */}
+          {(isProviderView || isAdmin) && booking.commissionBreakdown && (
+            <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
+              <h2 className="text-base font-semibold text-foreground">
+                Thu nhập dự kiến &amp; Khấu trừ hoa hồng
+              </h2>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tiền công dịch vụ</span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatVnd(booking.commissionBreakdown.serviceSubtotal)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Phí di chuyển &amp; Vật tư phát sinh
+                  </span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatVnd(
+                      booking.commissionBreakdown.distanceFee +
+                        booking.commissionBreakdown.extraMaterialsTotal,
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Hoa hồng nền tảng ({booking.commissionBreakdown.commissionRate}%)
+                  </span>
+                  <span className="font-semibold text-destructive tabular-nums">
+                    -{formatVnd(booking.commissionBreakdown.estimatedCommission)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2 font-bold text-primary">
+                  <span>Thu nhập dự kiến của bạn</span>
+                  <span className="tabular-nums">
+                    {formatVnd(booking.commissionBreakdown.estimatedNetIncome)}
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Thẻ Hành động chính */}
           {hasActions && (
             <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">

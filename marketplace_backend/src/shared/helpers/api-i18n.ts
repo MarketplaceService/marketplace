@@ -165,6 +165,15 @@ const messages: Record<string, string> = {
     'Chỉ áp dụng hủy đơn & hoàn tiền cho khiếu nại gắn với đơn đặt lịch',
   'errors.report.bookingNotRefundable':
     'Đơn đặt lịch hiện không ở trạng thái có thể hủy và hoàn tiền qua phân xử tranh chấp',
+  'errors.commission.invalidRate':
+    'Tỷ lệ hoa hồng phải nằm trong khoảng từ 0% đến 30%',
+  'errors.commission.reasonRequired':
+    'Vui lòng nhập lý do thay đổi chính sách hoa hồng',
+  'errors.commission.invalidEffectiveAt': 'Thời điểm hiệu lực không hợp lệ',
+  'errors.commission.noticePeriodTooShort':
+    'Chính sách hoa hồng mới chỉ có hiệu lực sau ít nhất 7 ngày kể từ lúc công bố',
+  'errors.admin.invalidDateRange':
+    'Khoảng thời gian lọc không hợp lệ (ngày bắt đầu phải trước hoặc bằng ngày kết thúc)',
   'errors.health.databaseDown': 'Server chưa kết nối được database',
 };
 

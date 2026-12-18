@@ -28,6 +28,7 @@
     "migration:revert": "pnpm typeorm migration:revert -d src/config/database/data-source.ts",
     "migration:show": "pnpm typeorm migration:show -d src/config/database/data-source.ts",
     "seed:discovery": "ts-node -r tsconfig-paths/register src/seeds/seed-discovery.ts",
+    "seed:categories": "ts-node -r tsconfig-paths/register src/seeds/seed-categories.ts",
     "storage:move-private": "node --env-file=.env.dev scripts/move-private-files.mjs",
     "payos:confirm-webhook": "node --env-file=.env.dev scripts/payos-confirm-webhook.mjs",
     "seed:review": "ts-node -r tsconfig-paths/register src/seeds/seed-reviews.ts"

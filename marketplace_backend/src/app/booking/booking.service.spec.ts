@@ -874,4 +874,89 @@ describe('BookingService', () => {
       providerUserId: PROVIDER_USER_ID,
     });
   });
+
+  it('S31.5/S31.6: chốt commissionRate tại thời điểm tạo đơn và ẩn hoa hồng khỏi Customer', async () => {
+    const sampleBooking = {
+      id: BOOKING_ID,
+      bookingCode: 'SV-20261122-CC1122',
+      customerId: CUSTOMER_ID,
+      providerId: PROVIDER_ID,
+      serviceId: SERVICE_ID,
+      scheduledStartAt: startAt,
+      scheduledEndAt: new Date(startAt.getTime() + 60 * 60_000),
+      totalPrice: 630000,
+      commissionRate: 15,
+      serviceTitleSnapshot: 'Vệ sinh máy lạnh',
+      serviceAddressSnapshot: {
+        fullName: 'Nguyễn Văn A',
+        phone: '0909123456',
+        addressLine1: '123 Lê Văn Việt',
+        ward: 'Hiệp Phú',
+        district: 'TP. Thủ Đức',
+        city: 'TP. Hồ Chí Minh',
+        distanceKm: 5,
+        distanceFee: 30000,
+        basePriceSnapshot: 500000,
+        priceUnitSnapshot: PriceUnit.FIXED,
+        durationMinutesSnapshot: 60,
+      },
+      inspectionImages: {
+        before: [],
+        after: [],
+        extraMaterials: [{ name: 'Ống đồng', quantity: 1, unitPrice: 100000 }],
+      },
+      status: BookingStatus.PENDING,
+      provider: {
+        id: PROVIDER_ID,
+        userId: PROVIDER_USER_ID,
+        displayName: 'Thợ Minh',
+        phone: '0901112223',
+        user: { image: null },
+        isOnline: true,
+      },
+      customer: {
+        id: CUSTOMER_ID,
+        name: 'Nguyễn Văn A',
+        phone: '0909123456',
+        image: null,
+      },
+      statusHistories: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as unknown as Booking;
+
+    bookingRepo.findOne.mockResolvedValue(sampleBooking);
+    (mockPaymentPort.findByBookingId as jest.Mock).mockResolvedValue([
+      {
+        id: 'pay-1',
+        bookingId: BOOKING_ID,
+        paymentMethod: PaymentMethod.PAYOS,
+        status: PaymentStatus.PENDING,
+        amount: 630000,
+      },
+    ]);
+
+    const providerView = await service.getBookingDetail(
+      { id: PROVIDER_USER_ID, role: UserRole.PROVIDER },
+      BOOKING_ID,
+    );
+    expect(
+      (providerView as Record<string, unknown>).commissionBreakdown,
+    ).toEqual({
+      serviceSubtotal: 500000,
+      distanceFee: 30000,
+      extraMaterialsTotal: 100000,
+      commissionRate: 15,
+      estimatedCommission: 75000,
+      estimatedNetIncome: 555000,
+    });
+
+    const customerView = await service.getBookingDetail(
+      { id: CUSTOMER_ID, role: UserRole.CUSTOMER },
+      BOOKING_ID,
+    );
+    expect(
+      (customerView as Record<string, unknown>).commissionBreakdown,
+    ).toBeUndefined();
+  });
 });

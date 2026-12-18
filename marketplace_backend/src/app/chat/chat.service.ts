@@ -273,7 +273,7 @@ export class ChatService {
   ) {
     await this.assertMembership(currentUserId, conversationId);
 
-    const limit = Math.max(1, Math.min(100, Number(query.limit) || 30));
+    const limit = Math.max(1, Math.min(50, Number(query.limit) || 30));
     const parsedCursor = query.cursor ? decodeCursor(query.cursor) : null;
 
     const qb = this.messageRepo

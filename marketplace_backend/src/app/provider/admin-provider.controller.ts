@@ -10,7 +10,10 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequireRoles } from 'src/core/decorators/role-with-guard.decorator';
 import { UserRole } from 'src/shared/types/user-role.enum';
-import { RejectProviderDto } from './dto/service-area-and-approval.dto';
+import {
+  QueryAdminProvidersDto,
+  RejectProviderDto,
+} from './dto/service-area-and-approval.dto';
 import { ProviderService } from './provider.service';
 
 @ApiTags('Quản trị - Duyệt Thợ (admin/providers)')
@@ -24,20 +27,8 @@ export class AdminProviderController {
   @ApiOperation({
     summary: 'Admin lấy danh sách hồ sơ Thợ chờ duyệt & thống kê',
   })
-  async list(
-    @Query('search') search?: string,
-    @Query('category') category?: string,
-    @Query('status') status?: string,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-  ) {
-    return this.providerService.listForAdmin({
-      search,
-      category,
-      status,
-      page,
-      limit,
-    });
+  async list(@Query() query: QueryAdminProvidersDto) {
+    return this.providerService.listForAdmin(query);
   }
 
   @Get(':id')

@@ -123,9 +123,24 @@ function EligibleList() {
                 Thợ {item.providerName ?? "—"} · Khách {item.customerName ?? "—"} · Hoàn tất{" "}
                 {formatVnDateTime(item.completedAt)}
               </p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span>Tiền công: <strong className="text-foreground">{formatVnd(item.serviceSubtotal)}</strong></span>
+                <span>Phí di chuyển: <strong className="text-foreground">{formatVnd(item.distanceFee)}</strong></span>
+                <span>Vật tư: <strong className="text-foreground">{formatVnd(item.extraMaterialsTotal)}</strong></span>
+                <span>Đã trả online: <strong className="text-foreground">{formatVnd(item.onlinePaidAmount)}</strong></span>
+                {item.directCashAmount > 0 && (
+                  <span>Khách trả trực tiếp: <strong className="text-foreground">{formatVnd(item.directCashAmount)}</strong></span>
+                )}
+                <span className="text-primary">
+                  Hoa hồng ({item.commissionRate}%): <strong>-{formatVnd(item.commissionAmount)}</strong>
+                </span>
+              </div>
             </div>
             <div className="flex flex-col items-end gap-2">
-              <span className="text-lg font-bold text-foreground">{formatVnd(item.amount)}</span>
+              <div className="text-right">
+                <span className="block text-[11px] text-muted-foreground">Quyết toán cho Thợ</span>
+                <span className="text-lg font-bold text-foreground">{formatVnd(item.netAmount)}</span>
+              </div>
               <Button
                 type="button"
                 size="sm"
@@ -151,10 +166,43 @@ function EligibleList() {
           <DialogHeader>
             <DialogTitle>Ghi nhận quyết toán đơn #{target?.bookingCode}</DialogTitle>
             <DialogDescription>
-              Thợ {target?.providerName ?? "—"} nhận {formatVnd(target?.amount ?? 0)} (100% số tiền
-              khách đã trả, chưa tính hoa hồng).
+              Chi tiết khấu trừ hoa hồng cho Thợ {target?.providerName ?? "—"} trước khi xác nhận quyết toán mô phỏng.
             </DialogDescription>
           </DialogHeader>
+          {target && (
+            <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Tiền công dịch vụ (tính hoa hồng)</span>
+                <span className="font-semibold text-foreground">{formatVnd(target.serviceSubtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Phí di chuyển (miễn hoa hồng)</span>
+                <span className="font-semibold text-foreground">{formatVnd(target.distanceFee)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Vật tư phát sinh (miễn hoa hồng)</span>
+                <span className="font-semibold text-foreground">{formatVnd(target.extraMaterialsTotal)}</span>
+              </div>
+              <div className="flex justify-between border-t border-border pt-2">
+                <span className="text-muted-foreground">Khách đã thanh toán online</span>
+                <span className="font-semibold text-foreground">{formatVnd(target.onlinePaidAmount)}</span>
+              </div>
+              {target.directCashAmount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Khách trả trực tiếp cho Thợ (không cộng quyết toán)</span>
+                  <span className="font-semibold text-foreground">{formatVnd(target.directCashAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-destructive">
+                <span>Hoa hồng sàn ({target.commissionRate}% trên tiền công)</span>
+                <span className="font-semibold">-{formatVnd(target.commissionAmount)}</span>
+              </div>
+              <div className="flex justify-between border-t border-border pt-2 text-sm font-bold text-primary">
+                <span>Số tiền quyết toán cho Thợ</span>
+                <span>{formatVnd(target.netAmount)}</span>
+              </div>
+            </div>
+          )}
           <p className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
             <ShieldAlert className="mt-0.5 size-4 shrink-0" />
             Đây chỉ là ghi nhận mô phỏng trong hệ thống: không có chuyển khoản nào tới thợ, và mỗi đơn
@@ -227,10 +275,20 @@ function RecordedList() {
                 Thợ {item.providerName ?? "—"} · Ghi nhận bởi {item.recordedByName ?? "admin"} lúc{" "}
                 {formatVnDateTime(item.recordedAt)}
               </p>
+              <p className="text-xs text-muted-foreground">
+                Thu online: <strong className="text-foreground">{formatVnd(item.grossAmount)}</strong> ·{" "}
+                Hoa hồng ({item.commissionRate}%):{" "}
+                <strong className="text-primary">-{formatVnd(item.commissionAmount)}</strong>
+                {item.directCashAmount > 0 && (
+                  <>
+                    {" "}· Trực tiếp: <strong className="text-foreground">{formatVnd(item.directCashAmount)}</strong>
+                  </>
+                )}
+              </p>
             </div>
             <div className="text-right">
-              <p className="font-bold text-foreground">{formatVnd(item.amount)}</p>
-              <p className="text-xs text-muted-foreground">Mô phỏng, chưa chuyển khoản</p>
+              <p className="font-bold text-foreground">{formatVnd(item.netAmount)}</p>
+              <p className="text-xs text-muted-foreground">Thực nhận quyết toán (mô phỏng)</p>
             </div>
           </li>
         ))}

@@ -11,11 +11,11 @@ export class QueryMessagesDto {
   @IsString()
   cursor?: string;
 
-  @ApiPropertyOptional({ default: 30, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({ default: 30, minimum: 1, maximum: 50 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(50)
   limit?: number;
 }
