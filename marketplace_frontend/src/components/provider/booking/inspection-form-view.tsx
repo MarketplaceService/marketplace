@@ -178,6 +178,42 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
 
   const initialPhotos = booking.inspectionImages?.initial ?? [];
 
+  const existingExtraTotal = Math.round(
+    (booking.inspectionImages?.extraMaterials ?? []).reduce(
+      (sum, item) => sum + Number(item.quantity) * Number(item.unitPrice),
+      0,
+    ),
+  );
+  const snapshot = booking.serviceAddressSnapshot;
+  const baseBookingTotal =
+    snapshot?.basePriceSnapshot !== undefined &&
+    snapshot?.basePriceSnapshot !== null
+      ? (snapshot.priceUnitSnapshot === "HOURLY"
+          ? Math.round(
+              Number(snapshot.basePriceSnapshot) *
+                (Number(snapshot.durationMinutesSnapshot ?? 60) / 60),
+            )
+          : Math.round(Number(snapshot.basePriceSnapshot))) +
+        Math.round(Number(snapshot.distanceFee ?? 0))
+      : Math.max(0, Math.round(Number(booking.totalPrice) - existingExtraTotal));
+
+  const extraMaterialsTotal = Math.round(
+    extraMaterials.reduce((sum, item) => {
+      const qty = Number(item.quantity);
+      const price = Number(item.unitPrice);
+      if (
+        !Number.isFinite(qty) ||
+        !Number.isFinite(price) ||
+        qty <= 0 ||
+        price < 0
+      ) {
+        return sum;
+      }
+      return sum + qty * price;
+    }, 0),
+  );
+  const projectedTotal = baseBookingTotal + extraMaterialsTotal;
+
   const handleUploadSide = async (
     kind: "before" | "after",
     event: React.ChangeEvent<HTMLInputElement>,
@@ -268,7 +304,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       const unitPrice = Number(item.unitPrice);
       if (!name || !reason || Number.isNaN(quantity) || quantity <= 0 || Number.isNaN(unitPrice) || unitPrice < 0) {
         toast.error(
-          "Mỗi dòng vật tư tham khảo cần đủ Tên vật tư, SL > 0, Đơn giá ≥ 0 và Lý do",
+          "Mỗi dòng vật tư phát sinh cần đủ Tên vật tư, SL > 0, Đơn giá ≥ 0 và Lý do",
         );
         return;
       }
@@ -351,13 +387,23 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             </p>
           </div>
 
-          <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left sm:text-right">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left sm:text-right space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
-              Giá chốt cố định trên sàn
+              {extraMaterialsTotal > 0
+                ? "Tổng tiền đơn sau khi cộng vật tư"
+                : "Tổng tiền đơn hàng"}
             </p>
-            <p className="text-2xl font-bold text-primary">
-              {formatVnd(booking.totalPrice)}
+            <p className="text-2xl font-bold text-primary tabular-nums">
+              {formatVnd(projectedTotal)}
             </p>
+            {extraMaterialsTotal > 0 && (
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                Giá gốc {formatVnd(baseBookingTotal)} + Vật tư{" "}
+                <strong className="text-foreground">
+                  {formatVnd(extraMaterialsTotal)}
+                </strong>
+              </p>
+            )}
           </div>
         </div>
 
@@ -509,15 +555,15 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         )}
       </section>
 
-      {/* Vật tư phát sinh tham khảo */}
+      {/* Vật tư phát sinh */}
       <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-foreground">
-              Vật tư phát sinh tham khảo (tùy chọn)
+              Vật tư phát sinh (tùy chọn)
             </h2>
             <p className="text-xs text-muted-foreground">
-              Ghi nhận minh bạch nếu có linh kiện cần thay thế ngoài phạm vi dịch vụ chuẩn.
+              Ghi nhận minh bạch các linh kiện thay thế thực tế ngoài phạm vi dịch vụ chuẩn.
             </p>
           </div>
           <Button
@@ -542,144 +588,171 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
-            Chỉ thực hiện khi khách đồng ý trực tiếp tại chỗ —{" "}
+            Chỉ thực hiện khi đã thỏa thuận với khách hàng tại chỗ —{" "}
             <strong>
-              tổng tiền thanh toán qua sàn giữ nguyên{" "}
-              {formatVnd(booking.totalPrice)}
+              chi phí vật tư sẽ được cộng trực tiếp vào tổng giá trị đơn hàng
             </strong>{" "}
-            và không tự động cộng thêm.
+            khi bạn gửi biên bản nghiệm thu (dự kiến:{" "}
+            <strong className="tabular-nums">{formatVnd(projectedTotal)}</strong>).
           </span>
         </div>
 
         {extraMaterials.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-border bg-background">
             <div className="hidden sm:grid sm:grid-cols-12 gap-2 border-b border-border bg-muted/50 px-3 py-2 text-xs font-semibold text-muted-foreground">
-              <span className="sm:col-span-4">Tên vật tư</span>
+              <span className="sm:col-span-3">Tên vật tư</span>
               <span className="sm:col-span-2">SL</span>
               <span className="sm:col-span-2">Đơn giá</span>
-              <span className="sm:col-span-3">Lý do</span>
+              <span className="sm:col-span-2 text-right">Thành tiền</span>
+              <span className="sm:col-span-2">Lý do</span>
               <span className="sm:col-span-1" aria-hidden="true" />
             </div>
             <div className="divide-y divide-border">
-              {extraMaterials.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12 sm:items-center"
-                >
-                  <div className="sm:col-span-4 space-y-1 sm:space-y-0">
-                    <Label
-                      htmlFor={`material-name-${idx}`}
-                      className="text-xs text-muted-foreground sm:sr-only"
-                    >
-                      Tên vật tư
-                    </Label>
-                    <Input
-                      id={`material-name-${idx}`}
-                      value={item.name}
-                      onChange={(e) =>
-                        setExtraMaterials((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, name: e.target.value } : row,
-                          ),
-                        )
-                      }
-                      placeholder="Tên vật tư"
-                      className="h-11"
-                    />
+              {extraMaterials.map((item, idx) => {
+                const qty = Number(item.quantity);
+                const price = Number(item.unitPrice);
+                const lineTotal =
+                  Number.isFinite(qty) &&
+                  Number.isFinite(price) &&
+                  qty > 0 &&
+                  price >= 0
+                    ? Math.round(qty * price)
+                    : 0;
+
+                return (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12 sm:items-center"
+                  >
+                    <div className="sm:col-span-3 space-y-1 sm:space-y-0">
+                      <Label
+                        htmlFor={`material-name-${idx}`}
+                        className="text-xs text-muted-foreground sm:sr-only"
+                      >
+                        Tên vật tư
+                      </Label>
+                      <Input
+                        id={`material-name-${idx}`}
+                        value={item.name}
+                        onChange={(e) =>
+                          setExtraMaterials((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, name: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        placeholder="Tên vật tư"
+                        className="h-11"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 space-y-1 sm:space-y-0">
+                      <Label
+                        htmlFor={`material-qty-${idx}`}
+                        className="text-xs text-muted-foreground sm:sr-only"
+                      >
+                        SL
+                      </Label>
+                      <Input
+                        id={`material-qty-${idx}`}
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        value={item.quantity}
+                        onChange={(e) =>
+                          setExtraMaterials((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? { ...row, quantity: e.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        placeholder="SL"
+                        className="h-11"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 space-y-1 sm:space-y-0">
+                      <Label
+                        htmlFor={`material-price-${idx}`}
+                        className="text-xs text-muted-foreground sm:sr-only"
+                      >
+                        Đơn giá
+                      </Label>
+                      <Input
+                        id={`material-price-${idx}`}
+                        type="number"
+                        min="0"
+                        step="1000"
+                        value={item.unitPrice}
+                        onChange={(e) =>
+                          setExtraMaterials((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? { ...row, unitPrice: e.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        placeholder="Đơn giá (đ)"
+                        className="h-11"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex items-center justify-between sm:justify-end text-sm font-semibold text-foreground tabular-nums">
+                      <span className="text-xs font-normal text-muted-foreground sm:hidden">
+                        Thành tiền
+                      </span>
+                      <span>{formatVnd(lineTotal)}</span>
+                    </div>
+                    <div className="sm:col-span-2 space-y-1 sm:space-y-0">
+                      <Label
+                        htmlFor={`material-reason-${idx}`}
+                        className="text-xs text-muted-foreground sm:sr-only"
+                      >
+                        Lý do
+                      </Label>
+                      <Input
+                        id={`material-reason-${idx}`}
+                        value={item.reason}
+                        onChange={(e) =>
+                          setExtraMaterials((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? { ...row, reason: e.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        placeholder="Nhập lý do"
+                        className="h-11"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Xóa vật tư ${idx + 1}`}
+                        onClick={() =>
+                          setExtraMaterials((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                        className="min-h-[44px] min-w-[44px] text-destructive"
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="sm:col-span-2 space-y-1 sm:space-y-0">
-                    <Label
-                      htmlFor={`material-qty-${idx}`}
-                      className="text-xs text-muted-foreground sm:sr-only"
-                    >
-                      SL
-                    </Label>
-                    <Input
-                      id={`material-qty-${idx}`}
-                      type="number"
-                      min="0.01"
-                      step="any"
-                      value={item.quantity}
-                      onChange={(e) =>
-                        setExtraMaterials((prev) =>
-                          prev.map((row, i) =>
-                            i === idx
-                              ? { ...row, quantity: e.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                      placeholder="SL"
-                      className="h-11"
-                    />
-                  </div>
-                  <div className="sm:col-span-2 space-y-1 sm:space-y-0">
-                    <Label
-                      htmlFor={`material-price-${idx}`}
-                      className="text-xs text-muted-foreground sm:sr-only"
-                    >
-                      Đơn giá
-                    </Label>
-                    <Input
-                      id={`material-price-${idx}`}
-                      type="number"
-                      min="0"
-                      step="1000"
-                      value={item.unitPrice}
-                      onChange={(e) =>
-                        setExtraMaterials((prev) =>
-                          prev.map((row, i) =>
-                            i === idx
-                              ? { ...row, unitPrice: e.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                      placeholder="Đơn giá (đ)"
-                      className="h-11"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 space-y-1 sm:space-y-0">
-                    <Label
-                      htmlFor={`material-reason-${idx}`}
-                      className="text-xs text-muted-foreground sm:sr-only"
-                    >
-                      Lý do
-                    </Label>
-                    <Input
-                      id={`material-reason-${idx}`}
-                      value={item.reason}
-                      onChange={(e) =>
-                        setExtraMaterials((prev) =>
-                          prev.map((row, i) =>
-                            i === idx
-                              ? { ...row, reason: e.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                      placeholder="Nhập lý do"
-                      className="h-11"
-                    />
-                  </div>
-                  <div className="sm:col-span-1 flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Xóa vật tư ${idx + 1}`}
-                      onClick={() =>
-                        setExtraMaterials((prev) =>
-                          prev.filter((_, i) => i !== idx),
-                        )
-                      }
-                      className="min-h-[44px] min-w-[44px] text-destructive"
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-3 text-sm">
+              <span className="font-medium text-muted-foreground">
+                Tổng vật tư phát sinh
+              </span>
+              <span className="font-bold text-primary tabular-nums">
+                +{formatVnd(extraMaterialsTotal)}
+              </span>
             </div>
           </div>
         )}

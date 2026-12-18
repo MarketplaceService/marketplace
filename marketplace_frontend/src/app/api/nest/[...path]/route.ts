@@ -1,4 +1,4 @@
-import { getPublicApiV1Base } from "@/lib/api/api-url";
+import { getServerApiV1Base } from "@/lib/api/api-url";
 import { auth } from "@/lib/auth/auth";
 import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -15,7 +15,7 @@ async function getSessionToken(): Promise<string> {
 }
 
 function buildNestUrl(path: string[], request: NextRequest): URL {
-  const base = getPublicApiV1Base();
+  const base = getServerApiV1Base();
   const nestPath = path.join("/");
   const url = new URL(`${base}/${nestPath}`);
 

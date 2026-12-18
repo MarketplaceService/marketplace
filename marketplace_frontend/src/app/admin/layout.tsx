@@ -4,13 +4,15 @@ import {
   DashboardNavItem,
   DashboardShell,
 } from "@/components/layout/dashboard-shell";
+import { useAdminPendingTasks } from "@/hooks/use-admin-dashboard";
 import { useAdminProviders } from "@/hooks/use-provider";
-import { useAdminRefunds } from "@/hooks/use-refunds";
+import { useAdminReports } from "@/hooks/use-reports";
 import {
   ClipboardCheck,
   Flag,
+  Percent,
+  Scale,
   TrendingUp,
-  Undo2,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -20,16 +22,29 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { data: pendingTasks } = useAdminPendingTasks();
   const { data: adminData } = useAdminProviders();
-  const pendingCount = adminData?.stats?.pending ?? 0;
-  const { data: refundData } = useAdminRefunds({ status: "requested", page: 1, limit: 1 });
-  const openRefunds = refundData?.counts?.requested ?? 0;
+  const pendingCount =
+    pendingTasks?.pendingProviders ?? adminData?.stats?.pending ?? 0;
+  const { data: reportData } = useAdminReports({
+    status: "ALL",
+    page: 1,
+    limit: 1,
+  });
+  const openReports =
+    pendingTasks?.openProviderReports ?? reportData?.counts?.open ?? 0;
+  const activeDisputes =
+    pendingTasks?.openBookingDisputes ??
+    (reportData?.bookingDisputeCounts?.open ?? 0) +
+      (reportData?.bookingDisputeCounts?.reviewing ?? 0);
+  const eligibleSettlements = pendingTasks?.eligibleSettlements ?? 0;
 
   const navItems: DashboardNavItem[] = [
     {
       label: "Tổng quan",
+      href: "/admin",
       icon: TrendingUp,
-      disabled: true,
+      exact: true,
     },
     {
       label: "Duyệt nhà cung cấp",
@@ -38,20 +53,29 @@ export default function AdminLayout({
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
     {
-      label: "Yêu cầu hoàn tiền",
-      href: "/admin/refunds",
-      icon: Undo2,
-      badge: openRefunds > 0 ? openRefunds : undefined,
+      label: "Xử lý tranh chấp",
+      href: "/admin/disputes",
+      icon: Scale,
+      badge: activeDisputes > 0 ? activeDisputes : undefined,
+      badgeVariant: "destructive",
+    },
+    {
+      label: "Báo cáo vi phạm",
+      href: "/admin/reports",
+      icon: Flag,
+      badge: openReports > 0 ? openReports : undefined,
+      badgeVariant: "destructive",
     },
     {
       label: "Quyết toán thợ",
       href: "/admin/settlements",
       icon: ClipboardCheck,
+      badge: eligibleSettlements > 0 ? eligibleSettlements : undefined,
     },
     {
-      label: "Báo cáo vi phạm",
-      icon: Flag,
-      disabled: true,
+      label: "Chính sách hoa hồng",
+      href: "/admin/commission",
+      icon: Percent,
     },
     {
       label: "Tài khoản",

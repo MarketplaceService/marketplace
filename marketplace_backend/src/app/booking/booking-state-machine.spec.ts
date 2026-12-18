@@ -63,6 +63,16 @@ describe('booking-state-machine', () => {
         }),
       ).not.toThrow();
     });
+
+    it('cho phép ADMIN hủy đơn COMPLETED -> CANCELLED (ngoại lệ phân xử tranh chấp)', () => {
+      expect(() =>
+        assertBookingTransition({
+          currentStatus: BookingStatus.COMPLETED,
+          targetStatus: BookingStatus.CANCELLED,
+          actor: 'ADMIN',
+        }),
+      ).not.toThrow();
+    });
   });
 
   describe('kiểm tra quyền actor (403 Forbidden)', () => {
@@ -110,6 +120,18 @@ describe('booking-state-machine', () => {
           hasInspectionImages: true,
         }),
       ).toThrow(ForbiddenException);
+    });
+
+    it('từ chối CUSTOMER và PROVIDER hủy đơn COMPLETED -> CANCELLED (chỉ ADMIN mới được phép)', () => {
+      for (const actor of ['CUSTOMER', 'PROVIDER'] as const) {
+        expect(() =>
+          assertBookingTransition({
+            currentStatus: BookingStatus.COMPLETED,
+            targetStatus: BookingStatus.CANCELLED,
+            actor,
+          }),
+        ).toThrow(ForbiddenException);
+      }
     });
   });
 

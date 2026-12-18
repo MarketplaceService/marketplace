@@ -3,6 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { Address } from 'src/app/address/entities/address.entity';
 import { ChatService } from 'src/app/chat/chat.service';
+import {
+  calculateCommissionAmount,
+  DEFAULT_COMMISSION_RATE,
+  extractBookingFeeParts,
+} from 'src/app/commission/commission-calculator';
+import { CommissionService } from 'src/app/commission/commission.service';
 import { NotificationService } from 'src/app/notification/notification.service';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
 import { ProviderServiceArea } from 'src/app/provider/entities/provider-service-area.entity';
@@ -21,7 +27,9 @@ import {
   translateApiMessage,
 } from 'src/shared/helpers/api-i18n';
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
+import { PaymentMethod } from 'src/shared/types/payment-method.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
+import { RefundRequestStatus } from 'src/shared/types/refund-request-status.enum';
 import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
@@ -52,7 +60,11 @@ import {
   BookingPaymentPort,
   BookingPaymentSummary,
 } from './booking-payment.port';
-import { calculateBookingPrice } from './booking-pricing';
+import {
+  calculateBaseTotalFromSnapshot,
+  calculateBookingPrice,
+  calculateExtraMaterialsTotal,
+} from './booking-pricing';
 import {
   assertBookingTransition,
   BookingActorRole,
@@ -146,6 +158,7 @@ export class BookingService {
     private readonly bookingPaymentPort: BookingPaymentPort,
     @Optional() private readonly chatService?: ChatService,
     @Optional() private readonly notificationService?: NotificationService,
+    @Optional() private readonly commissionService?: CommissionService,
   ) {}
 
   async previewBooking(userId: string, dto: PreviewBookingDto) {
@@ -456,6 +469,9 @@ export class BookingService {
         const datePrefix = todayInVietnam(startAt).replace(/-/g, '');
         const randomSuffix = randomBytes(3).toString('hex').toUpperCase();
         const bookingCode = `SV-${datePrefix}-${randomSuffix}`;
+        const commissionRate = this.commissionService
+          ? await this.commissionService.getActiveRate(now, manager)
+          : DEFAULT_COMMISSION_RATE;
 
         const bookingRepository = manager.getRepository(Booking);
         const savedBooking = await bookingRepository.save(
@@ -468,6 +484,7 @@ export class BookingService {
             scheduledStartAt: startAt,
             scheduledEndAt,
             totalPrice: pricing.totalPrice,
+            commissionRate,
             serviceTitleSnapshot: service.title,
             serviceAddressSnapshot: addressSnapshot,
             inspectionImages,
@@ -738,14 +755,32 @@ export class BookingService {
         submittedAt: new Date().toISOString(),
       };
 
+      const baseTotal = calculateBaseTotalFromSnapshot(
+        booking.serviceAddressSnapshot,
+        Number(booking.totalPrice),
+        booking.inspectionImages?.extraMaterials,
+      );
+      const extraMaterialsTotal = calculateExtraMaterialsTotal(
+        nextInspection.extraMaterials,
+      );
+      const nextTotalPrice = baseTotal + extraMaterialsTotal;
+
       booking.inspectionImages = nextInspection;
+      booking.totalPrice = nextTotalPrice;
       await manager.getRepository(Booking).save(booking);
+      await this.bookingPaymentPort.syncAmountOnBookingUpdate(
+        manager,
+        booking.id,
+        nextTotalPrice,
+      );
       inspectionEvent = {
         bookingId: booking.id,
         bookingCode: booking.bookingCode,
         customerId: booking.customerId,
       };
     });
+
+    await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
     if (inspectionEvent && this.notificationService) {
       const ev = inspectionEvent;
@@ -816,6 +851,92 @@ export class BookingService {
     await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
     return this.getBookingDetail(actorUser, bookingId);
+  }
+
+  /**
+   * Admin phân xử tranh chấp chấp nhận hoàn tiền cho khách (#137 S30.2).
+   * Chạy trong cùng transaction với ReportService.resolveReport để chuyển trạng thái đơn
+   * (ngoại lệ duy nhất COMPLETED -> CANCELLED cho ADMIN, hoặc PENDING/CONFIRMED -> CANCELLED),
+   * ghi đầy đủ vào booking_status_history và cập nhật hoàn tiền qua BookingPaymentPort.cancelOrRefund.
+   */
+  async cancelBookingInDispute(
+    manager: EntityManager,
+    input: { bookingId: string; adminId: string; reason: string },
+  ): Promise<{
+    bookingId: string;
+    bookingCode: string;
+    customerId: string;
+    providerUserId: string | null;
+    providerDisplayName: string;
+  }> {
+    const cleanReason = input.reason.trim();
+    if (!cleanReason) {
+      apiBadRequest('errors.booking.reasonRequired');
+    }
+
+    const bookingRepo = manager.getRepository(Booking);
+    const booking = await bookingRepo.findOne({
+      where: { id: input.bookingId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!booking) {
+      apiNotFound('errors.booking.notFound');
+    }
+
+    const oldStatus = booking.status;
+    assertBookingTransition({
+      currentStatus: oldStatus,
+      targetStatus: BookingStatus.CANCELLED,
+      actor: 'ADMIN',
+      hasInspectionImages: hasRequiredInspectionPhotos(
+        booking.inspectionImages,
+      ),
+    });
+
+    booking.status = BookingStatus.CANCELLED;
+    booking.cancelledBy = input.adminId;
+    booking.cancelReason = cleanReason;
+    await bookingRepo.save(booking);
+
+    const historyRepo = manager.getRepository(BookingStatusHistory);
+    await historyRepo.save(
+      historyRepo.create({
+        bookingId: booking.id,
+        oldStatus,
+        newStatus: BookingStatus.CANCELLED,
+        changedBy: input.adminId,
+        reason: cleanReason,
+      }),
+    );
+
+    await this.bookingPaymentPort.cancelOrRefund(
+      manager,
+      booking.id,
+      cleanReason,
+      input.adminId,
+    );
+
+    const provider = await manager.getRepository(ProviderProfile).findOne({
+      where: { id: booking.providerId },
+      select: { id: true, userId: true, displayName: true },
+    });
+
+    return {
+      bookingId: booking.id,
+      bookingCode: booking.bookingCode,
+      customerId: booking.customerId,
+      providerUserId: provider?.userId ?? null,
+      providerDisplayName: provider?.displayName ?? 'Nhà cung cấp',
+    };
+  }
+
+  /**
+   * Ký lại URL ảnh nghiệm thu từ bucket riêng tư (dùng chung cho admin đối soát tranh chấp #137 S30.2).
+   */
+  signBookingInspectionImages(
+    data: BookingInspectionData | null,
+  ): Promise<BookingInspectionData | null> {
+    return this.signInspectionImages(data);
   }
 
   async getMyBookings(customerUserId: string, query: GetMyBookingsQueryDto) {
@@ -908,7 +1029,9 @@ export class BookingService {
         unreviewed: unreviewedCount,
       },
       items: items.map((item) =>
-        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null),
+        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null, {
+          includeCommission: true,
+        }),
       ),
       total,
       page,
@@ -965,7 +1088,9 @@ export class BookingService {
       !existingReview;
 
     return {
-      ...this.serializeBookingSummary(booking, latestPayment),
+      ...this.serializeBookingSummary(booking, latestPayment, {
+        includeCommission: isProvider || isAdmin,
+      }),
       customerNote: booking.customerNote,
       cancelReason: booking.cancelReason,
       cancelledBy: booking.cancelledBy,
@@ -1143,7 +1268,9 @@ export class BookingService {
         cancelled,
       },
       items: items.map((item) =>
-        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null),
+        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null, {
+          includeCommission: true,
+        }),
       ),
       total,
       page,
@@ -1169,7 +1296,7 @@ export class BookingService {
     const selectedMonth = query.month ?? currentMonth;
     const { start: monthStart, end: monthEnd } = monthRangeInVn(selectedMonth);
     const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));
+    const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
 
     const months = buildMonthSequence(currentMonth, 6);
@@ -1306,15 +1433,35 @@ export class BookingService {
     const paymentMap = await this.bookingPaymentPort.findLatestByBookingIds(
       txItems.map((item) => item.id),
     );
+    const walletCommission = await this.computeWalletCommissionSummary(
+      profile.id,
+      monthStart,
+      monthEnd,
+      txItems,
+      paymentMap,
+    );
+
+    const monthGross = Math.round(Number(monthAgg?.revenue) || 0);
+    const lifetimeGross = Math.round(Number(lifetimeAgg?.revenue) || 0);
 
     return {
       month: selectedMonth,
       summary: {
-        completedThisMonth: Math.round(Number(monthAgg?.revenue) || 0),
+        completedThisMonth: monthGross,
+        completedCommissionThisMonth: walletCommission.monthCommission,
+        completedNetThisMonth: Math.max(
+          0,
+          monthGross - walletCommission.monthCommission,
+        ),
         completedCountThisMonth,
         inProgressRevenue: Math.round(Number(inProgressAgg?.revenue) || 0),
         inProgressCount: Number(inProgressAgg?.count) || 0,
-        totalLifetimeRevenue: Math.round(Number(lifetimeAgg?.revenue) || 0),
+        totalLifetimeRevenue: lifetimeGross,
+        totalLifetimeCommission: walletCommission.lifetimeCommission,
+        totalLifetimeNetRevenue: Math.max(
+          0,
+          lifetimeGross - walletCommission.lifetimeCommission,
+        ),
         totalCompletedCount: Number(lifetimeAgg?.count) || 0,
       },
       monthlyChart,
@@ -1325,6 +1472,10 @@ export class BookingService {
           const completedAtDate = rawCompletedAt
             ? new Date(rawCompletedAt)
             : item.updatedAt;
+          const txFinance = walletCommission.txByBookingId.get(item.id);
+          const feeParts = extractBookingFeeParts(item);
+          const totalPrice = Number(item.totalPrice);
+          const commissionAmount = txFinance?.commissionAmount ?? 0;
           return {
             id: item.id,
             bookingCode: item.bookingCode,
@@ -1333,8 +1484,14 @@ export class BookingService {
               item.customer?.name ?? item.serviceAddressSnapshot.fullName,
             scheduledStartAt: toVnIsoString(item.scheduledStartAt),
             completedAt: toVnIsoString(completedAtDate),
-            totalPrice: Number(item.totalPrice),
+            totalPrice,
+            serviceSubtotal: feeParts.serviceSubtotal,
             distanceFee: item.serviceAddressSnapshot?.distanceFee ?? 0,
+            extraMaterialsTotal: feeParts.extraMaterialsTotal,
+            commissionRate: txFinance?.commissionRate ?? 0,
+            commissionAmount,
+            netAmount: Math.max(0, totalPrice - commissionAmount),
+            settlementStatus: txFinance?.settlementStatus ?? 'PENDING',
             paymentMethod: payment?.paymentMethod ?? null,
             paymentStatus: payment?.status ?? null,
             latestPayment: payment,
@@ -1761,10 +1918,193 @@ export class BookingService {
     }
   }
 
+  private async computeWalletCommissionSummary(
+    providerId: string,
+    monthStart: Date,
+    monthEnd: Date,
+    txItems: Booking[],
+    paymentMap: Map<string, BookingPaymentSummary>,
+  ) {
+    type RawCompletedFinanceRow = {
+      id: string;
+      total_price: string;
+      commission_rate: string;
+      service_address_snapshot: BookingAddressSnapshot | null;
+      inspection_images: BookingInspectionData | null;
+      completed_at: Date | string;
+      settlement_commission_rate: string | null;
+      settlement_commission_amount: string | null;
+      has_payos_paid: boolean;
+      has_cod_paid: boolean;
+      has_blocking_refund: boolean;
+    };
+
+    const txByBookingId = new Map<
+      string,
+      {
+        commissionRate: number;
+        commissionAmount: number;
+        settlementStatus:
+          'RECORDED_SIMULATED' | 'PENDING' | 'CASH_DIRECT' | 'REFUND_BLOCKED';
+      }
+    >();
+
+    if (typeof this.dataSource?.query !== 'function') {
+      return { monthCommission: 0, lifetimeCommission: 0, txByBookingId };
+    }
+
+    const rows = await this.dataSource.query<RawCompletedFinanceRow[]>(
+      `
+      SELECT
+        booking.id,
+        booking.total_price,
+        booking.commission_rate,
+        booking.service_address_snapshot,
+        booking.inspection_images,
+        ${COMPLETED_AT_EXPR} AS completed_at,
+        s.commission_rate AS settlement_commission_rate,
+        s.commission_amount AS settlement_commission_amount,
+        EXISTS (
+          SELECT 1 FROM payment p
+          WHERE p.booking_id = booking.id
+            AND p.status = $2
+            AND p.payment_method = $3
+            AND p.manual_review_required = false
+        ) AS has_payos_paid,
+        EXISTS (
+          SELECT 1 FROM payment p
+          WHERE p.booking_id = booking.id
+            AND p.status = $2
+            AND p.payment_method = $4
+            AND p.manual_review_required = false
+        ) AS has_cod_paid,
+        EXISTS (
+          SELECT 1 FROM payment_refund r
+          WHERE r.booking_id = booking.id
+            AND r.status = ANY($5)
+        ) AS has_blocking_refund
+      FROM booking
+      LEFT JOIN provider_settlement s ON s.booking_id = booking.id
+      WHERE booking.provider_id = $1
+        AND booking.status = $6
+      `,
+      [
+        providerId,
+        PaymentStatus.COMPLETED,
+        PaymentMethod.PAYOS,
+        PaymentMethod.COD,
+        [RefundRequestStatus.REQUESTED, RefundRequestStatus.APPROVED_SIMULATED],
+        BookingStatus.COMPLETED,
+      ],
+    );
+
+    let monthCommission = 0;
+    let lifetimeCommission = 0;
+
+    for (const row of rows) {
+      const hasSettlement = row.settlement_commission_amount !== null;
+      let commissionRate = 0;
+      let commissionAmount = 0;
+      let settlementStatus:
+        'RECORDED_SIMULATED' | 'PENDING' | 'CASH_DIRECT' | 'REFUND_BLOCKED' =
+        'PENDING';
+
+      if (hasSettlement) {
+        commissionRate = Number(row.settlement_commission_rate ?? 0);
+        commissionAmount = Math.round(
+          Number(row.settlement_commission_amount ?? 0),
+        );
+        settlementStatus = 'RECORDED_SIMULATED';
+      } else if (row.has_blocking_refund) {
+        settlementStatus = 'REFUND_BLOCKED';
+      } else if (row.has_cod_paid && !row.has_payos_paid) {
+        settlementStatus = 'CASH_DIRECT';
+      } else if (row.has_payos_paid) {
+        commissionRate = Number(row.commission_rate ?? DEFAULT_COMMISSION_RATE);
+        const parts = extractBookingFeeParts({
+          totalPrice: Number(row.total_price),
+          serviceAddressSnapshot: row.service_address_snapshot,
+          inspectionImages: row.inspection_images,
+        });
+        commissionAmount = calculateCommissionAmount(
+          parts.serviceSubtotal,
+          commissionRate,
+        );
+        settlementStatus = 'PENDING';
+      } else {
+        settlementStatus = 'CASH_DIRECT';
+      }
+
+      lifetimeCommission += commissionAmount;
+      const completedAt = new Date(row.completed_at);
+      if (completedAt >= monthStart && completedAt < monthEnd) {
+        monthCommission += commissionAmount;
+      }
+      txByBookingId.set(row.id, {
+        commissionRate,
+        commissionAmount,
+        settlementStatus,
+      });
+    }
+
+    for (const item of txItems) {
+      if (!txByBookingId.has(item.id)) {
+        const payment = paymentMap.get(item.id);
+        const isCod =
+          String(payment?.paymentMethod ?? '') === String(PaymentMethod.COD);
+        const parts = extractBookingFeeParts(item);
+        const rate = isCod
+          ? 0
+          : Number(item.commissionRate ?? DEFAULT_COMMISSION_RATE);
+        const amount = isCod
+          ? 0
+          : calculateCommissionAmount(parts.serviceSubtotal, rate);
+        txByBookingId.set(item.id, {
+          commissionRate: rate,
+          commissionAmount: amount,
+          settlementStatus: isCod ? 'CASH_DIRECT' : 'PENDING',
+        });
+      }
+    }
+
+    return { monthCommission, lifetimeCommission, txByBookingId };
+  }
+
   private serializeBookingSummary(
     booking: Booking,
     latestPayment: BookingPaymentSummary | null,
+    options?: { includeCommission?: boolean },
   ) {
+    const commissionBreakdown = options?.includeCommission
+      ? (() => {
+          const parts = extractBookingFeeParts(booking);
+          const isCod =
+            String(latestPayment?.paymentMethod ?? '') ===
+            String(PaymentMethod.COD);
+          const isClosedWithoutCommission =
+            isCod ||
+            booking.status === BookingStatus.CANCELLED ||
+            booking.status === BookingStatus.REJECTED;
+          const commissionRate = isCod
+            ? 0
+            : Number(booking.commissionRate ?? DEFAULT_COMMISSION_RATE);
+          const estimatedCommission = isClosedWithoutCommission
+            ? 0
+            : calculateCommissionAmount(parts.serviceSubtotal, commissionRate);
+          return {
+            serviceSubtotal: parts.serviceSubtotal,
+            distanceFee: parts.distanceFee,
+            extraMaterialsTotal: parts.extraMaterialsTotal,
+            commissionRate,
+            estimatedCommission,
+            estimatedNetIncome: Math.max(
+              0,
+              Number(booking.totalPrice) - estimatedCommission,
+            ),
+          };
+        })()
+      : undefined;
+
     return {
       id: booking.id,
       bookingCode: booking.bookingCode,
@@ -1772,6 +2112,7 @@ export class BookingService {
       scheduledStartAt: toVnIsoString(booking.scheduledStartAt),
       scheduledEndAt: toVnIsoString(booking.scheduledEndAt),
       totalPrice: Number(booking.totalPrice),
+      ...(commissionBreakdown ? { commissionBreakdown } : {}),
       serviceTitleSnapshot: booking.serviceTitleSnapshot,
       addressSummary: {
         fullName: booking.serviceAddressSnapshot.fullName,

@@ -635,7 +635,7 @@ export class ProviderService {
     limit?: number;
   }) {
     const page = Math.max(1, Number(filters.page) || 1);
-    const limit = Math.max(1, Math.min(100, Number(filters.limit) || 10));
+    const limit = Math.max(1, Math.min(50, Number(filters.limit) || 10));
     const skip = (page - 1) * limit;
 
     const qb = this.profileRepo

@@ -75,6 +75,18 @@ describe('SettlementService', () => {
     status: BookingStatus;
     providerId: string;
     bookingCode: string;
+    totalPrice: number;
+    commissionRate: number;
+    serviceAddressSnapshot: { distanceFee: number };
+    inspectionImages: {
+      before: unknown[];
+      after: unknown[];
+      extraMaterials?: Array<{
+        name: string;
+        quantity: number;
+        unitPrice: number;
+      }>;
+    } | null;
     provider: { id: string; userId: string };
   };
   let payments: FakeRepo;
@@ -100,6 +112,10 @@ describe('SettlementService', () => {
       status: BookingStatus.COMPLETED,
       providerId: 'provider-1',
       bookingCode: 'SV-20261201-AABBCC',
+      totalPrice: 200000,
+      commissionRate: 10,
+      serviceAddressSnapshot: { distanceFee: 0 },
+      inspectionImages: null,
       provider: { id: 'provider-1', userId: PROVIDER.id },
     };
     payments = new FakeRepo();
@@ -140,13 +156,17 @@ describe('SettlementService', () => {
     );
   });
 
-  it('ghi nhận mô phỏng 100% số tiền khách đã trả online, không chuyển khoản', async () => {
+  it('ghi nhận mô phỏng quyết toán có khấu trừ hoa hồng 10% trên tiền công, không chuyển khoản', async () => {
     paid();
 
     const view = await service.recordSimulated(BOOKING_ID, ADMIN);
 
     expect(view).toMatchObject({
-      amount: 200000,
+      grossAmount: 200000,
+      commissionRate: 10,
+      commissionAmount: 20000,
+      netAmount: 180000,
+      amount: 180000,
       status: ProviderSettlementStatus.RECORDED_SIMULATED,
       isSimulated: true,
       paymentMode: PaymentMode.DEMO,
@@ -154,6 +174,34 @@ describe('SettlementService', () => {
     expect(settlements.rows[0]).toMatchObject({
       isSimulated: true,
       recordedBy: ADMIN.id,
+      grossAmount: 200000,
+      commissionAmount: 20000,
+      netAmount: 180000,
+    });
+  });
+
+  it('S31.5: chỉ tính hoa hồng trên tiền công, loại trừ phí di chuyển và vật tư phát sinh', async () => {
+    booking.totalPrice = 630000;
+    booking.commissionRate = 10;
+    booking.serviceAddressSnapshot = { distanceFee: 30000 };
+    booking.inspectionImages = {
+      before: [],
+      after: [],
+      extraMaterials: [{ name: 'Ống đồng', quantity: 1, unitPrice: 100000 }],
+    };
+    paid({ amount: 630000 });
+
+    const view = await service.recordSimulated(BOOKING_ID, ADMIN);
+
+    expect(view).toMatchObject({
+      serviceSubtotal: 500000,
+      distanceFee: 30000,
+      extraMaterialsTotal: 100000,
+      grossAmount: 630000,
+      commissionRate: 10,
+      commissionAmount: 50000,
+      netAmount: 580000,
+      amount: 580000,
     });
   });
 

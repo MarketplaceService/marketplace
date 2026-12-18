@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Booking } from 'src/app/booking/entities/booking.entity';
+import type {
+  BookingAddressSnapshot,
+  BookingInspectionData,
+} from 'src/app/booking/booking.types';
+import {
+  calculateSettlementBreakdown,
+  DEFAULT_COMMISSION_RATE,
+} from 'src/app/commission/commission-calculator';
 import {
   apiConflict,
   apiForbidden,
@@ -39,8 +47,17 @@ export interface EligibleSettlementView {
   serviceTitle: string;
   completedAt: string;
   paymentId: string;
-  /** MVP: thợ nhận 100% số tiền khách đã trả, chưa tính hoa hồng */
+  /** Tiền quyết toán cho Thợ sau khi trừ hoa hồng sàn */
   amount: number;
+  grossAmount: number;
+  onlinePaidAmount: number;
+  directCashAmount: number;
+  serviceSubtotal: number;
+  distanceFee: number;
+  extraMaterialsTotal: number;
+  commissionRate: number;
+  commissionAmount: number;
+  netAmount: number;
   paymentMode: PaymentMode;
   paidAt: string | null;
 }
@@ -53,6 +70,14 @@ export interface SettlementView {
   providerName: string | null;
   paymentId: string;
   amount: number;
+  grossAmount: number;
+  commissionRate: number;
+  commissionAmount: number;
+  netAmount: number;
+  serviceSubtotal: number;
+  distanceFee: number;
+  extraMaterialsTotal: number;
+  directCashAmount: number;
   paymentMode: PaymentMode;
   status: ProviderSettlementStatus;
   /** Luôn true: chỉ là ghi nhận, không có tiền nào được chuyển cho thợ */
@@ -161,6 +186,10 @@ export class SettlementService {
         'booking.id AS booking_id',
         'booking.booking_code AS booking_code',
         'booking.provider_id AS provider_id',
+        'booking.total_price AS total_price',
+        'booking.commission_rate AS commission_rate',
+        'booking.service_address_snapshot AS service_address_snapshot',
+        'booking.inspection_images AS inspection_images',
         'booking.service_title_snapshot AS service_title',
         'provider.display_name AS provider_name',
         'customer.name AS customer_name',
@@ -177,6 +206,10 @@ export class SettlementService {
         booking_id: string;
         booking_code: string;
         provider_id: string;
+        total_price: string;
+        commission_rate: string;
+        service_address_snapshot: BookingAddressSnapshot | null;
+        inspection_images: BookingInspectionData | null;
         service_title: string;
         provider_name: string | null;
         customer_name: string | null;
@@ -188,19 +221,39 @@ export class SettlementService {
       }>();
 
     return {
-      items: rows.map((row) => ({
-        bookingId: row.booking_id,
-        bookingCode: row.booking_code,
-        providerId: row.provider_id,
-        providerName: row.provider_name,
-        customerName: row.customer_name,
-        serviceTitle: row.service_title,
-        completedAt: toVnIsoString(new Date(row.completed_at)),
-        paymentId: row.payment_id,
-        amount: Number(row.amount),
-        paymentMode: row.payment_mode,
-        paidAt: row.paid_at ? toVnIsoString(new Date(row.paid_at)) : null,
-      })),
+      items: rows.map((row) => {
+        const breakdown = calculateSettlementBreakdown({
+          totalPrice: Number(row.total_price ?? row.amount),
+          serviceAddressSnapshot: row.service_address_snapshot,
+          inspectionImages: row.inspection_images,
+          onlinePaidAmount: Number(row.amount),
+          commissionRate: Number(
+            row.commission_rate ?? DEFAULT_COMMISSION_RATE,
+          ),
+        });
+        return {
+          bookingId: row.booking_id,
+          bookingCode: row.booking_code,
+          providerId: row.provider_id,
+          providerName: row.provider_name,
+          customerName: row.customer_name,
+          serviceTitle: row.service_title,
+          completedAt: toVnIsoString(new Date(row.completed_at)),
+          paymentId: row.payment_id,
+          amount: breakdown.netAmount,
+          grossAmount: breakdown.grossAmount,
+          onlinePaidAmount: breakdown.onlinePaidAmount,
+          directCashAmount: breakdown.directCashAmount,
+          serviceSubtotal: breakdown.serviceSubtotal,
+          distanceFee: breakdown.distanceFee,
+          extraMaterialsTotal: breakdown.extraMaterialsTotal,
+          commissionRate: breakdown.commissionRate,
+          commissionAmount: breakdown.commissionAmount,
+          netAmount: breakdown.netAmount,
+          paymentMode: row.payment_mode,
+          paidAt: row.paid_at ? toVnIsoString(new Date(row.paid_at)) : null,
+        };
+      }),
       total,
       page,
       limit,
@@ -279,12 +332,26 @@ export class SettlementService {
           apiConflict('errors.settlement.alreadyRecorded');
         }
 
+        const breakdown = calculateSettlementBreakdown({
+          totalPrice: Number(booking.totalPrice ?? payment.amount),
+          serviceAddressSnapshot: booking.serviceAddressSnapshot,
+          inspectionImages: booking.inspectionImages,
+          onlinePaidAmount: Number(payment.amount),
+          commissionRate: Number(
+            booking.commissionRate ?? DEFAULT_COMMISSION_RATE,
+          ),
+        });
+
         const saved = await repo.save(
           repo.create({
             bookingId,
             providerId: booking.providerId,
             paymentId: payment.id,
-            amount: Number(payment.amount),
+            amount: breakdown.netAmount,
+            grossAmount: breakdown.grossAmount,
+            commissionRate: breakdown.commissionRate,
+            commissionAmount: breakdown.commissionAmount,
+            netAmount: breakdown.netAmount,
             status: ProviderSettlementStatus.RECORDED_SIMULATED,
             recordedBy: admin.id,
             isSimulated: true,
@@ -386,6 +453,21 @@ export class SettlementService {
   }
 
   private toView(row: ProviderSettlement): SettlementView {
+    const netAmount = Number(row.netAmount ?? row.amount);
+    const grossAmount = Number(
+      row.grossAmount ?? row.payment?.amount ?? row.amount,
+    );
+    const commissionRate = Number(row.commissionRate ?? 0);
+    const commissionAmount = Number(row.commissionAmount ?? 0);
+    const bookingTotal = Number(row.booking?.totalPrice ?? grossAmount);
+    const breakdown = calculateSettlementBreakdown({
+      totalPrice: bookingTotal,
+      serviceAddressSnapshot: row.booking?.serviceAddressSnapshot,
+      inspectionImages: row.booking?.inspectionImages,
+      onlinePaidAmount: grossAmount,
+      commissionRate,
+    });
+
     return {
       id: row.id,
       bookingId: row.bookingId,
@@ -393,7 +475,15 @@ export class SettlementService {
       providerId: row.providerId,
       providerName: row.provider?.displayName ?? null,
       paymentId: row.paymentId,
-      amount: Number(row.amount),
+      amount: netAmount,
+      grossAmount,
+      commissionRate,
+      commissionAmount,
+      netAmount,
+      serviceSubtotal: breakdown.serviceSubtotal,
+      distanceFee: breakdown.distanceFee,
+      extraMaterialsTotal: breakdown.extraMaterialsTotal,
+      directCashAmount: Math.max(0, bookingTotal - grossAmount),
       paymentMode: row.payment?.mode ?? PaymentMode.PAYOS_LIVE,
       status: row.status,
       isSimulated: true,

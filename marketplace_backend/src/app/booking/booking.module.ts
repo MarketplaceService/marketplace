@@ -12,6 +12,7 @@ import { BookingSyncController } from './booking-sync.controller';
 import { BookingSyncService } from './booking-sync.service';
 import { ReviewModule } from '../review/review.module';
 import { ChatModule } from '../chat/chat.module';
+import { CommissionModule } from '../commission/commission.module';
 import { NotificationModule } from '../notification/notification.module';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
@@ -36,6 +37,7 @@ import { ProviderBookingController } from './provider-booking.controller';
     PaymentModule,
     ReviewModule,
     ChatModule,
+    CommissionModule,
     NotificationModule,
   ],
   controllers: [

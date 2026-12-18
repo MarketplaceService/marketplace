@@ -38,6 +38,8 @@ describe('BookingService', () => {
   let assertReadyToStartMock: jest.Mock;
   let markCompletedMock: jest.Mock;
   let cancelPendingPaymentsMock: jest.Mock;
+  let syncAmountOnBookingUpdateMock: jest.Mock;
+  let cancelOrRefundMock: jest.Mock;
   let releaseGatewayLinksMock: jest.Mock;
   let mockPaymentPort: BookingPaymentPort;
   let bookingRepo: { findOne: jest.Mock; createQueryBuilder?: jest.Mock };
@@ -104,12 +106,16 @@ describe('BookingService', () => {
     assertReadyToStartMock = jest.fn().mockResolvedValue(undefined);
     markCompletedMock = jest.fn().mockResolvedValue(null);
     cancelPendingPaymentsMock = jest.fn().mockResolvedValue(null);
+    syncAmountOnBookingUpdateMock = jest.fn().mockResolvedValue(null);
+    cancelOrRefundMock = jest.fn().mockResolvedValue(null);
     releaseGatewayLinksMock = jest.fn().mockResolvedValue(undefined);
     mockPaymentPort = {
       initPayment: initPaymentMock,
       assertReadyToStart: assertReadyToStartMock,
       markCompletedOnAcceptance: markCompletedMock,
       cancelPendingPayments: cancelPendingPaymentsMock,
+      syncAmountOnBookingUpdate: syncAmountOnBookingUpdateMock,
+      cancelOrRefund: cancelOrRefundMock,
       releaseGatewayLinks: releaseGatewayLinksMock,
       findByBookingId: jest.fn().mockResolvedValue([]),
       findLatestByBookingIds: jest.fn().mockResolvedValue(new Map()),
@@ -576,6 +582,16 @@ describe('BookingService', () => {
       customerId: CUSTOMER_ID,
       providerId: PROVIDER_ID,
       status: BookingStatus.IN_PROGRESS,
+      totalPrice: 200000,
+      serviceAddressSnapshot: {
+        ...baseAddress,
+        addressId: ADDRESS_ID,
+        distanceKm: 0,
+        distanceFee: 0,
+        basePriceSnapshot: 200000,
+        priceUnitSnapshot: PriceUnit.FIXED,
+        durationMinutesSnapshot: 60,
+      },
       inspectionImages: null,
     };
     bookingRepoInTx.findOne.mockResolvedValue(inProgressBooking);
@@ -727,5 +743,220 @@ describe('BookingService', () => {
     expect(listQb.andWhere).toHaveBeenCalledWith('review.id IS NULL');
     expect(res.counts.unreviewed).toBe(1);
     expect(res.items[0].hasReview).toBe(false);
+  });
+
+  it('submitInspection cộng tiền vật tư phát sinh vào booking.totalPrice, đồng bộ payment và nộp lại không bị cộng dồn', async () => {
+    const inProgressBooking: {
+      id: string;
+      customerId: string;
+      providerId: string;
+      status: BookingStatus;
+      totalPrice: number;
+      serviceAddressSnapshot: Record<string, unknown>;
+      inspectionImages: Record<string, unknown> | null;
+    } = {
+      id: BOOKING_ID,
+      customerId: CUSTOMER_ID,
+      providerId: PROVIDER_ID,
+      status: BookingStatus.IN_PROGRESS,
+      totalPrice: 200000,
+      serviceAddressSnapshot: {
+        ...baseAddress,
+        addressId: ADDRESS_ID,
+        distanceKm: 5,
+        distanceFee: 10000,
+        basePriceSnapshot: 200000,
+        priceUnitSnapshot: PriceUnit.FIXED,
+        durationMinutesSnapshot: 60,
+      },
+      inspectionImages: null,
+    };
+    bookingRepoInTx.findOne.mockResolvedValue(inProgressBooking);
+
+    // Lần 1: thêm 2 loại vật tư = 2*50_000 + 1*80_000 = 180_000 => totalPrice = 210_000 + 180_000 = 390_000
+    await service.submitInspection(PROVIDER_USER_ID, BOOKING_ID, {
+      before: [
+        {
+          url: `https://storage.test/object/sign/private-files/bookings/inspections/${BOOKING_ID}/before/b.png`,
+          capturedAt: new Date().toISOString(),
+        },
+      ],
+      after: [
+        {
+          url: `https://storage.test/object/sign/private-files/bookings/inspections/${BOOKING_ID}/after/a.png`,
+          capturedAt: new Date().toISOString(),
+        },
+      ],
+      extraMaterials: [
+        { name: 'Ống đồng', quantity: 2, unitPrice: 50000 },
+        { name: 'Gas lạnh', quantity: 1, unitPrice: 80000 },
+      ],
+    });
+
+    expect(inProgressBooking.totalPrice).toBe(390000);
+    expect(syncAmountOnBookingUpdateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      BOOKING_ID,
+      390000,
+    );
+    expect(releaseGatewayLinksMock).toHaveBeenCalledWith(BOOKING_ID);
+
+    // Lần 2: sửa lại chỉ còn 1 vật tư 50_000 => phải tính lại từ gốc 210_000 + 50_000 = 260_000 (không cộng dồn)
+    await service.submitInspection(PROVIDER_USER_ID, BOOKING_ID, {
+      before: [
+        {
+          url: `https://storage.test/object/sign/private-files/bookings/inspections/${BOOKING_ID}/before/b.png`,
+          capturedAt: new Date().toISOString(),
+        },
+      ],
+      after: [
+        {
+          url: `https://storage.test/object/sign/private-files/bookings/inspections/${BOOKING_ID}/after/a.png`,
+          capturedAt: new Date().toISOString(),
+        },
+      ],
+      extraMaterials: [{ name: 'Ống đồng', quantity: 1, unitPrice: 50000 }],
+    });
+
+    expect(inProgressBooking.totalPrice).toBe(260000);
+    expect(syncAmountOnBookingUpdateMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      BOOKING_ID,
+      260000,
+    );
+  });
+
+  it('cancelBookingInDispute cho phép ADMIN hủy đơn COMPLETED -> CANCELLED và gọi cancelOrRefund', async () => {
+    const completedBooking = {
+      id: BOOKING_ID,
+      bookingCode: 'SV-20261122-AABBCC',
+      customerId: CUSTOMER_ID,
+      providerId: PROVIDER_ID,
+      status: BookingStatus.COMPLETED,
+      cancelReason: null as string | null,
+      cancelledBy: null as string | null,
+      provider: {
+        id: PROVIDER_ID,
+        userId: PROVIDER_USER_ID,
+        displayName: 'Thợ Minh',
+      },
+    };
+    bookingRepoInTx.findOne.mockResolvedValue(completedBooking);
+
+    const manager = dataSource.manager as never;
+    const outcome = await service.cancelBookingInDispute(manager, {
+      bookingId: BOOKING_ID,
+      adminId: 'admin-1',
+      reason: 'Chấp nhận khiếu nại hoàn tiền',
+    });
+
+    expect(completedBooking.status).toBe(BookingStatus.CANCELLED);
+    expect(completedBooking.cancelledBy).toBe('admin-1');
+    expect(completedBooking.cancelReason).toBe('Chấp nhận khiếu nại hoàn tiền');
+    expect(historyRepoInTx.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookingId: BOOKING_ID,
+        oldStatus: BookingStatus.COMPLETED,
+        newStatus: BookingStatus.CANCELLED,
+        changedBy: 'admin-1',
+      }),
+    );
+    expect(cancelOrRefundMock).toHaveBeenCalledWith(
+      manager,
+      BOOKING_ID,
+      'Chấp nhận khiếu nại hoàn tiền',
+      'admin-1',
+    );
+    expect(outcome).toMatchObject({
+      bookingId: BOOKING_ID,
+      bookingCode: 'SV-20261122-AABBCC',
+      customerId: CUSTOMER_ID,
+      providerUserId: PROVIDER_USER_ID,
+    });
+  });
+
+  it('S31.5/S31.6: chốt commissionRate tại thời điểm tạo đơn và ẩn hoa hồng khỏi Customer', async () => {
+    const sampleBooking = {
+      id: BOOKING_ID,
+      bookingCode: 'SV-20261122-CC1122',
+      customerId: CUSTOMER_ID,
+      providerId: PROVIDER_ID,
+      serviceId: SERVICE_ID,
+      scheduledStartAt: startAt,
+      scheduledEndAt: new Date(startAt.getTime() + 60 * 60_000),
+      totalPrice: 630000,
+      commissionRate: 15,
+      serviceTitleSnapshot: 'Vệ sinh máy lạnh',
+      serviceAddressSnapshot: {
+        fullName: 'Nguyễn Văn A',
+        phone: '0909123456',
+        addressLine1: '123 Lê Văn Việt',
+        ward: 'Hiệp Phú',
+        district: 'TP. Thủ Đức',
+        city: 'TP. Hồ Chí Minh',
+        distanceKm: 5,
+        distanceFee: 30000,
+        basePriceSnapshot: 500000,
+        priceUnitSnapshot: PriceUnit.FIXED,
+        durationMinutesSnapshot: 60,
+      },
+      inspectionImages: {
+        before: [],
+        after: [],
+        extraMaterials: [{ name: 'Ống đồng', quantity: 1, unitPrice: 100000 }],
+      },
+      status: BookingStatus.PENDING,
+      provider: {
+        id: PROVIDER_ID,
+        userId: PROVIDER_USER_ID,
+        displayName: 'Thợ Minh',
+        phone: '0901112223',
+        user: { image: null },
+        isOnline: true,
+      },
+      customer: {
+        id: CUSTOMER_ID,
+        name: 'Nguyễn Văn A',
+        phone: '0909123456',
+        image: null,
+      },
+      statusHistories: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as unknown as Booking;
+
+    bookingRepo.findOne.mockResolvedValue(sampleBooking);
+    (mockPaymentPort.findByBookingId as jest.Mock).mockResolvedValue([
+      {
+        id: 'pay-1',
+        bookingId: BOOKING_ID,
+        paymentMethod: PaymentMethod.PAYOS,
+        status: PaymentStatus.PENDING,
+        amount: 630000,
+      },
+    ]);
+
+    const providerView = await service.getBookingDetail(
+      { id: PROVIDER_USER_ID, role: UserRole.PROVIDER },
+      BOOKING_ID,
+    );
+    expect(
+      (providerView as Record<string, unknown>).commissionBreakdown,
+    ).toEqual({
+      serviceSubtotal: 500000,
+      distanceFee: 30000,
+      extraMaterialsTotal: 100000,
+      commissionRate: 15,
+      estimatedCommission: 75000,
+      estimatedNetIncome: 555000,
+    });
+
+    const customerView = await service.getBookingDetail(
+      { id: CUSTOMER_ID, role: UserRole.CUSTOMER },
+      BOOKING_ID,
+    );
+    expect(
+      (customerView as Record<string, unknown>).commissionBreakdown,
+    ).toBeUndefined();
   });
 });

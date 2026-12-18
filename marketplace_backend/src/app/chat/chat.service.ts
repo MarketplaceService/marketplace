@@ -273,7 +273,7 @@ export class ChatService {
   ) {
     await this.assertMembership(currentUserId, conversationId);
 
-    const limit = Math.max(1, Math.min(100, Number(query.limit) || 30));
+    const limit = Math.max(1, Math.min(50, Number(query.limit) || 30));
     const parsedCursor = query.cursor ? decodeCursor(query.cursor) : null;
 
     const qb = this.messageRepo
@@ -475,30 +475,6 @@ export class ChatService {
     });
   }
 
-  async createSystemMessageForConversation(
-    conversationId: string,
-    actorUserId: string,
-    content: string,
-  ): Promise<SerializedChatMessage | null> {
-    const trimmed = content.trim();
-    if (!trimmed) return null;
-
-    const participants = await this.participantRepo.find({
-      where: { conversationId },
-      select: { userId: true },
-    });
-    if (participants.length === 0) return null;
-
-    return this.persistAndBroadcastMessage({
-      conversationId,
-      senderId: actorUserId,
-      messageType: MessageType.SYSTEM,
-      content: trimmed,
-      participantUserIds: participants.map((p) => p.userId),
-      advanceSenderReadAt: true,
-    });
-  }
-
   async assertMembership(
     userId: string,
     conversationId: string,
@@ -525,14 +501,6 @@ export class ChatService {
     }
 
     return participants;
-  }
-
-  async getPartnerUserId(
-    userId: string,
-    conversationId: string,
-  ): Promise<string | null> {
-    const participants = await this.assertMembership(userId, conversationId);
-    return participants.find((p) => p.userId !== userId)?.userId ?? null;
   }
 
   async getChatPartnerUserIds(userId: string): Promise<string[]> {

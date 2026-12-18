@@ -39,8 +39,13 @@ function resolveNotificationTarget(
   user: User,
   pathname: string,
 ): string | null {
-  const { referenceType, referenceId, title } = notification;
-  if (!referenceType) return null;
+  const { referenceType, referenceId, title, type } = notification;
+  if (!referenceType) {
+    if (type === "SYSTEM" && title.toLowerCase().includes("hoa hồng")) {
+      return user.role === "provider" ? "/provider/wallet" : "/admin/commission";
+    }
+    return null;
+  }
 
   switch (referenceType) {
     case "BOOKING": {
@@ -75,7 +80,12 @@ function resolveNotificationTarget(
       return "/provider/register";
     }
     case "REPORT": {
-      return user.role === "admin" ? "/admin/providers" : "/bookings";
+      if (user.role === "admin") {
+        return referenceId
+          ? `/admin/reports?reportId=${referenceId}`
+          : "/admin/reports";
+      }
+      return "/bookings#my-reports";
     }
     default:
       return null;
