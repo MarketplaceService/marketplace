@@ -1,6 +1,7 @@
 import { getAuthClient } from "@/lib/auth/auth-client";
 import {
   AuthResponse,
+  ChangePasswordDto,
   ForgotPasswordDto,
   ForgotPasswordResponse,
   ResetPasswordDto,
@@ -199,4 +200,45 @@ export const authSerivce = {
   signOut: async (): Promise<void> => {
     await getAuthClient().signOut();
   },
+
+  /** Tài khoản có mật khẩu đăng nhập hay không (tài khoản chỉ dùng Google thì không có) */
+  hasPassword: async (): Promise<boolean> => {
+    const res = await getAuthClient().listAccounts();
+    if (res.error) throw toAuthError(res.error, "Không kiểm tra được phương thức đăng nhập");
+    return (res.data ?? []).some((account) => account.providerId === "credential");
+  },
+
+  /** Đổi mật khẩu và thu hồi mọi phiên khác; phiên hiện tại được cấp lại cookie mới */
+  changePassword: async (data: ChangePasswordDto): Promise<void> => {
+    const res = await getAuthClient().changePassword({
+      currentPassword: data.currentPassword,
+      newPassword: data.newPassword,
+      revokeOtherSessions: true,
+    });
+    if (res.error) throw toAuthError(res.error, "Đổi mật khẩu thất bại");
+  },
+
+  revokeOtherSessions: async (): Promise<void> => {
+    const res = await getAuthClient().revokeOtherSessions();
+    if (res.error) throw toAuthError(res.error, "Không đăng xuất được các thiết bị khác");
+  },
 };
+
+/** Lỗi từ better-auth, giữ lại `code` và `status` để giao diện xử lý từng trường hợp */
+export class AuthActionError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "AuthActionError";
+  }
+}
+
+function toAuthError(
+  error: { message?: string; code?: string; status?: number },
+  fallback: string,
+): AuthActionError {
+  return new AuthActionError(error.message || fallback, error.code, error.status);
+}

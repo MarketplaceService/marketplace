@@ -1,6 +1,7 @@
 "use client";
 
 import { useResetPassword } from "@/hooks/use-auth";
+import { newPasswordSchema } from "@/lib/auth/password-rules";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo } from "react";
@@ -40,11 +41,7 @@ export function ResetPasswordForm({
     () =>
       z
         .object({
-          newPassword: z
-            .string()
-            .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
-            .regex(/[A-Z]/, "Mật khẩu phải có ít nhất 1 chữ hoa")
-            .regex(/[0-9]/, "Mật khẩu phải có ít nhất 1 chữ số"),
+          newPassword: newPasswordSchema,
           confirmPassword: z.string(),
         })
         .refine((data) => data.newPassword === data.confirmPassword, {

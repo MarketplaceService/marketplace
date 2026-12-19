@@ -43,7 +43,17 @@ export async function proxy(request: NextRequest) {
     return redirectToSignIn(request);
   }
 
-  const role = requiredRole(request.nextUrl.pathname);
+  const { pathname } = request.nextUrl;
+
+  // Admin quản lý tài khoản trong cổng quản trị, không dùng trang /account của khách hàng
+  if (
+    session.user.role === "admin" &&
+    (pathname === "/account" || pathname.startsWith("/account/"))
+  ) {
+    return NextResponse.redirect(new URL("/admin/account", request.url));
+  }
+
+  const role = requiredRole(pathname);
 
   if (role && session.user.role !== role) {
     return NextResponse.redirect(new URL("/403", request.url));
