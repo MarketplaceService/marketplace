@@ -16,7 +16,10 @@ export const useProfile = () => {
   });
 };
 
-export const useUpdateProfile = () => {
+/**
+ * @param toastOnError tắt đi khi nơi gọi tự báo lỗi (ví dụ hiện lỗi ngay tại trường của biểu mẫu)
+ */
+export const useUpdateProfile = ({ toastOnError = true } = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -28,7 +31,7 @@ export const useUpdateProfile = () => {
       toast.success("Đã lưu thông tin cá nhân");
     },
 
-    onError: mutationErrorToast("Không thể lưu thông tin cá nhân"),
+    onError: toastOnError ? mutationErrorToast("Không thể lưu thông tin cá nhân") : undefined,
   });
 };
 

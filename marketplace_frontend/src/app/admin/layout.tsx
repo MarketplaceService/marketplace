@@ -55,7 +55,7 @@ export default function AdminLayout({
     },
     {
       label: "Tài khoản",
-      href: "/account",
+      href: "/admin/account",
       icon: Users,
     },
   ];
@@ -66,6 +66,7 @@ export default function AdminLayout({
       portalHomeHref="/admin"
       logoBadge="Admin"
       navItems={navItems}
+      accountHref="/admin/account"
     >
       {children}
     </DashboardShell>

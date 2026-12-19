@@ -36,6 +36,8 @@ export interface DashboardShellProps {
   navItems: DashboardNavItem[];
   headerExtra?: React.ReactNode;
   notificationMessage?: string;
+  /** Trang tài khoản mở từ menu avatar */
+  accountHref?: string;
   children: React.ReactNode;
 }
 
@@ -45,6 +47,7 @@ export function DashboardShell({
   logoBadge,
   navItems,
   headerExtra,
+  accountHref = "/account",
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -274,7 +277,7 @@ export function DashboardShell({
               isSigningOut={isSigningOut}
               onSignOut={() => signOut()}
               signInHref="/auth/signin"
-              accountHref="/account"
+              accountHref={accountHref}
             />
           </div>
         </header>
