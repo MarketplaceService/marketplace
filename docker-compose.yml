@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: servigo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-marketplace}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - servigo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-marketplace}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - servigo-net
+
+  backend:
+    build:
+      context: ./marketplace_backend
+      dockerfile: Dockerfile
+    container_name: servigo-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+      CORS_OTHER_URL: ${CORS_OTHER_URL:-}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-marketplace}
+      DB_SSL: "false"
+      DB_RUN_MIGRATIONS: "false"
+      SEED_SAMPLES: ${SEED_SAMPLES:-false}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      APPS_SCRIPT_MAIL_URL: ${APPS_SCRIPT_MAIL_URL:-}
+      APPS_SCRIPT_MAIL_SECRET: ${APPS_SCRIPT_MAIL_SECRET:-}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      SUPABASE_BUCKET_NAME: ${SUPABASE_BUCKET_NAME:-avatars}
+      SUPABASE_PRIVATE_BUCKET_NAME: ${SUPABASE_PRIVATE_BUCKET_NAME:-private-files}
+      MAPVINA_API_KEY: ${MAPVINA_API_KEY:-}
+      PAYMENT_MODE: ${PAYMENT_MODE:-DEMO}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-http://localhost:3000/payments/result}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-http://localhost:3000/payments/result}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks:
+      - servigo-net
+
+  frontend:
+    build:
+      context: ./marketplace_frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_MAPVINA_MAP_KEY: ${NEXT_PUBLIC_MAPVINA_MAP_KEY:-}
+        NEXT_PUBLIC_QUERY_DEVTOOLS: "false"
+    container_name: servigo-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      INTERNAL_API_URL: http://backend:8080
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-marketplace}
+      DB_SSL: "false"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      NEXT_PUBLIC_MAPVINA_MAP_KEY: ${NEXT_PUBLIC_MAPVINA_MAP_KEY:-}
+    ports:
+      - "3000:3000"
+    networks:
+      - servigo-net
+
+volumes:
+  servigo_pgdata:
+
+networks:
+  servigo-net:
+    driver: bridge

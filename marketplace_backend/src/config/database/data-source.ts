@@ -1,11 +1,18 @@
-import { DataSource } from 'typeorm';
+import { existsSync } from 'fs';
+import * as path from 'path';
 import * as dotenv from 'dotenv';
+import { DataSource } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { buildPgSsl } from './pg-ssl';
 
-dotenv.config({
-  path: process.env.NODE_ENV === 'production' ? '.env.prod' : '.env.dev',
-});
+const envPath =
+  process.env.NODE_ENV === 'production' ? '.env.prod' : '.env.dev';
+if (existsSync(envPath)) {
+  dotenv.config({ path: envPath });
+}
+
+const isCompiledJs = __filename.endsWith('.js');
+const rootDir = path.resolve(__dirname, '../..');
 
 export default new DataSource({
   type: 'postgres',
@@ -14,11 +21,14 @@ export default new DataSource({
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  // Chạy migration hoặc seed vào DB cloud: NODE_ENV=production đọc .env.prod, đặt DB_SSL=true ở đó
   ssl: buildPgSsl(process.env.DB_SSL, process.env.DB_SSL_CA),
-  entities: ['src/**/*.entity.ts'],
-  migrations: ['src/migrations/*.ts'],
+  entities: [
+    path.join(rootDir, isCompiledJs ? '**/*.entity.js' : '**/*.entity.ts'),
+  ],
+  migrations: [
+    path.join(rootDir, isCompiledJs ? 'migrations/*.js' : 'migrations/*.ts'),
+  ],
   synchronize: false,
   namingStrategy: new SnakeNamingStrategy(),
-  logging: true,
+  logging: process.env.NODE_ENV !== 'production',
 });

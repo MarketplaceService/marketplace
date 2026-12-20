@@ -2,6 +2,7 @@
 
 import { PaymentStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
+import { useProviderCommissionPolicy } from "@/hooks/use-commission";
 import { useProviderWallet } from "@/hooks/use-provider-bookings";
 import { getPaymentMethodLabel } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
@@ -66,6 +67,7 @@ export function ProviderWalletView() {
   // Lọc bảng sao kê theo phương thức của giao dịch đã trả; các thẻ tổng hợp không đổi
   const [paymentFilter, setPaymentFilter] = useState<PaymentMethod | null>(null);
 
+  const { data: commissionPolicy } = useProviderCommissionPolicy();
   const { data, isLoading, isError, refetch } = useProviderWallet({
     month: selectedMonth,
     page,
@@ -76,14 +78,24 @@ export function ProviderWalletView() {
   const handleExportCsv = async () => {
     setIsExporting(true);
     try {
-      const fullData = await bookingServices.getProviderWallet({
+      const firstPage = await bookingServices.getProviderWallet({
         month: selectedMonth,
         page: 1,
-        limit: 100,
+        limit: 50,
         paymentMethod: paymentFilter ?? undefined,
       });
 
-      const rows = fullData.transactions.items;
+      const rows = [...firstPage.transactions.items];
+      for (let p = 2; p <= firstPage.transactions.totalPages; p += 1) {
+        const nextPage = await bookingServices.getProviderWallet({
+          month: selectedMonth,
+          page: p,
+          limit: 50,
+          paymentMethod: paymentFilter ?? undefined,
+        });
+        rows.push(...nextPage.transactions.items);
+      }
+
       if (rows.length === 0) {
         toast.info(`Không có giao dịch đã hoàn thành trong tháng ${selectedMonth}`);
         return;
@@ -95,8 +107,13 @@ export function ProviderWalletView() {
         "Khách hàng",
         "Thời gian hẹn",
         "Hoàn tất lúc",
+        "Tiền công (VND)",
         "Phí di chuyển (VND)",
-        "Tổng doanh thu (VND)",
+        "Vật tư phát sinh (VND)",
+        "Tổng doanh thu gốc (VND)",
+        "Tỷ lệ hoa hồng (%)",
+        "Hoa hồng nền tảng (VND)",
+        "Thu nhập sau khấu trừ (VND)",
         "Thanh toán",
       ];
 
@@ -109,8 +126,13 @@ export function ProviderWalletView() {
             tx.customerName,
             formatVnDateTime(tx.scheduledStartAt),
             formatVnDateTime(tx.completedAt),
+            tx.serviceSubtotal,
             tx.distanceFee,
+            tx.extraMaterialsTotal,
             tx.totalPrice,
+            tx.commissionRate,
+            tx.commissionAmount,
+            tx.netAmount,
             tx.paymentMethod
               ? getPaymentMethodLabel(tx.paymentMethod, tx.latestPayment?.mode)
               : "Hoàn tất nghiệm thu",
@@ -195,6 +217,36 @@ export function ProviderWalletView() {
         </div>
       </div>
 
+      {commissionPolicy && (
+        <section className="rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              Chính sách hoa hồng nền tảng
+            </p>
+            <p className="text-sm text-foreground">
+              Mức hiện hành:{" "}
+              <strong className="text-primary">
+                {commissionPolicy.currentPolicy.rate}%
+              </strong>{" "}
+              trên tiền công dịch vụ (không tính trên phí di chuyển, vật tư và đơn tiền mặt).
+            </p>
+            {commissionPolicy.upcomingPolicy && (
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                Sắp áp dụng mức mới{" "}
+                <strong>{commissionPolicy.upcomingPolicy.rate}%</strong> từ{" "}
+                <strong>
+                  {formatVnDateTime(commissionPolicy.upcomingPolicy.effectiveAt)}
+                </strong>{" "}
+                · Lý do: {commissionPolicy.upcomingPolicy.reason}
+              </p>
+            )}
+          </div>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            Áp dụng theo tỷ lệ chốt lúc khách đặt đơn
+          </span>
+        </section>
+      )}
+
       {isLoading ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
@@ -226,15 +278,16 @@ export function ProviderWalletView() {
             <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 shadow-xs md:col-span-5 space-y-2">
               <div className="flex items-center justify-between text-primary">
                 <span className="text-xs font-semibold uppercase tracking-wider">
-                  Doanh thu đã hoàn thành ({selectedMonth})
+                  Thu nhập sau khấu trừ ({selectedMonth})
                 </span>
                 <CircleDollarSign className="size-5" />
               </div>
               <div className="text-3xl font-bold text-primary">
-                {formatVnd(data.summary.completedThisMonth)}
+                {formatVnd(data.summary.completedNetThisMonth)}
               </div>
               <p className="text-xs text-muted-foreground">
-                Từ {data.summary.completedCountThisMonth} đơn đã được khách nghiệm thu trong tháng
+                Doanh thu gốc {formatVnd(data.summary.completedThisMonth)} · Hoa hồng{" "}
+                -{formatVnd(data.summary.completedCommissionThisMonth)} ({data.summary.completedCountThisMonth} đơn)
               </p>
             </div>
 
@@ -256,15 +309,16 @@ export function ProviderWalletView() {
             <div className="rounded-2xl border border-border bg-card p-6 shadow-xs md:col-span-4 space-y-2">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">
-                  Tổng thu nhập tích lũy
+                  Tổng thu nhập tích lũy (sau hoa hồng)
                 </span>
                 <TrendingUp className="size-5 text-primary" />
               </div>
               <div className="text-2xl font-bold text-foreground">
-                {formatVnd(data.summary.totalLifetimeRevenue)}
+                {formatVnd(data.summary.totalLifetimeNetRevenue)}
               </div>
               <p className="text-xs text-muted-foreground">
-                Tổng cộng {data.summary.totalCompletedCount} đơn hoàn thành trên Servigo
+                Gốc {formatVnd(data.summary.totalLifetimeRevenue)} · Hoa hồng{" "}
+                -{formatVnd(data.summary.totalLifetimeCommission)} ({data.summary.totalCompletedCount} đơn)
               </p>
             </div>
           </div>
@@ -402,59 +456,67 @@ export function ProviderWalletView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border">
-                    <tr>
-                      <th className="px-6 py-3 font-semibold">Mã đơn</th>
-                      <th className="px-6 py-3 font-semibold">Dịch vụ &amp; Khách hàng</th>
-                      <th className="px-6 py-3 font-semibold">Hoàn tất lúc</th>
-                      <th className="px-6 py-3 font-semibold">Thanh toán</th>
-                      <th className="px-6 py-3 font-semibold text-right">
-                        Tổng tiền
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {transactions.map((tx) => (
-                      <tr key={tx.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-6 py-4 font-mono text-xs font-semibold text-foreground whitespace-nowrap">
-                          #{tx.bookingCode}
-                        </td>
-                        <td className="px-6 py-4">
-                          <p className="font-medium text-foreground">
-                            {tx.serviceTitle}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Khách: {tx.customerName}
-                          </p>
-                        </td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground whitespace-nowrap">
-                          {formatVnDateTime(tx.completedAt)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          {tx.latestPayment ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-foreground">
-                                {getPaymentMethodLabel(
-                                  tx.latestPayment.paymentMethod,
-                                  tx.latestPayment.mode,
-                                )}
-                              </span>
-                              <PaymentStatusBadge
-                                status={tx.latestPayment.status}
-                              />
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              Hoàn tất nghiệm thu
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-right font-bold text-primary whitespace-nowrap">
-                          {formatVnd(tx.totalPrice)}
-                        </td>
+                    <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border">
+                      <tr>
+                        <th className="px-6 py-3 font-semibold">Mã đơn</th>
+                        <th className="px-6 py-3 font-semibold">Dịch vụ &amp; Khách hàng</th>
+                        <th className="px-6 py-3 font-semibold">Hoàn tất lúc</th>
+                        <th className="px-6 py-3 font-semibold">Thanh toán</th>
+                        <th className="px-6 py-3 font-semibold text-right">Doanh thu gốc</th>
+                        <th className="px-6 py-3 font-semibold text-right">Hoa hồng</th>
+                        <th className="px-6 py-3 font-semibold text-right">Thực nhận</th>
                       </tr>
-                    ))}
-                  </tbody>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {transactions.map((tx) => (
+                        <tr key={tx.id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-6 py-4 font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                            #{tx.bookingCode}
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className="font-medium text-foreground">
+                              {tx.serviceTitle}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Khách: {tx.customerName}
+                            </p>
+                          </td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground whitespace-nowrap">
+                            {formatVnDateTime(tx.completedAt)}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {tx.latestPayment ? (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-semibold text-foreground">
+                                  {getPaymentMethodLabel(
+                                    tx.latestPayment.paymentMethod,
+                                    tx.latestPayment.mode,
+                                  )}
+                                </span>
+                                <PaymentStatusBadge
+                                  status={tx.latestPayment.status}
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                Hoàn tất nghiệm thu
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-right text-muted-foreground whitespace-nowrap tabular-nums">
+                            {formatVnd(tx.totalPrice)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-xs font-medium text-destructive whitespace-nowrap tabular-nums">
+                            {tx.commissionAmount > 0
+                              ? `-${formatVnd(tx.commissionAmount)} (${tx.commissionRate}%)`
+                              : "0 đ"}
+                          </td>
+                          <td className="px-6 py-4 text-right font-bold text-primary whitespace-nowrap tabular-nums">
+                            {formatVnd(tx.netAmount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
                 </table>
               </div>
             )}

@@ -5,25 +5,41 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { apiServiceUnavailable } from 'src/shared/helpers/api-i18n';
 import { DataSource } from 'typeorm';
 
+function toMb(bytes: number): number {
+  return Math.round((bytes / (1024 * 1024)) * 10) / 10;
+}
+
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   /**
-   * Render dùng endpoint này làm health check: deploy mới chỉ nhận traffic khi endpoint trả 200.
-   * Workflow keep-alive gọi 10 phút một lần để backend không ngủ. Câu SELECT 1 còn giữ cho project
-   * Supabase gói free không bị tạm dừng sau 7 ngày không hoạt động.
+   * Kiểm tra kết nối PostgreSQL, thời gian uptime và bộ nhớ tiến trình Node.js.
    */
   @Get()
   @SkipThrottle()
-  @ApiOperation({ summary: 'Kiểm tra server và kết nối database' })
+  @ApiOperation({
+    summary: 'Kiểm tra server, kết nối PostgreSQL, uptime và memory',
+  })
   async check() {
     try {
       await this.dataSource.query('SELECT 1');
     } catch {
       apiServiceUnavailable('errors.health.databaseDown');
     }
-    return { status: 'ok', database: 'up' };
+
+    const mem = process.memoryUsage();
+    return {
+      status: 'ok',
+      database: 'up',
+      uptimeSeconds: Math.floor(process.uptime()),
+      memory: {
+        rssMb: toMb(mem.rss),
+        heapUsedMb: toMb(mem.heapUsed),
+        heapTotalMb: toMb(mem.heapTotal),
+      },
+      timestamp: new Date().toISOString(),
+    };
   }
 }

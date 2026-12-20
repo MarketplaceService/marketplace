@@ -22,7 +22,20 @@ import { Payment } from './payment.entity';
 @Entity('provider_settlement')
 @Unique('uq_provider_settlement_booking', ['bookingId'])
 @Index('idx_provider_settlement_provider', ['providerId', 'createdAt'])
-@Check('chk_provider_settlement_amount_positive', 'amount > 0')
+@Check('chk_provider_settlement_amount_positive', 'amount >= 0')
+@Check('chk_provider_settlement_gross_positive', 'gross_amount > 0')
+@Check(
+  'chk_provider_settlement_commission_rate',
+  'commission_rate >= 0 AND commission_rate <= 30',
+)
+@Check(
+  'chk_provider_settlement_commission_non_negative',
+  'commission_amount >= 0',
+)
+@Check(
+  'chk_provider_settlement_net_balance',
+  'net_amount >= 0 AND net_amount = gross_amount - commission_amount',
+)
 @Check('chk_provider_settlement_simulated', 'is_simulated = true')
 export class ProviderSettlement extends BaseUuidEntity {
   @Column({ type: 'uuid' })
@@ -35,7 +48,7 @@ export class ProviderSettlement extends BaseUuidEntity {
   @Column({ type: 'uuid' })
   paymentId: string;
 
-  // MVP: thợ nhận 100% số tiền khách đã trả, chưa tính hoa hồng
+  // Số tiền thợ thực nhận quyết toán (= netAmount, giữ cột amount để tương thích ngược)
   @Column({
     type: 'decimal',
     precision: 18,
@@ -43,6 +56,44 @@ export class ProviderSettlement extends BaseUuidEntity {
     transformer: decimalColumnTransformer,
   })
   amount: number;
+
+  // Số tiền online gốc khách đã thanh toán qua PayOS
+  @Column({
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    transformer: decimalColumnTransformer,
+  })
+  grossAmount: number;
+
+  // Tỷ lệ hoa hồng áp dụng theo đơn (0 - 30%)
+  @Column({
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 0,
+    transformer: decimalColumnTransformer,
+  })
+  commissionRate: number;
+
+  // Số tiền hoa hồng nền tảng được hưởng
+  @Column({
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    default: 0,
+    transformer: decimalColumnTransformer,
+  })
+  commissionAmount: number;
+
+  // Số tiền quyết toán cho Thợ (= grossAmount - commissionAmount)
+  @Column({
+    type: 'decimal',
+    precision: 18,
+    scale: 2,
+    transformer: decimalColumnTransformer,
+  })
+  netAmount: number;
 
   // Kiểu provider_settlement_status_enum trùng tên TypeORM tự đặt nên không khai báo enumName
   @Column({
