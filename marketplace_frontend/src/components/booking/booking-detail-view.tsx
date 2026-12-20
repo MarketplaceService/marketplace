@@ -6,7 +6,6 @@ import { BookingReviewSection } from "@/components/booking/booking-review-sectio
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { ProviderSettlementCard } from "@/components/booking/provider-settlement-card";
 import { RefundRequestCard } from "@/components/booking/refund-request-card";
-import { notifyComingSoon } from "@/components/header/header-nav-link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,7 +58,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const PROGRESS_STEPS: { status: BookingStatus; label: string }[] = [
   { status: "PENDING", label: "Chờ xác nhận" },
@@ -107,6 +106,7 @@ export function BookingDetailView({
   const { mutate: startBooking, isPending: isStarting } = useStartBooking();
 
   const [confirmAcceptOpen, setConfirmAcceptOpen] = useState(false);
+  const [pendingScrollToReview, setPendingScrollToReview] = useState(false);
   const [reasonDialogMode, setReasonDialogMode] = useState<
     "cancel" | "reject" | null
   >(null);
@@ -114,16 +114,86 @@ export function BookingDetailView({
   const [actionReasonError, setActionReasonError] = useState<string | null>(
     null,
   );
+  const scrolledHashBookingIdRef = useRef<string | null>(null);
 
   const isReasonSubmitting = isCancelling || isRejecting;
+  const isCustomerOwner = Boolean(
+    booking && currentUser?.id === booking.customer.id,
+  );
+  const isProviderOwner = Boolean(
+    booking && currentUser?.id === booking.provider?.userId,
+  );
+  const isAdmin = currentUser?.role === "admin";
+  const isProviderView = isProviderPortal || isProviderOwner;
+
+  const scrollToReviewSection = () => {
+    const section = document.getElementById("review-section");
+    if (!section) return false;
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+    section.focus({ preventScroll: true });
+    return true;
+  };
+
+  // Tự cuộn tới #review-section sau khi dữ liệu đơn tải xong (từ nút "Đánh giá ngay" hoặc liên kết có hash)
+  useEffect(() => {
+    if (isLoading || !booking) return;
+
+    const tryScrollIfReviewHash = (force = false) => {
+      if (window.location.hash !== "#review-section") return;
+      if (!force && scrolledHashBookingIdRef.current === booking.id) return;
+      requestAnimationFrame(() => {
+        if (scrollToReviewSection()) {
+          scrolledHashBookingIdRef.current = booking.id;
+        }
+      });
+    };
+
+    tryScrollIfReviewHash(false);
+
+    const handleHashChange = () => tryScrollIfReviewHash(true);
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, [isLoading, booking]);
+
+  // Sau khi khách xác nhận hoàn tất đơn thành công, đưa tới khung đánh giá nếu đủ điều kiện
+  useEffect(() => {
+    if (
+      !pendingScrollToReview ||
+      confirmAcceptOpen ||
+      isProviderView ||
+      booking?.status !== "COMPLETED" ||
+      !booking.canReview
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (scrollToReviewSection()) {
+        if (window.location.hash !== "#review-section") {
+          window.history.replaceState(null, "", "#review-section");
+        }
+        scrolledHashBookingIdRef.current = booking.id;
+        setPendingScrollToReview(false);
+      }
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    pendingScrollToReview,
+    confirmAcceptOpen,
+    isProviderView,
+    booking?.id,
+    booking?.status,
+    booking?.canReview,
+  ]);
 
   if (isLoading) {
     return (
-      <Wrapper className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 space-y-6">
+      <Wrapper className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 space-y-6">
         <div className="h-24 animate-pulse rounded-2xl bg-muted" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="h-96 animate-pulse rounded-2xl bg-muted lg:col-span-7" />
-          <div className="h-96 animate-pulse rounded-2xl bg-muted lg:col-span-5" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="h-96 animate-pulse rounded-2xl bg-muted lg:col-span-8" />
+          <div className="h-96 animate-pulse rounded-2xl bg-muted lg:col-span-4" />
         </div>
       </Wrapper>
     );
@@ -167,10 +237,6 @@ export function BookingDetailView({
     );
   }
 
-  const isCustomerOwner = currentUser?.id === booking.customer.id;
-  const isProviderOwner = currentUser?.id === booking.provider?.userId;
-  const isAdmin = currentUser?.role === "admin";
-  const isProviderView = isProviderPortal || isProviderOwner;
   const currentStepIdx = STEP_INDEX[booking.status];
   const isTerminalNegative =
     booking.status === "CANCELLED" || booking.status === "REJECTED";
@@ -203,7 +269,16 @@ export function BookingDetailView({
 
   const handleConfirmComplete = () => {
     completeBooking(booking.id, {
-      onSuccess: () => setConfirmAcceptOpen(false),
+      onSuccess: (updated) => {
+        setConfirmAcceptOpen(false);
+        if (
+          !isProviderView &&
+          updated.status === "COMPLETED" &&
+          updated.canReview
+        ) {
+          setPendingScrollToReview(true);
+        }
+      },
     });
   };
 
@@ -239,7 +314,7 @@ export function BookingDetailView({
   };
 
   return (
-    <Wrapper className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 space-y-6">
+    <Wrapper className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 space-y-6">
       {/* Header đơn hàng */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
@@ -350,9 +425,9 @@ export function BookingDetailView({
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Cột trái: Biên bản Before/After, Thông số & Địa chỉ */}
-        <div className="space-y-6 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Cột trái (8/12): Ảnh Trước/Sau, Khung đánh giá, Thông tin địa điểm & lịch hẹn */}
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           {/* Khối đối chiếu ảnh Before / After */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -505,6 +580,15 @@ export function BookingDetailView({
             )}
           </section>
 
+          {/* Khối Đánh giá chất lượng dịch vụ ngay dưới ảnh Trước/Sau (Screen 4, S25.1, S25.3) */}
+          <BookingReviewSection
+            key={booking.id}
+            booking={booking}
+            providerDisplayName={booking.provider?.displayName}
+            isCustomerOwner={isCustomerOwner}
+            isProviderView={isProviderView}
+          />
+
           {/* Địa chỉ & ghi chú đơn hàng */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
             <h2 className="text-base font-semibold text-foreground">
@@ -548,54 +632,54 @@ export function BookingDetailView({
           </section>
         </div>
 
-        {/* Cột phải: Thông tin Thợ, Thanh toán, Hành động & Nhật ký */}
-        <aside className="space-y-6 lg:col-span-5">
-          {/* Thẻ Thợ */}
+        {/* Cột phải (4/12): Thông tin Nhà cung cấp, Thanh toán, Thao tác & Nhật ký */}
+        <aside className="min-w-0 space-y-6 lg:col-span-4">
+          {/* Thẻ Nhà cung cấp / Khách hàng */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
             <h2 className="text-base font-semibold text-foreground">
               {isProviderOwner ? "Thông tin khách hàng" : "Nhà cung cấp phụ trách"}
             </h2>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <Avatar className="size-12 border border-border shrink-0">
-                  <AvatarImage
-                    src={
-                      isProviderOwner
-                        ? (booking.customer.avatarUrl ?? undefined)
-                        : (booking.provider?.avatarUrl ?? undefined)
-                    }
-                    alt={
-                      isProviderOwner
-                        ? booking.customer.name
-                        : (booking.provider?.displayName ?? "Thợ")
-                    }
-                  />
-                  <AvatarFallback className="bg-primary/10 font-bold text-primary">
+            <div className="flex items-center gap-3 min-w-0">
+              <Avatar className="size-12 border border-border shrink-0">
+                <AvatarImage
+                  src={
+                    isProviderOwner
+                      ? (booking.customer.avatarUrl ?? undefined)
+                      : (booking.provider?.avatarUrl ?? undefined)
+                  }
+                  alt={
+                    isProviderOwner
+                      ? booking.customer.name
+                      : (booking.provider?.displayName ?? "Thợ")
+                  }
+                />
+                <AvatarFallback className="bg-primary/10 font-bold text-primary">
+                  {(isProviderOwner
+                    ? booking.customer.name
+                    : (booking.provider?.displayName ?? "T")
+                  )
+                    .charAt(0)
+                    .toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-foreground">
+                  {isProviderOwner
+                    ? booking.customer.name
+                    : (booking.provider?.displayName ?? "Nhà cung cấp")}
+                </p>
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Phone className="size-3.5 shrink-0" />
+                  <span className="truncate">
                     {(isProviderOwner
-                      ? booking.customer.name
-                      : (booking.provider?.displayName ?? "T")
-                    )
-                      .charAt(0)
-                      .toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-foreground">
-                    {isProviderOwner
-                      ? booking.customer.name
-                      : (booking.provider?.displayName ?? "Nhà cung cấp")}
-                  </p>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Phone className="size-3.5" />
-                    <span>
-                      {(isProviderOwner
-                        ? booking.serviceAddressSnapshot.phone
-                        : booking.provider?.phone) || "Chưa cập nhật"}
-                    </span>
-                  </p>
-                </div>
+                      ? booking.serviceAddressSnapshot.phone
+                      : booking.provider?.phone) || "Chưa cập nhật"}
+                  </span>
+                </p>
               </div>
+            </div>
 
+            <div className="border-t border-border pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -613,14 +697,14 @@ export function BookingDetailView({
                     },
                   )
                 }
-                className="min-h-[44px] shrink-0"
+                className="w-full min-h-[44px] rounded-xl"
               >
                 {isOpeningChat ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
                   <MessageSquare className="size-4" />
                 )}
-                Nhắn tin
+                Nhắn tin trao đổi
               </Button>
             </div>
           </section>
@@ -739,13 +823,6 @@ export function BookingDetailView({
               )}
             </section>
           )}
-
-          {/* Khối Đánh giá dịch vụ 5 sao & Minh bạch giá niêm yết (S25.1, S25.3) */}
-          <BookingReviewSection
-            booking={booking}
-            providerDisplayName={booking.provider?.displayName}
-            isCustomerOwner={isCustomerOwner}
-          />
 
           {/* Nhật ký trạng thái */}
           <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
