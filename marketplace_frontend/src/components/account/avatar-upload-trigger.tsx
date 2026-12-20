@@ -13,12 +13,15 @@ interface AvatarUploadTriggerProps {
   className?: string;
   icon?: ReactNode;
   showLabel?: boolean;
+  /** Chữ hiện trên nút khi showLabel; aria-label vẫn giữ mô tả đầy đủ */
+  label?: string;
 }
 
 export function AvatarUploadTrigger({
   className,
   icon,
   showLabel = false,
+  label = ACTION_LABEL,
 }: AvatarUploadTriggerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const uploadAvatar = useUploadAvatar();
@@ -64,7 +67,7 @@ export function AvatarUploadTrigger({
         ) : (
           icon
         )}
-        {showLabel && ACTION_LABEL}
+        {showLabel && label}
       </button>
     </>
   );
