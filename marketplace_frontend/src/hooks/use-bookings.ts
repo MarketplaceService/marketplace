@@ -1,6 +1,7 @@
 import { mutationErrorToast } from "@/lib/api/api-error";
 import { bookingServices } from "@/services/booking.services";
 import type {
+  BookingDetail,
   BookingPreviewPayload,
   BookingStatus,
   CreateBookingPayload,
@@ -143,7 +144,14 @@ export function useCreateBookingReview() {
       bookingId: string;
       payload: CreateReviewPayload;
     }) => bookingServices.createBookingReview(bookingId, payload),
-    onSuccess: (_review, variables) => {
+    onSuccess: (savedReview, variables) => {
+      queryClient.setQueryData<BookingDetail>(
+        BOOKING_KEYS.detail(variables.bookingId),
+        (prev) =>
+          prev
+            ? { ...prev, review: savedReview, canReview: false }
+            : prev,
+      );
       invalidateAfterReviewMutation(queryClient, variables.bookingId);
       toast.success("Cảm ơn bạn đã gửi đánh giá dịch vụ!");
     },
@@ -162,7 +170,14 @@ export function useUpdateBookingReview() {
       bookingId: string;
       payload: UpdateReviewPayload;
     }) => bookingServices.updateBookingReview(bookingId, payload),
-    onSuccess: (_review, variables) => {
+    onSuccess: (savedReview, variables) => {
+      queryClient.setQueryData<BookingDetail>(
+        BOOKING_KEYS.detail(variables.bookingId),
+        (prev) =>
+          prev
+            ? { ...prev, review: savedReview, canReview: false }
+            : prev,
+      );
       invalidateAfterReviewMutation(queryClient, variables.bookingId);
       toast.success("Đã cập nhật đánh giá dịch vụ!");
     },
