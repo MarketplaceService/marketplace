@@ -57,6 +57,24 @@ export abstract class BookingPaymentPort {
     reason: string,
   ): Promise<BookingPaymentSummary | null>;
 
+  /** Cập nhật số tiền thanh toán đang chờ khi tổng tiền đơn thay đổi (vd: thêm vật tư phát sinh lúc nghiệm thu) */
+  abstract syncAmountOnBookingUpdate(
+    manager: EntityManager,
+    bookingId: string,
+    newAmount: number,
+  ): Promise<BookingPaymentSummary | null>;
+
+  /**
+   * Admin phân xử tranh chấp chấp nhận hoàn tiền cho khách (#137 S30.2):
+   * hủy giao dịch chờ và chuyển giao dịch đã thu sang trạng thái hoàn tiền (refunded).
+   */
+  abstract cancelOrRefund(
+    manager: EntityManager,
+    bookingId: string,
+    reason: string,
+    adminId?: string,
+  ): Promise<BookingPaymentSummary | null>;
+
   /** Hủy link ở cổng thanh toán của các giao dịch vừa bị hủy. Không bao giờ ném lỗi */
   abstract releaseGatewayLinks(bookingId: string): Promise<void>;
 
@@ -83,6 +101,14 @@ export class NoopPaymentPort extends BookingPaymentPort {
   }
 
   cancelPendingPayments(): Promise<BookingPaymentSummary | null> {
+    return Promise.resolve(null);
+  }
+
+  syncAmountOnBookingUpdate(): Promise<BookingPaymentSummary | null> {
+    return Promise.resolve(null);
+  }
+
+  cancelOrRefund(): Promise<BookingPaymentSummary | null> {
     return Promise.resolve(null);
   }
 

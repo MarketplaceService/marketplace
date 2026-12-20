@@ -75,7 +75,12 @@ function resolveNotificationTarget(
       return "/provider/register";
     }
     case "REPORT": {
-      return user.role === "admin" ? "/admin/providers" : "/bookings";
+      if (user.role === "admin") {
+        return referenceId
+          ? `/admin/reports?reportId=${referenceId}`
+          : "/admin/reports";
+      }
+      return "/bookings#my-reports";
     }
     default:
       return null;

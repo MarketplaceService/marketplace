@@ -8,9 +8,12 @@ import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { PaymentMethod } from 'src/shared/types/payment-method.enum';
 import { PaymentMode } from 'src/shared/types/payment-mode.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
+import { RefundRequestStatus } from 'src/shared/types/refund-request-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { FindOperator } from 'typeorm';
+import { PaymentRefund } from './entities/payment-refund.entity';
 import { Payment } from './entities/payment.entity';
+import { ProviderSettlement } from './entities/provider-settlement.entity';
 import { DemoPaymentGateway } from './gateways/demo-payment.gateway';
 import {
   GatewayLinkState,
@@ -181,6 +184,8 @@ describe('PaymentService', () => {
     verifyWebhook: jest.Mock;
   };
   let manager: { getRepository: jest.Mock };
+  let settlementRepo: { exists: jest.Mock };
+  let refundRepo: { find: jest.Mock; save: jest.Mock };
   let service: PaymentService;
 
   const liveLink = (values: Partial<Payment> = {}) =>
@@ -260,10 +265,20 @@ describe('PaymentService', () => {
         mode === PaymentMode.DEMO ? demo : payos,
       payosGateway: payos,
     };
+    settlementRepo = {
+      exists: jest.fn().mockResolvedValue(false),
+    };
+    refundRepo = {
+      find: jest.fn().mockResolvedValue([]),
+      save: jest.fn((rows: unknown) => Promise.resolve(rows)),
+    };
     manager = {
-      getRepository: jest.fn((entity: unknown) =>
-        entity === Payment ? paymentRepo : bookingRepo,
-      ),
+      getRepository: jest.fn((entity: unknown) => {
+        if (entity === Payment) return paymentRepo;
+        if (entity === ProviderSettlement) return settlementRepo;
+        if (entity === PaymentRefund) return refundRepo;
+        return bookingRepo;
+      }),
     };
     const dataSource = {
       transaction: jest.fn((cb: (m: typeof manager) => Promise<unknown>) =>
@@ -977,5 +992,114 @@ describe('PaymentService', () => {
     expect(pickPrimaryPayment([newest, flagged])).toBe(flagged);
     expect(pickPrimaryPayment([newest])).toBe(newest);
     expect(pickPrimaryPayment([])).toBeNull();
+  });
+
+  describe('syncAmountOnBookingUpdate & cancelOrRefund', () => {
+    it('syncAmountOnBookingUpdate cập nhật payment.amount cho giao dịch COD đang pending', async () => {
+      const cod = paymentRepo.seed({
+        paymentMethod: PaymentMethod.COD,
+        amount: 200000,
+        status: PaymentStatus.PENDING,
+      });
+
+      const updated = await service.syncAmountOnBookingUpdate(
+        manager as never,
+        BOOKING_ID,
+        350000,
+      );
+
+      expect(updated?.amount).toBe(350000);
+      expect(paymentRepo.get(cod.id).amount).toBe(350000);
+      expect(paymentRepo.rows).toHaveLength(1);
+    });
+
+    it('syncAmountOnBookingUpdate giữ nguyên giao dịch online đã COMPLETED', async () => {
+      const paid = liveLink({
+        amount: 200000,
+        status: PaymentStatus.COMPLETED,
+        paidAt: new Date('2026-11-27T07:05:00Z'),
+      });
+
+      const result = await service.syncAmountOnBookingUpdate(
+        manager as never,
+        BOOKING_ID,
+        350000,
+      );
+
+      expect(result?.id).toBe(paid.id);
+      expect(paymentRepo.get(paid.id).amount).toBe(200000);
+      expect(paymentRepo.get(paid.id).status).toBe(PaymentStatus.COMPLETED);
+    });
+
+    it('syncAmountOnBookingUpdate hủy link PayOS pending cũ và tạo intent mới theo tổng tiền mới', async () => {
+      const oldLink = liveLink({
+        amount: 200000,
+        status: PaymentStatus.PENDING,
+      });
+
+      const result = await service.syncAmountOnBookingUpdate(
+        manager as never,
+        BOOKING_ID,
+        320000,
+      );
+
+      expect(paymentRepo.get(oldLink.id).status).toBe(PaymentStatus.CANCELLED);
+      expect(
+        paymentRepo.get(oldLink.id).paymentDetails?.gatewayCancelPending,
+      ).toBe(true);
+      expect(result?.id).not.toBe(oldLink.id);
+      expect(result?.amount).toBe(320000);
+      expect(result?.status).toBe(PaymentStatus.PENDING);
+      expect(result?.paymentLinkUrl).toBeNull();
+    });
+
+    it('cancelOrRefund chuyển giao dịch đã thu sang REFUNDED, lưu refundNote và đóng refund request đang mở', async () => {
+      const paid = liveLink({
+        status: PaymentStatus.COMPLETED,
+        paidAt: new Date('2026-11-27T07:05:00Z'),
+      });
+      const openRefund = {
+        id: 'refund-1',
+        bookingId: BOOKING_ID,
+        status: RefundRequestStatus.REQUESTED,
+        reviewedBy: null as string | null,
+        reviewNote: null as string | null,
+        reviewedAt: null as Date | null,
+      };
+      refundRepo.find.mockResolvedValue([openRefund]);
+
+      const result = await service.cancelOrRefund(
+        manager as never,
+        BOOKING_ID,
+        'Phân xử tranh chấp #RP-1',
+        'admin-1',
+      );
+
+      expect(result?.status).toBe(PaymentStatus.REFUNDED);
+      expect(paymentRepo.get(paid.id)).toMatchObject({
+        status: PaymentStatus.REFUNDED,
+      });
+      expect(paymentRepo.get(paid.id).refundedAt).toBeInstanceOf(Date);
+      expect(paymentRepo.get(paid.id).paymentDetails?.refundNote).toBe(
+        'Phân xử tranh chấp #RP-1',
+      );
+      expect(openRefund.status).toBe(RefundRequestStatus.APPROVED_SIMULATED);
+      expect(openRefund.reviewedBy).toBe('admin-1');
+      expect(refundRepo.save).toHaveBeenCalledWith([openRefund]);
+    });
+
+    it('cancelOrRefund chặn 409 Conflict nếu đơn đã được ghi nhận quyết toán cho thợ', async () => {
+      settlementRepo.exists.mockResolvedValue(true);
+      liveLink({ status: PaymentStatus.COMPLETED });
+
+      await expect(
+        service.cancelOrRefund(
+          manager as never,
+          BOOKING_ID,
+          'Hoàn tiền tranh chấp',
+          'admin-1',
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
   });
 });
