@@ -91,6 +91,11 @@ export interface ResetPasswordDto {
   newPassword: string;
 }
 
+export interface ChangePasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface ForgotPasswordResponse {
   success: boolean;
   message?: string;

@@ -118,7 +118,12 @@ export function UserMenu({
           </DropdownMenuItem>
         )}
 
-        <DropdownMenuItem render={<Link href={accountHref} />}>
+        <DropdownMenuItem
+          render={
+            // Admin luôn quản lý tài khoản trong cổng quản trị, kể cả khi đang ở trang khách hàng
+            <Link href={user.role === "admin" ? "/admin/account" : accountHref} />
+          }
+        >
           <UserRound />
           Tài khoản
         </DropdownMenuItem>
