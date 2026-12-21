@@ -76,6 +76,7 @@ export function assertBookingTransition(input: {
   targetStatus: BookingStatus;
   actor: BookingActorRole;
   hasInspectionImages?: boolean;
+  disputeRefund?: boolean;
 }): void {
   const { currentStatus, targetStatus, actor, hasInspectionImages } = input;
 
@@ -87,6 +88,7 @@ export function assertBookingTransition(input: {
     currentStatus === BookingStatus.IN_PROGRESS &&
     targetStatus === BookingStatus.CANCELLED
   ) {
+    if (actor === 'ADMIN' && input.disputeRefund) return;
     apiConflict('errors.booking.cannotCancelInProgress');
   }
 

@@ -1,3 +1,11 @@
+import {
+  capacity,
+  CREDIT_LIMIT,
+  LostCod,
+  WalletLedger,
+  walletFunds,
+} from '../payment/wallet/wallet-ledger';
+import { WalletService } from '../payment/wallet/wallet.service';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
@@ -156,6 +164,7 @@ export class BookingService {
     private readonly timeOffRepo: Repository<ProviderTimeOff>,
     private readonly privateStorage: PrivateStorageService,
     private readonly bookingPaymentPort: BookingPaymentPort,
+    private readonly wallets: WalletService,
     @Optional() private readonly chatService?: ChatService,
     @Optional() private readonly notificationService?: NotificationService,
     @Optional() private readonly commissionService?: CommissionService,
@@ -253,6 +262,15 @@ export class BookingService {
     );
 
     return {
+      codAvailable:
+        capacity(
+          await walletFunds(this.dataSource.manager, service.provider.id),
+        ) >=
+        calculateCommissionAmount(
+          pricing.serviceSubtotal,
+          (await this.commissionService?.getActiveRate(now)) ??
+            DEFAULT_COMMISSION_RATE,
+        ),
       canBook: unavailableReason === null,
       unavailableReason,
       isSelfBooking,
@@ -473,6 +491,17 @@ export class BookingService {
           ? await this.commissionService.getActiveRate(now, manager)
           : DEFAULT_COMMISSION_RATE;
 
+        const codFee = calculateCommissionAmount(
+          pricing.serviceSubtotal,
+          commissionRate,
+        );
+        if (
+          (dto.paymentMethod ?? PaymentMethod.COD) === PaymentMethod.COD &&
+          codFee >
+            capacity(await walletFunds(manager, service.provider.id, true))
+        ) {
+          apiConflict('errors.wallet.codUnavailable');
+        }
         const bookingRepository = manager.getRepository(Booking);
         const savedBooking = await bookingRepository.save(
           bookingRepository.create({
@@ -485,6 +514,7 @@ export class BookingService {
             scheduledEndAt,
             totalPrice: pricing.totalPrice,
             commissionRate,
+            codFee,
             serviceTitleSnapshot: service.title,
             serviceAddressSnapshot: addressSnapshot,
             inspectionImages,
@@ -554,6 +584,7 @@ export class BookingService {
   }
 
   async confirmBooking(providerUserId: string, bookingId: string) {
+    let affected: LostCod[] = [];
     await this.transitionBooking({
       bookingId,
       targetStatus: BookingStatus.CONFIRMED,
@@ -574,8 +605,10 @@ export class BookingService {
         if (overlappingTimeOff) {
           apiConflict('errors.booking.slotUnavailable');
         }
+        affected = await WalletLedger.hold(manager, booking);
       },
     });
+    if (affected.length) await this.wallets.notifyLostCod(affected);
 
     return this.getBookingDetail(
       { id: providerUserId, role: UserRole.PROVIDER },
@@ -808,10 +841,12 @@ export class BookingService {
       forcedActorRole: 'CUSTOMER',
       historyReason: 'Khách hàng xác nhận nghiệm thu và hoàn tất đơn',
       onAfterStatusUpdate: async (manager, booking) => {
-        await this.bookingPaymentPort.markCompletedOnAcceptance(
+        const paid = await this.bookingPaymentPort.markCompletedOnAcceptance(
           manager,
           booking.id,
         );
+        if (paid?.paymentMethod === String(PaymentMethod.COD))
+          await WalletLedger.finish(manager, booking, 'accept');
       },
     });
 
@@ -877,7 +912,8 @@ export class BookingService {
     const bookingRepo = manager.getRepository(Booking);
     const booking = await bookingRepo.findOne({
       where: { id: input.bookingId },
-      lock: { mode: 'pessimistic_write' },
+      // Repayment entries may concurrently reference this booking via a FK.
+      lock: { mode: 'for_no_key_update' },
     });
     if (!booking) {
       apiNotFound('errors.booking.notFound');
@@ -888,6 +924,7 @@ export class BookingService {
       currentStatus: oldStatus,
       targetStatus: BookingStatus.CANCELLED,
       actor: 'ADMIN',
+      disputeRefund: true,
       hasInspectionImages: hasRequiredInspectionPhotos(
         booking.inspectionImages,
       ),
@@ -909,6 +946,7 @@ export class BookingService {
       }),
     );
 
+    await WalletLedger.finish(manager, booking, 'cancel');
     await this.bookingPaymentPort.cancelOrRefund(
       manager,
       booking.id,
@@ -1029,9 +1067,7 @@ export class BookingService {
         unreviewed: unreviewedCount,
       },
       items: items.map((item) =>
-        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null, {
-          includeCommission: true,
-        }),
+        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null),
       ),
       total,
       page,
@@ -1081,6 +1117,11 @@ export class BookingService {
 
     const payments = await this.bookingPaymentPort.findByBookingId(booking.id);
     const latestPayment = payments[0] ?? null;
+    const funds =
+      booking.status === BookingStatus.PENDING &&
+      latestPayment?.paymentMethod === String(PaymentMethod.COD)
+        ? await walletFunds(this.dataSource.manager, booking.providerId)
+        : undefined;
     const existingReview = booking.review ?? null;
     const canReview =
       isCustomer &&
@@ -1090,7 +1131,11 @@ export class BookingService {
     return {
       ...this.serializeBookingSummary(booking, latestPayment, {
         includeCommission: isProvider || isAdmin,
+        funds: isProvider ? funds : undefined,
       }),
+      ...(isCustomer && funds
+        ? { codAvailable: capacity(funds) >= (booking.codFee ?? 0) }
+        : {}),
       customerNote: booking.customerNote,
       cancelReason: booking.cancelReason,
       cancelledBy: booking.cancelledBy,
@@ -1224,6 +1269,9 @@ export class BookingService {
       items.map((item) => item.id),
     );
 
+    const funds = items.some((b) => b.status === BookingStatus.PENDING)
+      ? await walletFunds(this.dataSource.manager, profile.id)
+      : undefined;
     const [statusCountsRaw, todayCount] = await Promise.all([
       this.bookingRepo
         .createQueryBuilder('booking')
@@ -1270,6 +1318,7 @@ export class BookingService {
       items: items.map((item) =>
         this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null, {
           includeCommission: true,
+          funds,
         }),
       ),
       total,
@@ -1694,7 +1743,12 @@ export class BookingService {
       const bookingRepo = manager.getRepository(Booking);
       const booking = await bookingRepo.findOne({
         where: { id: input.bookingId },
-        lock: { mode: 'pessimistic_write' },
+        lock: {
+          mode:
+            input.targetStatus === BookingStatus.CANCELLED
+              ? 'for_no_key_update'
+              : 'pessimistic_write',
+        },
       });
 
       if (!booking) {
@@ -1761,6 +1815,12 @@ export class BookingService {
         await input.onAfterStatusUpdate(manager, savedBooking);
       }
 
+      if (
+        input.targetStatus === BookingStatus.CANCELLED ||
+        input.targetStatus === BookingStatus.REJECTED
+      ) {
+        await WalletLedger.finish(manager, savedBooking, 'cancel');
+      }
       if (provider?.userId) {
         chatEvent = {
           bookingId: savedBooking.id,
@@ -1929,6 +1989,7 @@ export class BookingService {
       id: string;
       total_price: string;
       commission_rate: string;
+      cod_fee: string | null;
       service_address_snapshot: BookingAddressSnapshot | null;
       inspection_images: BookingInspectionData | null;
       completed_at: Date | string;
@@ -1959,6 +2020,7 @@ export class BookingService {
         booking.id,
         booking.total_price,
         booking.commission_rate,
+        booking.cod_fee,
         booking.service_address_snapshot,
         booking.inspection_images,
         ${COMPLETED_AT_EXPR} AS completed_at,
@@ -2018,6 +2080,8 @@ export class BookingService {
       } else if (row.has_blocking_refund) {
         settlementStatus = 'REFUND_BLOCKED';
       } else if (row.has_cod_paid && !row.has_payos_paid) {
+        commissionRate = row.cod_fee == null ? 0 : Number(row.commission_rate);
+        commissionAmount = Number(row.cod_fee ?? 0);
         settlementStatus = 'CASH_DIRECT';
       } else if (row.has_payos_paid) {
         commissionRate = Number(row.commission_rate ?? DEFAULT_COMMISSION_RATE);
@@ -2053,11 +2117,12 @@ export class BookingService {
         const isCod =
           String(payment?.paymentMethod ?? '') === String(PaymentMethod.COD);
         const parts = extractBookingFeeParts(item);
-        const rate = isCod
-          ? 0
-          : Number(item.commissionRate ?? DEFAULT_COMMISSION_RATE);
+        const rate =
+          isCod && item.codFee == null
+            ? 0
+            : Number(item.commissionRate ?? DEFAULT_COMMISSION_RATE);
         const amount = isCod
-          ? 0
+          ? (item.codFee ?? 0)
           : calculateCommissionAmount(parts.serviceSubtotal, rate);
         txByBookingId.set(item.id, {
           commissionRate: rate,
@@ -2073,7 +2138,10 @@ export class BookingService {
   private serializeBookingSummary(
     booking: Booking,
     latestPayment: BookingPaymentSummary | null,
-    options?: { includeCommission?: boolean },
+    options?: {
+      includeCommission?: boolean;
+      funds?: Awaited<ReturnType<typeof walletFunds>>;
+    },
   ) {
     const commissionBreakdown = options?.includeCommission
       ? (() => {
@@ -2082,16 +2150,31 @@ export class BookingService {
             String(latestPayment?.paymentMethod ?? '') ===
             String(PaymentMethod.COD);
           const isClosedWithoutCommission =
-            isCod ||
             booking.status === BookingStatus.CANCELLED ||
             booking.status === BookingStatus.REJECTED;
-          const commissionRate = isCod
-            ? 0
-            : Number(booking.commissionRate ?? DEFAULT_COMMISSION_RATE);
+          const commissionRate =
+            isCod && booking.codFee == null
+              ? 0
+              : Number(booking.commissionRate ?? DEFAULT_COMMISSION_RATE);
           const estimatedCommission = isClosedWithoutCommission
             ? 0
-            : calculateCommissionAmount(parts.serviceSubtotal, commissionRate);
+            : isCod
+              ? (booking.codFee ?? 0)
+              : calculateCommissionAmount(
+                  parts.serviceSubtotal,
+                  commissionRate,
+                );
+          const w = options.funds;
           return {
+            ...(isCod && w && booking.status === BookingStatus.PENDING
+              ? {
+                  cod: {
+                    available: w.balance - w.held,
+                    remaining: CREDIT_LIMIT - w.debt - w.reserved,
+                    missing: Math.max(0, estimatedCommission - capacity(w)),
+                  },
+                }
+              : {}),
             serviceSubtotal: parts.serviceSubtotal,
             distanceFee: parts.distanceFee,
             extraMaterialsTotal: parts.extraMaterialsTotal,

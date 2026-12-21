@@ -296,6 +296,7 @@ describe('PaymentService', () => {
         warn: jest.fn(),
         info: jest.fn(),
       } as never,
+      { notifyLostCod: jest.fn(), webhook: jest.fn() } as never,
     );
   });
 
@@ -501,7 +502,7 @@ describe('PaymentService', () => {
       });
     });
 
-    it('đổi sang tiền mặt: hỏi và hủy link PayOS cũ trước rồi mới tạo dòng mới', async () => {
+    it('đổi sang tiền mặt: đối soát trước, chỉ hủy link PayOS cũ sau khi đổi thành công', async () => {
       const old = liveLink();
       payos.fetchState.mockResolvedValue(linkState('PENDING'));
 

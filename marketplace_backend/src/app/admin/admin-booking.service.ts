@@ -153,11 +153,11 @@ export class AdminBookingService {
         const parts = extractBookingFeeParts(b);
         const isCod =
           String(payment?.paymentMethod ?? '') === String(PaymentMethod.COD);
-        const rate = isCod
-          ? 0
-          : Number(b.commissionRate ?? DEFAULT_COMMISSION_RATE);
+        const rate =
+          isCod && b.codFee == null
+            ? 0
+            : Number(b.commissionRate ?? DEFAULT_COMMISSION_RATE);
         const estimatedCommission =
-          isCod ||
           b.status === BookingStatus.CANCELLED ||
           b.status === BookingStatus.REJECTED
             ? 0
@@ -250,11 +250,11 @@ export class AdminBookingService {
     const parts = extractBookingFeeParts(booking);
     const isCod =
       String(latestPayment?.paymentMethod ?? '') === String(PaymentMethod.COD);
-    const rate = isCod
-      ? 0
-      : Number(booking.commissionRate ?? DEFAULT_COMMISSION_RATE);
+    const rate =
+      isCod && booking.codFee == null
+        ? 0
+        : Number(booking.commissionRate ?? DEFAULT_COMMISSION_RATE);
     const estimatedCommission =
-      isCod ||
       booking.status === BookingStatus.CANCELLED ||
       booking.status === BookingStatus.REJECTED
         ? 0
