@@ -1,6 +1,5 @@
 "use client";
 
-import { BOOKING_KEYS } from "@/hooks/use-bookings";
 import { chatQueryKeys } from "@/hooks/use-chat";
 import { mutationErrorToast } from "@/lib/api/api-error";
 import { getNotificationSocket } from "@/lib/notifications/notification-socket";
@@ -154,19 +153,12 @@ export function useNotificationsRealtime(
         queryKey: notificationQueryKeys.all,
       });
 
-      if (payload.notification.type === "BOOKING") {
-        void queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all });
-        void queryClient.invalidateQueries({ queryKey: ["provider", "bookings"] });
-      } else if (payload.notification.type === "MESSAGE") {
+      // Đồng bộ dữ liệu nghiệp vụ đã tách riêng sang kênh `/realtime` (#167);
+      // kênh `/notifications` chỉ cập nhật chuông, tin nhắn inbox, âm thanh và toast thông báo.
+      if (payload.notification.type === "MESSAGE") {
         void queryClient.invalidateQueries({
           queryKey: [...chatQueryKeys.all, "conversations"],
         });
-      } else if (payload.notification.type === "SYSTEM") {
-        void queryClient.invalidateQueries({ queryKey: ["provider"] });
-        void queryClient.invalidateQueries({ queryKey: ["auth"] });
-        if (payload.notification.referenceType === "REPORT") {
-          void queryClient.invalidateQueries({ queryKey: ["reports"] });
-        }
       }
 
       playNotificationSound();

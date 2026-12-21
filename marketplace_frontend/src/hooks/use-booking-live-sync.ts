@@ -1,9 +1,10 @@
+import { useRealtimeConnectionStatus } from "@/lib/realtime/realtime-socket";
 import { bookingServices } from "@/services/booking.services";
 import type { BookingRevision } from "@/types/booking.types";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 
-// Khoảng hỏi lại khi tab đang mở. Endpoint chỉ đếm và cộng updated_at nên rất nhẹ
-const SYNC_INTERVAL_MS = 3_000;
+// Chỉ dùng làm cơ chế dự phòng khi kết nối Socket.IO `/realtime` bị gián đoạn
+const FALLBACK_SYNC_INTERVAL_MS = 10_000;
 // Lỗi (mất mạng, server tắt) thì giãn ra, tránh dồn request
 const SYNC_INTERVAL_ON_ERROR_MS = 15_000;
 
@@ -28,17 +29,18 @@ function isBookingDataQuery(queryKey: readonly unknown[]): boolean {
 export function invalidateBookingData(queryClient: QueryClient) {
   return queryClient.invalidateQueries({
     predicate: (query) => isBookingDataQuery(query.queryKey),
+    refetchType: "active",
   });
 }
 
 /**
- * Giữ trang đơn của khách và của thợ khớp với server mà không cần tải lại trang.
- * Cứ 3 giây (chỉ khi tab đang hiển thị) hỏi dấu vân tay các đơn của người dùng. Chuỗi đổi
- * (bên kia xác nhận, bắt đầu làm, gửi ảnh nghiệm thu, hủy, tiền về, admin xử lý hoàn tiền...)
- * thì làm mới mọi query dữ liệu đơn đang mở. Lần hỏi đầu chỉ ghi mốc, không làm mới gì.
+ * Cơ chế dự phòng cho trang đơn của khách và thợ khi kết nối `/realtime` tạm ngắt.
+ * Khi socket `/realtime` đang hoạt động bình thường, không hỏi lặp `GET /bookings/my/revision`.
  */
 export function useBookingLiveSync(enabled = true) {
   const queryClient = useQueryClient();
+  const isRealtimeConnected = useRealtimeConnectionStatus();
+  const shouldFallbackPoll = enabled && !isRealtimeConnected;
 
   useQuery({
     queryKey: BOOKING_SYNC_KEY,
@@ -50,11 +52,15 @@ export function useBookingLiveSync(enabled = true) {
       }
       return next;
     },
-    enabled,
-    // Luôn coi là cũ để quay lại tab là hỏi ngay (mặc định toàn app là 60 giây)
+    enabled: shouldFallbackPoll,
+    // Luôn coi là cũ để khi mất socket thì kiểm tra ngay
     staleTime: 0,
     retry: false,
-    refetchInterval: (query) =>
-      query.state.status === "error" ? SYNC_INTERVAL_ON_ERROR_MS : SYNC_INTERVAL_MS,
+    refetchInterval: (query) => {
+      if (!shouldFallbackPoll) return false;
+      return query.state.status === "error"
+        ? SYNC_INTERVAL_ON_ERROR_MS
+        : FALLBACK_SYNC_INTERVAL_MS;
+    },
   });
 }
