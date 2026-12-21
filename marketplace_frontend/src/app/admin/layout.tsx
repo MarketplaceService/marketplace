@@ -15,6 +15,7 @@ import {
   TrendingUp,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 
 export default function AdminLayout({
@@ -71,6 +72,11 @@ export default function AdminLayout({
       href: "/admin/settlements",
       icon: ClipboardCheck,
       badge: eligibleSettlements > 0 ? eligibleSettlements : undefined,
+    },
+    {
+      label: "Đối soát ví Thợ",
+      href: "/admin/wallets",
+      icon: Wallet,
     },
     {
       label: "Chính sách hoa hồng",

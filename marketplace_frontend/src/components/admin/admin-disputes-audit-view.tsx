@@ -872,7 +872,7 @@ export function AdminDisputesAuditView({
                         className="min-h-[48px] rounded-xl text-xs sm:text-sm font-semibold gap-2"
                       >
                         <BadgeCheck className="size-4 text-primary" />
-                        <span>Bác khiếu nại (Giữ nguyên cho NCC)</span>
+                        <span>Bác bỏ khiếu nại</span>
                       </Button>
 
                       <Button
@@ -937,7 +937,7 @@ export function AdminDisputesAuditView({
             <DialogTitle>
               {confirmAction === "REFUND_CUSTOMER"
                 ? "Xác nhận Hủy đơn & Hoàn tiền cho Khách?"
-                : "Xác nhận Bác khiếu nại?"}
+                : "Xác nhận bác bỏ khiếu nại?"}
             </DialogTitle>
             <DialogDescription>
               {confirmAction === "REFUND_CUSTOMER"
@@ -969,6 +969,8 @@ export function AdminDisputesAuditView({
                   <Loader2 className="size-4 animate-spin" />
                   Đang xử lý...
                 </>
+              ) : confirmAction === "KEEP_FOR_PROVIDER" ? (
+                "Bác bỏ khiếu nại"
               ) : (
                 "Xác nhận phán quyết"
               )}

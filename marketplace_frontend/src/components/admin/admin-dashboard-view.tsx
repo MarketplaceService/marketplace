@@ -175,7 +175,9 @@ export function AdminDashboardView() {
       ["Tỷ lệ hoàn thành (%)", kpi.bookings.completionRate, kpi.period.label],
       ["Thợ đang hoạt động", kpi.providers.activeCount, kpi.period.label],
       ["Tỷ lệ tranh chấp (%)", kpi.disputes.disputeRate, kpi.period.label],
-      ["Tổng hoa hồng sàn đã quyết toán (VND)", kpi.settlements.totalPlatformCommission, kpi.period.label],
+      ["Hoa hồng COD (VND)", kpi.settlements.codCommission, kpi.period.label],
+      ["Hoa hồng PayOS (VND)", kpi.settlements.payosCommission, kpi.period.label],
+      ["Hoa hồng thực thu (VND)", kpi.settlements.totalPlatformCommission, kpi.period.label],
       ["Tổng tiền quyết toán cho Thợ (VND)", kpi.settlements.totalProviderNetSettlement, kpi.period.label],
     ]
       .map((row) => row.join(","))
@@ -446,7 +448,7 @@ export function AdminDashboardView() {
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
                   <Percent className="size-4" />
-                  Tổng hoa hồng sàn (theo kỳ quyết toán)
+                  Hoa hồng thực thu trong kỳ
                 </p>
                 <p className="font-display text-2xl font-bold text-primary tabular-nums">
                   {kpiLoading
@@ -454,8 +456,7 @@ export function AdminDashboardView() {
                     : formatVnd(kpi?.settlements.totalPlatformCommission ?? 0)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Từ {kpi?.settlements.settledCount ?? 0} đơn đã ghi nhận quyết toán (tổng thu online{" "}
-                  {formatVnd(kpi?.settlements.totalGrossSettlement ?? 0)})
+                  COD {formatVnd(kpi?.settlements.codCommission ?? 0)} · PayOS {formatVnd(kpi?.settlements.payosCommission ?? 0)}
                 </p>
               </div>
               <Link
