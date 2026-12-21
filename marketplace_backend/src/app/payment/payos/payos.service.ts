@@ -152,7 +152,12 @@ export class PayosService extends PaymentGateway {
     if (!request.orderCode) {
       throw new Error('PayOS cần orderCode để tạo link');
     }
-    const { returnUrl, cancelUrl } = this.buildResultUrls(request.paymentId);
+    const walletUrl = new URL('/provider/wallet', this.config.returnUrl);
+    walletUrl.searchParams.set('repayment', request.paymentId);
+    const { returnUrl, cancelUrl } =
+      request.purpose === 'debt'
+        ? { returnUrl: walletUrl.href, cancelUrl: walletUrl.href }
+        : this.buildResultUrls(request.paymentId);
     const expiredAt =
       Math.floor(Date.now() / 1000) + this.config.linkTtlMinutes * 60;
 

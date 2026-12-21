@@ -75,6 +75,13 @@ export class Booking extends BaseUuidEntity {
   })
   commissionRate: number;
 
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: decimalColumnTransformer,
+  })
+  codFee: number | null;
+
   @Column({ type: 'varchar', length: 200 })
   serviceTitleSnapshot: string;
 

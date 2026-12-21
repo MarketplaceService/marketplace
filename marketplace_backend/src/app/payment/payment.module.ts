@@ -1,3 +1,9 @@
+import { NotificationModule } from '../notification/notification.module';
+import { WalletService } from './wallet/wallet.service';
+import {
+  WalletController,
+  AdminWalletController,
+} from './wallet/wallet.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BookingPaymentPort } from 'src/app/booking/booking-payment.port';
@@ -30,6 +36,7 @@ import { TypeOrmPaymentPort } from './typeorm-payment.port';
 // Không import BookingModule (BookingModule import module này), chỉ dùng repository Booking
 @Module({
   imports: [
+    NotificationModule,
     TypeOrmModule.forFeature([
       Payment,
       PaymentRefund,
@@ -38,6 +45,8 @@ import { TypeOrmPaymentPort } from './typeorm-payment.port';
     ]),
   ],
   controllers: [
+    WalletController,
+    AdminWalletController,
     PaymentController,
     PayosWebhookController,
     BookingPaymentController,
@@ -48,6 +57,7 @@ import { TypeOrmPaymentPort } from './typeorm-payment.port';
     ProviderSettlementController,
   ],
   providers: [
+    WalletService,
     PayosService,
     DemoPaymentGateway,
     PaymentGatewayRegistry,
@@ -57,6 +67,6 @@ import { TypeOrmPaymentPort } from './typeorm-payment.port';
     TypeOrmPaymentPort,
     { provide: BookingPaymentPort, useExisting: TypeOrmPaymentPort },
   ],
-  exports: [BookingPaymentPort],
+  exports: [BookingPaymentPort, WalletService],
 })
 export class PaymentModule {}
