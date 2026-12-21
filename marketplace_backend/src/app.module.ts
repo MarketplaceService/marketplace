@@ -22,6 +22,7 @@ import { BookingModule } from './app/booking/booking.module';
 import { ReviewModule } from './app/review/review.module';
 import { ChatModule } from './app/chat/chat.module';
 import { NotificationModule } from './app/notification/notification.module';
+import { RealtimeModule } from './app/realtime/realtime.module';
 import { ReportModule } from './app/report/report.module';
 import { CommissionModule } from './app/commission/commission.module';
 import { AdminModule } from './app/admin/admin.module';
@@ -57,6 +58,7 @@ const envFile =
     ReviewModule,
     ChatModule,
     NotificationModule,
+    RealtimeModule,
     ReportModule,
     CommissionModule,
     AdminModule,
