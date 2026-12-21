@@ -1,3 +1,5 @@
+import { WalletService, DEBT_ORDER_BASE } from './wallet/wallet.service';
+import { LostCod, WalletLedger } from './wallet/wallet-ledger';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
@@ -240,6 +242,7 @@ export class PaymentService {
     private readonly bookingRepo: Repository<Booking>,
     private readonly gateways: PaymentGatewayRegistry,
     private readonly logger: PinoLogger,
+    private readonly wallets: WalletService,
   ) {
     this.logger.setContext(PaymentService.name);
   }
@@ -694,6 +697,14 @@ export class PaymentService {
       return { success: true };
     }
 
+    if (data.orderCode >= DEBT_ORDER_BASE) {
+      await this.wallets.webhook(
+        data.orderCode,
+        data.paymentLinkId,
+        data.currency,
+      );
+      return { success: true };
+    }
     const payment = await this.paymentRepo.findOne({
       where: { payosOrderCode: data.orderCode },
     });
@@ -777,6 +788,37 @@ export class PaymentService {
     if (booking.customerId !== actor.id) {
       apiForbidden('errors.payment.forbidden');
     }
+    // While waiting for confirmation only change the preference, never open a checkout.
+    if (
+      booking.status === BookingStatus.PENDING &&
+      method === PaymentMethod.PAYOS
+    ) {
+      const id = await this.dataSource.transaction(async (manager) => {
+        const locked = await this.lockBooking(manager, bookingId);
+        if (
+          !locked ||
+          locked.customerId !== actor.id ||
+          locked.status !== BookingStatus.PENDING
+        )
+          apiConflict('errors.payment.notPayable');
+        const repo = manager.getRepository(Payment);
+        const active = await repo.findOne({
+          where: { bookingId, status: PaymentStatus.PENDING },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (
+          !active ||
+          active.paymentMethod !== PaymentMethod.COD ||
+          hasCheckout(active)
+        )
+          apiConflict('errors.payment.notPayable');
+        active.paymentMethod = PaymentMethod.PAYOS;
+        active.mode = this.currentMode;
+        await repo.save(active);
+        return active.id;
+      });
+      return this.getStatusById(id);
+    }
     this.assertPayableBooking(booking.status);
 
     const payments = await this.paymentRepo.find({
@@ -793,7 +835,7 @@ export class PaymentService {
         old.status === PaymentStatus.PENDING &&
         hasLiveFootprint(old)
       ) {
-        await this.reconcileBeforeReplace(old);
+        await this.reconcileBeforeReplace(old, method === PaymentMethod.COD);
       }
     }
     await this.releaseGatewayLinks(bookingId);
@@ -809,6 +851,7 @@ export class PaymentService {
       apiConflict('errors.payment.reconcilePending');
     }
 
+    let affected: LostCod[] = [];
     const result = await this.dataSource.transaction(async (manager) => {
       const locked = await this.lockBooking(manager, bookingId);
       if (!locked) {
@@ -826,6 +869,8 @@ export class PaymentService {
         lock: { mode: 'pessimistic_write' },
       });
       this.assertNotPaid(current);
+      if (method === PaymentMethod.COD)
+        affected = await WalletLedger.hold(manager, locked, true);
 
       const now = new Date();
       const reuse = this.findReusable(current, method, mode, now);
@@ -875,6 +920,7 @@ export class PaymentService {
     });
 
     await this.releaseGatewayLinks(bookingId);
+    if (affected.length) await this.wallets.notifyLostCod(affected);
     if (result.needsCheckout) {
       await this.createCheckout(result.paymentId);
     }
@@ -1164,7 +1210,10 @@ export class PaymentService {
    * Trước khi thay link PayOS cũ: hỏi link đó đã được trả chưa rồi hủy nó.
    * Không tạo link mới khi chưa rõ kết quả, vì link cũ vẫn có thể nhận tiền.
    */
-  private async reconcileBeforeReplace(payment: Payment): Promise<void> {
+  private async reconcileBeforeReplace(
+    payment: Payment,
+    switchingToCod: boolean,
+  ): Promise<void> {
     if (isCreateUncertain(payment)) {
       await this.settleUncertainCreate(payment.id);
       const after = await this.paymentRepo.findOne({
@@ -1184,6 +1233,9 @@ export class PaymentService {
     let state: GatewayLinkState;
     try {
       state = await gateway.fetchState(payment.payosOrderCode);
+      // COD can still fail its wallet check. Only cancel the QR after commit
+      // via releaseGatewayLinks, so a rejected switch leaves the old link usable.
+      if (switchingToCod && state.status === 'PENDING') return;
       if (state.status === 'PENDING') {
         try {
           await gateway.cancelCheckout(payment.payosOrderCode, reason);
@@ -1359,7 +1411,7 @@ export class PaymentService {
 
     const booking = await manager.getRepository(Booking).findOne({
       where: { id: payment.bookingId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, providerId: true, codFee: true },
     });
     const bookingClosed =
       !booking || CLOSED_BOOKING_STATUSES.has(booking.status);
@@ -1411,6 +1463,8 @@ export class PaymentService {
       this.markCancelled(other, 'Đơn đã được thanh toán bằng giao dịch khác');
     }
     await repo.save([payment, ...stillOpen]);
+    if (booking && payment.paymentMethod === PaymentMethod.PAYOS)
+      await WalletLedger.finish(manager, booking, 'online');
   }
 
   private flagManualReview(payment: Payment, reason: ManualReviewReason): void {
@@ -1527,7 +1581,7 @@ export class PaymentService {
   ): Promise<Booking | null> {
     return manager.getRepository(Booking).findOne({
       where: { id: bookingId },
-      lock: { mode: 'pessimistic_write' },
+      lock: { mode: 'for_no_key_update' },
     });
   }
 

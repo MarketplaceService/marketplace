@@ -1,5 +1,7 @@
 "use client";
 
+import { CodAvailability } from "@/components/booking/cod-availability";
+
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -305,6 +307,7 @@ export function ProviderDashboardView() {
                       </p>
                     </div>
 
+                    <CodAvailability fee={item.commissionBreakdown} summary />
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
                       <Button
                         type="button"
@@ -322,7 +325,7 @@ export function ProviderDashboardView() {
                       </Button>
                       <Button
                         type="button"
-                        disabled={isRowBusy}
+                        disabled={isRowBusy || !!item.commissionBreakdown?.cod?.missing}
                         onClick={() => handleConfirm(item.id)}
                         className="min-h-[44px]"
                       >

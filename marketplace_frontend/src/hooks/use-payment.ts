@@ -121,12 +121,17 @@ export function useRetryPayment() {
       bookingId: string;
       method: PaymentMethod;
       redirect?: boolean;
+      preferenceOnly?: boolean;
     }) => paymentServices.createBookingPayment(input.bookingId, input.method),
     onSuccess: (response, input) => {
       queryClient.setQueryData(PAYMENT_KEYS.detail(response.payment.id), response);
       void queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all });
       const { payment } = response;
 
+      if (input.preferenceOnly) {
+        toast.success("Đã chọn PayOS. Bạn sẽ thanh toán khi Thợ nhận đơn.");
+        return;
+      }
       if (payment.paymentMethod !== "payos") {
         toast.success("Đã chuyển sang thanh toán tiền mặt khi nghiệm thu");
         return;

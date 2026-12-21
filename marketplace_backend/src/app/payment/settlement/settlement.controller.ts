@@ -39,7 +39,7 @@ export class AdminSettlementController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Ghi nhận quyết toán mô phỏng: thợ nhận 100% tiền đơn, không chuyển khoản thật',
+      'Ghi nhận quyết toán mô phỏng: ghi có ví sau khấu trừ hoa hồng, không chuyển khoản thật',
   })
   record(
     @Req() req: AuthenticatedRequest,

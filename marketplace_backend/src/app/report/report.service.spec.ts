@@ -500,7 +500,7 @@ describe('ReportService', () => {
       expect(bookingRepoInTx.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: BOOKING_ID },
-          lock: { mode: 'pessimistic_write' },
+          lock: { mode: 'for_no_key_update' },
         }),
       );
       expect(bookingService.cancelBookingInDispute).toHaveBeenCalledWith(

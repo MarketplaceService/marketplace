@@ -159,6 +159,9 @@ describe('BookingService', () => {
     };
 
     const manager = {
+      query: jest
+        .fn()
+        .mockResolvedValue([{ balance: 0, held: 0, debt: 0, reserved: 0 }]),
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Service) return serviceRepoInTx;
         if (entity === Address) return addressRepoInTx;
@@ -256,6 +259,7 @@ describe('BookingService', () => {
       {} as never,
       privateStorageMock as never,
       mockPaymentPort,
+      { notifyLostCod: jest.fn() } as never,
     );
   });
 

@@ -18,7 +18,7 @@ import {
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
-import type { EligibleSettlement, PaymentMode } from "@/types/booking.types";
+import type { EligibleSettlement, PaymentMode, ProviderSettlement } from "@/types/booking.types";
 import {
   ChevronLeft,
   ChevronRight,
@@ -81,6 +81,90 @@ function Pager({
   );
 }
 
+function SettlementCard({
+  item,
+  children,
+}: {
+  item: EligibleSettlement | ProviderSettlement;
+  children?: React.ReactNode;
+}) {
+  const recorded = "recordedAt" in item;
+  const costs = [
+    ["Tiền công", formatVnd(item.serviceSubtotal)],
+    ["Phí di chuyển", formatVnd(item.distanceFee)],
+    ["Vật tư", formatVnd(item.extraMaterialsTotal)],
+  ];
+  const payments = [
+    ["Đã trả online", formatVnd(recorded ? item.grossAmount : item.onlinePaidAmount)],
+    ["Khách trả trực tiếp", formatVnd(item.directCashAmount)],
+    [
+      `Hoa hồng (${item.commissionRate}%)`,
+      formatVnd(item.commissionAmount ? -item.commissionAmount : 0),
+    ],
+  ];
+
+  return (
+    <li className="@container min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={`/bookings/${item.bookingId}`}
+          className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+        >
+          <span className="[overflow-wrap:anywhere]">#{item.bookingCode}</span>
+          <ExternalLink className="size-3.5 shrink-0" />
+        </Link>
+        <ModeTag mode={item.paymentMode} />
+      </div>
+      {!recorded && (
+        <h2 className="mt-2 text-base font-semibold wrap-anywhere">{item.serviceTitle}</h2>
+      )}
+      <p className="mt-1.5 text-sm text-muted-foreground wrap-anywhere">
+        Thợ {item.providerName ?? "—"} ·{" "}
+        {recorded
+          ? `Ghi nhận bởi ${item.recordedByName ?? "admin"} lúc ${formatVnDateTime(item.recordedAt)}`
+          : `Khách ${item.customerName ?? "—"} · Hoàn tất ${formatVnDateTime(item.completedAt)}`}
+      </p>
+      <div className="my-5 grid gap-3 text-sm @min-[34rem]:grid-cols-2 @min-[34rem]:gap-10">
+        {[costs, payments].map((group) => (
+          <dl key={group[0][0]} className="min-w-0 space-y-3">
+            {group.map(([label, value]) => (
+              <div
+                key={label}
+                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+              >
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd
+                  className={cn(
+                    "ml-auto font-semibold tabular-nums",
+                    value.startsWith("-") && "text-destructive",
+                  )}
+                >
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ))}
+      </div>
+      <div className="flex flex-col gap-4 border-t pt-4 @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {recorded ? "Thực nhận quyết toán (mô phỏng)" : "Quyết toán cho Thợ"}
+          </p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-primary">
+            {formatVnd(item.netAmount)}
+          </p>
+        </div>
+        {children ?? (
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
+            <ClipboardCheck className="size-4" /> Đã ghi nhận
+          </span>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function EligibleList() {
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<EligibleSettlement | null>(null);
@@ -101,57 +185,19 @@ function EligibleList() {
 
   return (
     <>
-      <ul className="space-y-3">
+      <ul className="space-y-4">
         {items.map((item) => (
-          <li
-            key={item.bookingId}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 shadow-2xs"
-          >
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/bookings/${item.bookingId}`}
-                  className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-                >
-                  #{item.bookingCode}
-                  <ExternalLink className="size-3.5" />
-                </Link>
-                <ModeTag mode={item.paymentMode} />
-              </div>
-              <p className="text-sm text-foreground">{item.serviceTitle}</p>
-              <p className="text-xs text-muted-foreground">
-                Thợ {item.providerName ?? "—"} · Khách {item.customerName ?? "—"} · Hoàn tất{" "}
-                {formatVnDateTime(item.completedAt)}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span>Tiền công: <strong className="text-foreground">{formatVnd(item.serviceSubtotal)}</strong></span>
-                <span>Phí di chuyển: <strong className="text-foreground">{formatVnd(item.distanceFee)}</strong></span>
-                <span>Vật tư: <strong className="text-foreground">{formatVnd(item.extraMaterialsTotal)}</strong></span>
-                <span>Đã trả online: <strong className="text-foreground">{formatVnd(item.onlinePaidAmount)}</strong></span>
-                {item.directCashAmount > 0 && (
-                  <span>Khách trả trực tiếp: <strong className="text-foreground">{formatVnd(item.directCashAmount)}</strong></span>
-                )}
-                <span className="text-primary">
-                  Hoa hồng ({item.commissionRate}%): <strong>-{formatVnd(item.commissionAmount)}</strong>
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <div className="text-right">
-                <span className="block text-[11px] text-muted-foreground">Quyết toán cho Thợ</span>
-                <span className="text-lg font-bold text-foreground">{formatVnd(item.netAmount)}</span>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setTarget(item)}
-                className="min-h-[40px]"
-              >
-                <ClipboardCheck className="size-4" />
-                Ghi nhận quyết toán (mô phỏng)
-              </Button>
-            </div>
-          </li>
+          <SettlementCard key={item.bookingId} item={item}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setTarget(item)}
+              className="h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-sm @min-[34rem]:w-auto"
+            >
+              <ClipboardCheck className="size-4" />
+              Ghi nhận quyết toán (mô phỏng)
+            </Button>
+          </SettlementCard>
         ))}
       </ul>
       <Pager page={page} totalPages={data?.totalPages ?? 1} onChange={setPage} />
@@ -255,42 +301,9 @@ function RecordedList() {
 
   return (
     <>
-      <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+      <ul className="space-y-4">
         {items.map((item) => (
-          <li
-            key={item.id}
-            className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm"
-          >
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/bookings/${item.bookingId}`}
-                  className="font-semibold text-primary hover:underline"
-                >
-                  #{item.bookingCode}
-                </Link>
-                <ModeTag mode={item.paymentMode} />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Thợ {item.providerName ?? "—"} · Ghi nhận bởi {item.recordedByName ?? "admin"} lúc{" "}
-                {formatVnDateTime(item.recordedAt)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Thu online: <strong className="text-foreground">{formatVnd(item.grossAmount)}</strong> ·{" "}
-                Hoa hồng ({item.commissionRate}%):{" "}
-                <strong className="text-primary">-{formatVnd(item.commissionAmount)}</strong>
-                {item.directCashAmount > 0 && (
-                  <>
-                    {" "}· Trực tiếp: <strong className="text-foreground">{formatVnd(item.directCashAmount)}</strong>
-                  </>
-                )}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-bold text-foreground">{formatVnd(item.netAmount)}</p>
-              <p className="text-xs text-muted-foreground">Thực nhận quyết toán (mô phỏng)</p>
-            </div>
-          </li>
+          <SettlementCard key={item.id} item={item} />
         ))}
       </ul>
       <Pager page={page} totalPages={data?.totalPages ?? 1} onChange={setPage} />

@@ -139,6 +139,8 @@ export class AdminDashboardService {
       openReportsCount,
       bookingReportsInPeriod,
       settlementAgg,
+      [codAgg],
+      codBuckets,
       trend7d,
       trend30d,
       commissionChart,
@@ -209,6 +211,15 @@ export class AdminDashboardService {
           totalGross: string;
           settledCount: string;
         }>(),
+      this.dataSource.query<{ total: number }[]>(
+        'SELECT coalesce(sum(cod_collected),0)::float8 AS total FROM wallet_entry WHERE created_at >= $1 AND created_at < $2',
+        [resolved.start, resolved.end],
+      ),
+      this.dataSource.query<{ bucket: string; total: number }[]>(
+        `SELECT to_char(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh',$1) AS bucket,
+        sum(cod_collected)::float8 AS total FROM wallet_entry WHERE cod_collected<>0 GROUP BY 1`,
+        [{ day: 'YYYY-MM-DD', month: 'YYYY-MM', year: 'YYYY' }[granularity]],
+      ),
       this.buildDailyTrend(7),
       this.buildWeeklyTrend30d(),
       this.buildCommissionChart(granularity, resolved),
@@ -286,8 +297,10 @@ export class AdminDashboardService {
         disputeRate,
       },
       settlements: {
+        codCommission: codAgg?.total ?? 0,
+        payosCommission: Number(settlementAgg?.totalCommission ?? 0),
         totalPlatformCommission: Math.round(
-          Number(settlementAgg?.totalCommission ?? 0),
+          Number(settlementAgg?.totalCommission ?? 0) + (codAgg?.total ?? 0),
         ),
         totalProviderNetSettlement: Math.round(
           Number(settlementAgg?.totalNet ?? 0),
@@ -300,7 +313,12 @@ export class AdminDashboardService {
       trend7d,
       trend30d,
       commissionChartGranularity: granularity,
-      commissionChart,
+      commissionChart: commissionChart.map((point) => ({
+        ...point,
+        commissionAmount:
+          point.commissionAmount +
+          (codBuckets.find((row) => row.bucket === point.key)?.total ?? 0),
+      })),
       categoryBreakdown,
     };
   }

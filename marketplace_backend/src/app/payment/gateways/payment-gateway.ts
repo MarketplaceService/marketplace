@@ -6,6 +6,7 @@ export interface CheckoutRequest {
   orderCode: number | null;
   amount: number;
   bookingCode: string;
+  purpose?: 'debt';
 }
 
 export interface CheckoutResult {

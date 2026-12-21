@@ -1,3 +1,4 @@
+import { WalletLedger } from '../wallet/wallet-ledger';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -357,6 +358,8 @@ export class SettlementService {
             isSimulated: true,
           }),
         );
+        const ledger = await WalletLedger.lock(manager, booking.providerId);
+        await ledger.settle(booking.id, breakdown.netAmount);
         return saved.id;
       });
     } catch (error) {
@@ -498,7 +501,7 @@ export class SettlementService {
   ): Promise<Booking | null> {
     return manager.getRepository(Booking).findOne({
       where: { id: bookingId },
-      lock: { mode: 'pessimistic_write' },
+      lock: { mode: 'for_no_key_update' },
     });
   }
 }

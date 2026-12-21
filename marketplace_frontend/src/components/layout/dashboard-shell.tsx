@@ -256,8 +256,8 @@ export function DashboardShell({
               aria-label="Breadcrumb"
               className="flex items-center gap-2 text-xs sm:text-sm"
             >
-              <span className="font-semibold text-foreground">{portalLabel}</span>
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="hidden font-semibold text-foreground sm:inline">{portalLabel}</span>
+              <ChevronRight className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" />
               <span className="text-muted-foreground">
                 {activeItem?.label ?? "Tổng quan vận hành"}
               </span>

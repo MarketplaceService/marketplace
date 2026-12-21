@@ -150,6 +150,7 @@ export interface BookingPreviewPayload {
 }
 
 export interface BookingPreviewResponse {
+  codAvailable: boolean;
   canBook: boolean;
   unavailableReason: string | null;
   isSelfBooking: boolean;
@@ -197,6 +198,7 @@ export interface CreateBookingPayload extends BookingPreviewPayload {
 }
 
 export interface BookingCommissionBreakdown {
+  cod?: {available: number; remaining: number; missing: number};
   serviceSubtotal: number;
   distanceFee: number;
   extraMaterialsTotal: number;
@@ -283,6 +285,7 @@ export interface CreateReviewPayload {
 export type UpdateReviewPayload = CreateReviewPayload;
 
 export interface BookingDetail extends BookingSummaryItem {
+  codAvailable?: boolean;
   customerNote: string | null;
   cancelReason: string | null;
   cancelledBy: string | null;

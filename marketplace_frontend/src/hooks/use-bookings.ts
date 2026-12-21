@@ -12,6 +12,8 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+export const checkoutDraftKey = (userId: string) => ["checkout-draft", userId] as const;
+
 export const BOOKING_KEYS = {
   all: ["bookings"] as const,
   my: (params?: {

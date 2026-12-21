@@ -133,6 +133,9 @@ describe('SettlementService', () => {
       ),
     };
     const manager = {
+      query: jest
+        .fn()
+        .mockResolvedValue([{ balance: 0, held: 0, debt: 0, reserved: 0 }]),
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Booking) return bookingRepo;
         if (entity === Payment) return payments;

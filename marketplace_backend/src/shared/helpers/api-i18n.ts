@@ -105,6 +105,22 @@ const messages: Record<string, string> = {
     'Máy chủ không chạy chế độ DEMO nên không mô phỏng được thanh toán',
   'errors.payment.demoOnly':
     'Chỉ giao dịch online ở chế độ DEMO mới được mô phỏng kết quả',
+  'errors.wallet.noHold':
+    'Không tìm thấy khoản giữ hoa hồng của đơn. Vui lòng kiểm tra lại giao dịch.',
+  'errors.wallet.missing': 'Không tìm thấy ví hoặc giao dịch của bạn',
+  'errors.wallet.duplicate': 'Mã yêu cầu đã được sử dụng',
+  'errors.wallet.withdraw': 'Số tiền rút vượt số dư khả dụng',
+  'errors.wallet.repay':
+    'Số tiền trả phải lớn hơn 0 và không vượt dư nợ hiện tại',
+  'errors.wallet.pending':
+    'Bạn đã có yêu cầu trả nợ đang chờ. Hãy kiểm tra giao dịch trước.',
+  'errors.wallet.gateway':
+    'Chưa xác nhận được giao dịch trả nợ. Hãy kiểm tra lại trong Ví.',
+  'errors.wallet.demo': 'Chỉ có thể mô phỏng trong chế độ DEMO',
+  'errors.wallet.codUnavailable':
+    'Thợ này hiện chưa hỗ trợ thanh toán trực tiếp cho đơn này. Vui lòng chọn PayOS hoặc đổi Thợ.',
+  'errors.wallet.insufficient':
+    'Số dư và hạn mức không đủ. Hãy trả nợ hoặc nhận đơn PayOS.',
   'errors.payment.notPayable': 'Giao dịch này không còn chờ thanh toán',
   'errors.payment.checkoutExpired':
     'Phiên thanh toán đã hết hạn, hãy tạo lần thanh toán mới',

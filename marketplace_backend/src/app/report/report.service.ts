@@ -1,3 +1,4 @@
+import { WalletLedger } from '../payment/wallet/wallet-ledger';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -564,12 +565,13 @@ export class ReportService {
         providerDisplayName: string;
       } | null = null;
 
-      if (disputeAction === 'REFUND_CUSTOMER' && preloaded.bookingId) {
-        // Khóa booking trước report để tránh deadlock với luồng refund/settlement
-        await manager.getRepository(Booking).findOne({
+      let booking: Booking | null = null;
+      if (preloaded.bookingId) {
+        // Lock in the same order as acceptance and refund.
+        booking = await manager.getRepository(Booking).findOne({
           where: { id: preloaded.bookingId },
-          select: { id: true },
-          lock: { mode: 'pessimistic_write' },
+          select: { id: true, providerId: true, status: true, codFee: true },
+          lock: { mode: 'for_no_key_update' },
         });
       }
 
@@ -609,6 +611,13 @@ export class ReportService {
       report.resolvedAt = new Date();
       report.resolutionNote = cleanNote;
       await reportRepo.save(report);
+      if (
+        booking?.status === BookingStatus.COMPLETED &&
+        !disputeCancel &&
+        booking.codFee
+      ) {
+        await WalletLedger.finish(manager, booking, 'resolve');
+      }
 
       resolvedEvent = {
         reportId: report.id,

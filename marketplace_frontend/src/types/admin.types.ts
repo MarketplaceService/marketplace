@@ -56,6 +56,8 @@ export interface AdminKpiResponse {
   };
   settlements: {
     totalPlatformCommission: number;
+    codCommission: number;
+    payosCommission: number;
     totalProviderNetSettlement: number;
     totalGrossSettlement: number;
     settledCount: number;
