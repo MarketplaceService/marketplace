@@ -1,8 +1,9 @@
 import { WalletLedger } from '../wallet/wallet-ledger';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Booking } from 'src/app/booking/entities/booking.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import type {
   BookingAddressSnapshot,
   BookingInspectionData,
@@ -146,6 +147,7 @@ export class SettlementService {
     @InjectRepository(PaymentRefund)
     private readonly refundRepo: Repository<PaymentRefund>,
     private readonly logger: PinoLogger,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {
     this.logger.setContext(SettlementService.name);
   }
@@ -386,6 +388,20 @@ export class SettlementService {
     });
     if (!row) {
       apiNotFound('errors.booking.notFound');
+    }
+    if (row.provider?.userId) {
+      this.realtimePublisher?.emitSettlementUpdated({
+        settlementId: row.id,
+        bookingId: row.bookingId,
+        providerId: row.providerId,
+        providerUserId: row.provider.userId,
+        action: 'recorded',
+      });
+      this.realtimePublisher?.emitWalletUpdated({
+        providerId: row.providerId,
+        providerUserId: row.provider.userId,
+        action: 'settlement_recorded',
+      });
     }
     return this.toView(row);
   }

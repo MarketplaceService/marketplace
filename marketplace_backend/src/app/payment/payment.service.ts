@@ -1,11 +1,12 @@
 import { WalletService, DEBT_ORDER_BASE } from './wallet/wallet.service';
 import { LostCod, WalletLedger } from './wallet/wallet-ledger';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
 import type { BookingPaymentSummary } from 'src/app/booking/booking-payment.port';
 import { Booking } from 'src/app/booking/entities/booking.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import {
   apiBadGateway,
   apiBadRequest,
@@ -243,8 +244,66 @@ export class PaymentService {
     private readonly gateways: PaymentGatewayRegistry,
     private readonly logger: PinoLogger,
     private readonly wallets: WalletService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {
     this.logger.setContext(PaymentService.name);
+  }
+
+  private async emitPaymentRealtime(
+    paymentId: string,
+    action: string,
+    options: {
+      includeWallet?: boolean;
+      affectedCustomerIds?: string[];
+    } = {},
+  ) {
+    if (!this.realtimePublisher) return;
+
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId },
+    });
+    if (!payment) return;
+
+    const booking = await this.bookingRepo.findOne({
+      where: { id: payment.bookingId },
+      relations: { provider: true },
+      select: {
+        id: true,
+        customerId: true,
+        providerId: true,
+        provider: { id: true, userId: true },
+      },
+    });
+    if (!booking) return;
+
+    const providerUserId = booking.provider?.userId;
+    this.realtimePublisher.emitPaymentUpdated({
+      paymentId: payment.id,
+      bookingId: payment.bookingId,
+      customerId: booking.customerId,
+      providerUserId,
+      action,
+      status: payment.status,
+      manualReviewRequired: payment.manualReviewRequired,
+      includeAdmin:
+        payment.manualReviewRequired ||
+        payment.status === PaymentStatus.COMPLETED ||
+        payment.status === PaymentStatus.REFUNDED,
+    });
+
+    if (
+      providerUserId &&
+      (options.includeWallet ||
+        payment.status === PaymentStatus.COMPLETED ||
+        (options.affectedCustomerIds && options.affectedCustomerIds.length > 0))
+    ) {
+      this.realtimePublisher.emitWalletUpdated({
+        providerId: booking.providerId,
+        providerUserId,
+        action: `payment_${action}`,
+        affectedCustomerIds: options.affectedCustomerIds,
+      });
+    }
   }
 
   get currentMode(): PaymentMode {
@@ -647,9 +706,14 @@ export class PaymentService {
       allowProvider: false,
     });
 
+    const previousStatus = payment.status;
     if (payment.mode === PaymentMode.DEMO) {
       await this.expireDemoIfNeeded(payment);
-      return this.getStatusById(payment.id);
+      const next = await this.getStatusById(payment.id);
+      if (next.payment.status !== previousStatus) {
+        await this.emitPaymentRealtime(payment.id, 'synced');
+      }
+      return next;
     }
 
     if (!this.shouldAskGateway(payment) || this.syncedRecently(payment.id)) {
@@ -661,7 +725,11 @@ export class PaymentService {
       payment.status === PaymentStatus.PENDING
     ) {
       await this.settleUncertainCreate(payment.id);
-      return this.getStatusById(payment.id);
+      const next = await this.getStatusById(payment.id);
+      if (next.payment.status !== previousStatus) {
+        await this.emitPaymentRealtime(payment.id, 'synced');
+      }
+      return next;
     }
 
     let state: GatewayLinkState;
@@ -678,7 +746,11 @@ export class PaymentService {
 
     await this.applyGatewayState(payment.id, state);
     await this.releaseGatewayLinks(payment.bookingId);
-    return this.getStatusById(payment.id);
+    const next = await this.getStatusById(payment.id);
+    if (next.payment.status !== previousStatus) {
+      await this.emitPaymentRealtime(payment.id, 'synced');
+    }
+    return next;
   }
 
   /**
@@ -739,6 +811,7 @@ export class PaymentService {
       return { success: true };
     }
 
+    let webhookApplied = false;
     await this.dataSource.transaction(async (manager) => {
       await this.lockBooking(manager, payment.bookingId);
       const locked = await this.lockPayment(manager, payment.id);
@@ -757,9 +830,15 @@ export class PaymentService {
           : references,
         paymentLinkId: data.paymentLinkId,
       });
+      webhookApplied = true;
     });
 
     await this.releaseGatewayLinks(payment.bookingId);
+    if (webhookApplied) {
+      await this.emitPaymentRealtime(payment.id, 'webhook_confirmed', {
+        includeWallet: true,
+      });
+    }
     return { success: true };
   }
 
@@ -817,6 +896,7 @@ export class PaymentService {
         await repo.save(active);
         return active.id;
       });
+      await this.emitPaymentRealtime(id, 'method_changed');
       return this.getStatusById(id);
     }
     this.assertPayableBooking(booking.status);
@@ -924,6 +1004,10 @@ export class PaymentService {
     if (result.needsCheckout) {
       await this.createCheckout(result.paymentId);
     }
+    await this.emitPaymentRealtime(result.paymentId, 'created', {
+      includeWallet: method === PaymentMethod.COD,
+      affectedCustomerIds: affected.map((row) => row.customerId),
+    });
     return this.getStatusById(result.paymentId);
   }
 
@@ -987,6 +1071,11 @@ export class PaymentService {
       });
     });
 
+    await this.emitPaymentRealtime(
+      paymentId,
+      outcome === 'success' ? 'demo_completed' : 'demo_failed',
+      { includeWallet: outcome === 'success' },
+    );
     return this.getStatusById(paymentId);
   }
 

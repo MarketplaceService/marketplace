@@ -19,6 +19,7 @@ import {
 import { CommissionService } from 'src/app/commission/commission.service';
 import { NotificationService } from 'src/app/notification/notification.service';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import { ProviderServiceArea } from 'src/app/provider/entities/provider-service-area.entity';
 import { ProviderAvailability } from 'src/app/scheduling/entities/provider-availability.entity';
 import { ProviderTimeOff } from 'src/app/scheduling/entities/provider-time-off.entity';
@@ -168,6 +169,7 @@ export class BookingService {
     @Optional() private readonly chatService?: ChatService,
     @Optional() private readonly notificationService?: NotificationService,
     @Optional() private readonly commissionService?: CommissionService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {}
 
   async previewBooking(userId: string, dto: PreviewBookingDto) {
@@ -350,7 +352,11 @@ export class BookingService {
       bookingId: string;
       bookingCode: string;
       serviceTitle: string;
+      providerId: string;
       providerUserId: string;
+      scheduledStartAt: Date;
+      scheduledEndAt: Date;
+      updatedAt: Date;
     } | null = null;
 
     try {
@@ -550,7 +556,11 @@ export class BookingService {
             bookingId: savedBooking.id,
             bookingCode: savedBooking.bookingCode,
             serviceTitle: savedBooking.serviceTitleSnapshot,
+            providerId: savedBooking.providerId,
             providerUserId: service.provider.userId,
+            scheduledStartAt: savedBooking.scheduledStartAt,
+            scheduledEndAt: savedBooking.scheduledEndAt,
+            updatedAt: savedBooking.updatedAt ?? new Date(),
           };
         }
       });
@@ -563,6 +573,32 @@ export class BookingService {
         apiBadRequest('errors.booking.serviceInactive');
       }
       throw error;
+    }
+
+    if (createdEvent) {
+      const ev = createdEvent as {
+        bookingId: string;
+        bookingCode: string;
+        serviceTitle: string;
+        providerId: string;
+        providerUserId: string;
+        scheduledStartAt: Date;
+        scheduledEndAt: Date;
+        updatedAt: Date;
+      };
+      this.realtimePublisher?.emitBookingUpdated({
+        bookingId: ev.bookingId,
+        customerId: userId,
+        providerId: ev.providerId,
+        providerUserId: ev.providerUserId,
+        action: 'created',
+        status: BookingStatus.PENDING,
+        updatedAt: ev.updatedAt,
+        affectedSlotRange: {
+          startAt: ev.scheduledStartAt,
+          endAt: ev.scheduledEndAt,
+        },
+      });
     }
 
     if (createdEvent && this.notificationService) {
@@ -585,6 +621,7 @@ export class BookingService {
 
   async confirmBooking(providerUserId: string, bookingId: string) {
     let affected: LostCod[] = [];
+    let confirmedProviderId = '';
     await this.transitionBooking({
       bookingId,
       targetStatus: BookingStatus.CONFIRMED,
@@ -605,10 +642,19 @@ export class BookingService {
         if (overlappingTimeOff) {
           apiConflict('errors.booking.slotUnavailable');
         }
+        confirmedProviderId = booking.providerId;
         affected = await WalletLedger.hold(manager, booking);
       },
     });
     if (affected.length) await this.wallets.notifyLostCod(affected);
+    if (confirmedProviderId) {
+      this.realtimePublisher?.emitWalletUpdated({
+        providerId: confirmedProviderId,
+        providerUserId,
+        action: 'booking_confirmed',
+        affectedCustomerIds: affected.map((row) => row.customerId),
+      });
+    }
 
     return this.getBookingDetail(
       { id: providerUserId, role: UserRole.PROVIDER },
@@ -716,6 +762,10 @@ export class BookingService {
       bookingId: string;
       bookingCode: string;
       customerId: string;
+      providerId: string;
+      providerUserId: string;
+      status: BookingStatus;
+      updatedAt: Date;
     } | null = null;
 
     await this.dataSource.transaction(async (manager) => {
@@ -810,10 +860,35 @@ export class BookingService {
         bookingId: booking.id,
         bookingCode: booking.bookingCode,
         customerId: booking.customerId,
+        providerId: booking.providerId,
+        providerUserId,
+        status: booking.status,
+        updatedAt: booking.updatedAt ?? new Date(),
       };
     });
 
     await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
+
+    if (inspectionEvent) {
+      const ev = inspectionEvent as {
+        bookingId: string;
+        bookingCode: string;
+        customerId: string;
+        providerId: string;
+        providerUserId: string;
+        status: BookingStatus;
+        updatedAt: Date;
+      };
+      this.realtimePublisher?.emitBookingUpdated({
+        bookingId: ev.bookingId,
+        customerId: ev.customerId,
+        providerId: ev.providerId,
+        providerUserId: ev.providerUserId,
+        action: 'inspection_submitted',
+        status: ev.status,
+        updatedAt: ev.updatedAt,
+      });
+    }
 
     if (inspectionEvent && this.notificationService) {
       const ev = inspectionEvent;
@@ -834,6 +909,11 @@ export class BookingService {
   }
 
   async completeBooking(customerUserId: string, bookingId: string) {
+    let completedWalletTarget: {
+      providerId: string;
+      providerUserId: string;
+    } | null = null;
+
     await this.transitionBooking({
       bookingId,
       targetStatus: BookingStatus.COMPLETED,
@@ -845,10 +925,35 @@ export class BookingService {
           manager,
           booking.id,
         );
-        if (paid?.paymentMethod === String(PaymentMethod.COD))
+        if (paid?.paymentMethod === String(PaymentMethod.COD)) {
           await WalletLedger.finish(manager, booking, 'accept');
+          const provider = await manager
+            .getRepository(ProviderProfile)
+            .findOne({
+              where: { id: booking.providerId },
+              select: { id: true, userId: true },
+            });
+          if (provider?.userId) {
+            completedWalletTarget = {
+              providerId: booking.providerId,
+              providerUserId: provider.userId,
+            };
+          }
+        }
       },
     });
+
+    if (completedWalletTarget) {
+      const target = completedWalletTarget as {
+        providerId: string;
+        providerUserId: string;
+      };
+      this.realtimePublisher?.emitWalletUpdated({
+        providerId: target.providerId,
+        providerUserId: target.providerUserId,
+        action: 'booking_completed_cod',
+      });
+    }
 
     return this.getBookingDetail(
       { id: customerUserId, role: UserRole.CUSTOMER },
@@ -901,8 +1006,12 @@ export class BookingService {
     bookingId: string;
     bookingCode: string;
     customerId: string;
+    providerId: string;
     providerUserId: string | null;
     providerDisplayName: string;
+    scheduledStartAt: Date;
+    scheduledEndAt: Date;
+    updatedAt: Date;
   }> {
     const cleanReason = input.reason.trim();
     if (!cleanReason) {
@@ -963,8 +1072,12 @@ export class BookingService {
       bookingId: booking.id,
       bookingCode: booking.bookingCode,
       customerId: booking.customerId,
+      providerId: booking.providerId,
       providerUserId: provider?.userId ?? null,
       providerDisplayName: provider?.displayName ?? 'Nhà cung cấp',
+      scheduledStartAt: booking.scheduledStartAt,
+      scheduledEndAt: booking.scheduledEndAt,
+      updatedAt: booking.updatedAt ?? new Date(),
     };
   }
 
@@ -1735,8 +1848,13 @@ export class BookingService {
       bookingId: string;
       bookingCode: string;
       customerId: string;
+      providerId: string;
       providerUserId: string;
       providerDisplayName: string;
+      scheduledStartAt: Date;
+      scheduledEndAt: Date;
+      updatedAt: Date;
+      releasedWalletHold: boolean;
     } | null = null;
 
     await this.dataSource.transaction(async (manager) => {
@@ -1815,22 +1933,71 @@ export class BookingService {
         await input.onAfterStatusUpdate(manager, savedBooking);
       }
 
+      let releasedWalletHold = false;
       if (
         input.targetStatus === BookingStatus.CANCELLED ||
         input.targetStatus === BookingStatus.REJECTED
       ) {
         await WalletLedger.finish(manager, savedBooking, 'cancel');
+        releasedWalletHold = Boolean(savedBooking.codFee);
       }
       if (provider?.userId) {
         chatEvent = {
           bookingId: savedBooking.id,
           bookingCode: savedBooking.bookingCode,
           customerId: savedBooking.customerId,
+          providerId: savedBooking.providerId,
           providerUserId: provider.userId,
           providerDisplayName: provider.displayName ?? 'Nhà cung cấp',
+          scheduledStartAt: savedBooking.scheduledStartAt,
+          scheduledEndAt: savedBooking.scheduledEndAt,
+          updatedAt: savedBooking.updatedAt ?? new Date(),
+          releasedWalletHold,
         };
       }
     });
+
+    if (chatEvent) {
+      const ev = chatEvent as {
+        bookingId: string;
+        bookingCode: string;
+        customerId: string;
+        providerId: string;
+        providerUserId: string;
+        providerDisplayName: string;
+        scheduledStartAt: Date;
+        scheduledEndAt: Date;
+        updatedAt: Date;
+        releasedWalletHold: boolean;
+      };
+      const affectsSlots =
+        input.targetStatus === BookingStatus.CONFIRMED ||
+        input.targetStatus === BookingStatus.REJECTED ||
+        input.targetStatus === BookingStatus.CANCELLED ||
+        (input.targetStatus === BookingStatus.COMPLETED &&
+          ev.scheduledEndAt > new Date());
+
+      this.realtimePublisher?.emitBookingUpdated({
+        bookingId: ev.bookingId,
+        customerId: ev.customerId,
+        providerId: ev.providerId,
+        providerUserId: ev.providerUserId,
+        action: input.targetStatus.toLowerCase(),
+        status: input.targetStatus,
+        updatedAt: ev.updatedAt,
+        affectedSlotRange: affectsSlots
+          ? { startAt: ev.scheduledStartAt, endAt: ev.scheduledEndAt }
+          : undefined,
+      });
+
+      if (ev.releasedWalletHold) {
+        this.realtimePublisher?.emitWalletUpdated({
+          providerId: ev.providerId,
+          providerUserId: ev.providerUserId,
+          action: `booking_${input.targetStatus.toLowerCase()}`,
+        });
+      }
+    }
 
     if (chatEvent && this.chatService) {
       const ev = chatEvent;
