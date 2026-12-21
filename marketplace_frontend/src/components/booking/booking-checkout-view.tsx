@@ -14,6 +14,7 @@ import {
 } from "@/hooks/use-bookings";
 import { usePaymentMethods } from "@/hooks/use-payment";
 import { usePublicProvider } from "@/hooks/use-provider";
+import { useProviderSlotsRealtime } from "@/hooks/use-realtime-sync";
 import { getApiErrorMessage } from "@/lib/api/api-error";
 import { FREE_TRAVEL_KM, formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
@@ -139,6 +140,7 @@ function BookingCheckoutContent({
   startAt,
 }: BookingCheckoutViewProps & { userId: string }) {
   const client = useQueryClient();
+  useProviderSlotsRealtime(providerId);
   const draftKey = checkoutDraftKey(userId);
   const [draft] = useState(() => client.getQueryData<{
     addressId: string;
@@ -309,22 +311,64 @@ function BookingCheckoutContent({
     provider?.services.find((item) => item.id === serviceId) ??
     null;
 
+  const saveDraftAndChangeSlot = () => {
+    client.setQueryData(draftKey, {
+      addressId: effectiveAddressId ?? "",
+      customerNote,
+      initialImages,
+      startAt: startAt ?? "",
+    });
+    router.push(
+      `/providers/${providerId}?serviceId=${encodeURIComponent(serviceId)}`,
+    );
+  };
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <Link
-            href={`/providers/${providerId}?serviceId=${encodeURIComponent(serviceId)}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          <button
+            type="button"
+            onClick={saveDraftAndChangeSlot}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="size-4" />
             Đổi khung giờ hoặc dịch vụ
-          </Link>
+          </button>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Xác nhận đặt lịch dịch vụ
           </h1>
         </div>
       </div>
+
+      {preview && !preview.canBook && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-warning" />
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-foreground">
+                Khung giờ bạn chọn hiện không còn trống
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {preview.unavailableReason ??
+                  "Khung giờ vừa được đặt hoặc thợ đã cập nhật lịch."} Các thông tin bạn đã nhập (ghi chú, ảnh hiện trạng, địa chỉ) vẫn được giữ lại khi bạn chọn khung giờ khác.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={saveDraftAndChangeSlot}
+            className="shrink-0"
+          >
+            Chọn khung giờ khác
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Cột trái: Thông tin đặt lịch, Địa chỉ & Ảnh hiện trạng */}

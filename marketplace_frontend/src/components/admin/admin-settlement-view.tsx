@@ -171,6 +171,10 @@ function EligibleList() {
   const { data, isLoading } = useEligibleSettlements({ page, limit: 10 });
   const { mutate: record, isPending } = useRecordSettlement();
   const items = data?.items ?? [];
+  const isTargetNoLongerEligible =
+    Boolean(target) &&
+    !isLoading &&
+    !items.some((item) => item.bookingId === target?.bookingId);
 
   if (isLoading) {
     return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
@@ -254,6 +258,15 @@ function EligibleList() {
             Đây chỉ là ghi nhận mô phỏng trong hệ thống: không có chuyển khoản nào tới thợ, và mỗi đơn
             chỉ ghi nhận được một lần.
           </p>
+          {isTargetNoLongerEligible && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+            >
+              <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+              Đơn này không còn đủ điều kiện quyết toán (đã được Admin khác ghi nhận hoặc phát sinh yêu cầu hoàn tiền).
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -266,9 +279,9 @@ function EligibleList() {
             </Button>
             <Button
               type="button"
-              disabled={isPending}
+              disabled={isPending || isTargetNoLongerEligible}
               onClick={() => {
-                if (!target) return;
+                if (!target || isTargetNoLongerEligible) return;
                 record(target.bookingId, { onSuccess: () => setTarget(null) });
               }}
               className="min-h-[44px]"

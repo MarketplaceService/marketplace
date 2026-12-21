@@ -550,7 +550,24 @@ export function PartnerApprovalDetailView({
         {/* ===================================================================== */}
         {/* KHUNG NHẬP LÝ DO TỪ CHỐI INLINE (Hiển thị khi bấm 'Từ chối hồ sơ')     */}
         {/* ===================================================================== */}
-        {showRejectBox && (
+        {showRejectBox && !isPending && (
+          <div
+            role="alert"
+            className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-foreground flex items-center justify-between gap-3"
+          >
+            <span>
+              Hồ sơ này vừa được xử lý ở nơi khác ({isApproved ? "Đã duyệt" : "Đã từ chối"}), nên thao tác từ chối không còn hiệu lực.
+            </span>
+            <button
+              type="button"
+              onClick={() => handleToggleRejectBox(false)}
+              className="shrink-0 px-3 py-1 rounded-lg border border-border bg-card font-semibold"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
+        {isPending && showRejectBox && (
           <div
             ref={rejectBoxRef}
             className="p-4 rounded-xl bg-destructive/5 border border-destructive/30 space-y-3 animate-in fade-in zoom-in-95"

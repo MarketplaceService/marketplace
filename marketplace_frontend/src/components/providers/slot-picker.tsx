@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useServiceDetail } from "@/hooks/use-discovery";
+import { useProviderSlotsRealtime } from "@/hooks/use-realtime-sync";
 import { useAvailableSlots } from "@/hooks/use-schedule";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
@@ -58,12 +59,14 @@ export function SlotPicker({
 }) {
   const router = useRouter();
   const { data: currentUser, isLoading: isAuthLoading } = useCurrentUser();
+  useProviderSlotsRealtime(providerId);
   const [today] = useState(() => todayInVietnam());
   const lastDay = addDays(today, MAX_DAYS_AHEAD);
   const [pageStart, setPageStart] = useState(today);
   const [selectedDate, setSelectedDate] = useState(today);
   // Chỉ lưu khung giờ chọn nháp ở client; chỉ khóa/giữ lịch khi người dùng đã đăng nhập và đặt lịch
   const [selectedStartAt, setSelectedStartAt] = useState<string | null>(null);
+  const [selectedRangeLabel, setSelectedRangeLabel] = useState<string | null>(null);
   const [pickedServiceId, setPickedServiceId] = useState<string | null>(() => {
     if (serviceId && services.some((item) => item.id === serviceId)) {
       return serviceId;
@@ -103,10 +106,15 @@ export function SlotPicker({
   const slots = data?.slots ?? [];
   const selectedSlot =
     slots.find((slot) => slot.startAt === selectedStartAt && slot.status === "AVAILABLE") ?? null;
+  // Khi dữ liệu lịch trống tải xong mà khung giờ khách vừa chọn không còn AVAILABLE
+  // (bị người khác đặt/giữ hoặc thợ khóa lịch), hiện thông báo ngay nhưng vẫn giữ dịch vụ và ngày đang xem.
+  const selectedSlotUnavailable =
+    Boolean(selectedStartAt) && !isLoading && Boolean(data) && !selectedSlot;
 
   const selectDate = (date: string) => {
     setSelectedDate(date);
     setSelectedStartAt(null);
+    setSelectedRangeLabel(null);
   };
 
   const movePage = (direction: 1 | -1) => {
@@ -162,6 +170,7 @@ export function SlotPicker({
                   onClick={() => {
                     setPickedServiceId(item.id);
                     setSelectedStartAt(null);
+                    setSelectedRangeLabel(null);
                   }}
                   aria-pressed={isPicked}
                   className={cn(
@@ -277,6 +286,23 @@ export function SlotPicker({
           </span>
         </div>
 
+        {selectedSlotUnavailable && (
+          <div
+            role="alert"
+            className="mb-3 flex items-start gap-2.5 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm text-foreground"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" />
+            <div>
+              <p className="font-semibold">
+                Khung giờ {selectedRangeLabel ? `${selectedRangeLabel} ` : ""}bạn vừa chọn không còn trống
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Lịch của thợ vừa được cập nhật. Dịch vụ và ngày bạn chọn vẫn được giữ nguyên — hãy chọn một khung giờ còn trống khác.
+              </p>
+            </div>
+          </div>
+        )}
+
         {isLoading ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {Array.from({ length: 6 }, (_, index) => (
@@ -301,7 +327,10 @@ export function SlotPicker({
                 key={slot.startAt}
                 slot={slot}
                 isSelected={selectedSlot?.startAt === slot.startAt}
-                onSelect={() => setSelectedStartAt(slot.startAt)}
+                onSelect={() => {
+                  setSelectedStartAt(slot.startAt);
+                  setSelectedRangeLabel(`${slot.startTime} - ${slot.endTime}`);
+                }}
               />
             ))}
           </div>

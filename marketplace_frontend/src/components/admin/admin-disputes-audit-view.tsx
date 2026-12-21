@@ -105,11 +105,9 @@ export function AdminDisputesAuditView({
   const total = listData?.total ?? 0;
   const totalPages = listData?.totalPages ?? 1;
 
-  const activeReportId =
-    (selectedId && items.some((r) => r.id === selectedId) ? selectedId : null) ??
-    (initialReportId && !selectedId ? initialReportId : null) ??
-    items[0]?.id ??
-    null;
+  // Giữ nguyên mục Admin đã chủ động chọn kể cả khi mục đó vừa đổi trạng thái và rời khỏi bộ lọc hiện tại,
+  // tránh nhảy sang items[0] làm nộp phán quyết nhầm khiếu nại khác.
+  const activeReportId = selectedId ?? initialReportId ?? items[0]?.id ?? null;
 
   const {
     data: detail,
@@ -926,58 +924,81 @@ export function AdminDisputesAuditView({
       </div>
 
       {/* Dialog xác nhận phán quyết */}
-      <Dialog
-        open={Boolean(confirmAction)}
-        onOpenChange={(open) => {
-          if (!open && !isResolving) setConfirmAction(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {confirmAction === "REFUND_CUSTOMER"
-                ? "Xác nhận Hủy đơn & Hoàn tiền cho Khách?"
-                : "Xác nhận bác bỏ khiếu nại?"}
-            </DialogTitle>
-            <DialogDescription>
-              {confirmAction === "REFUND_CUSTOMER"
-                ? `Đơn #${bookingDetail?.bookingCode ?? ""} sẽ chuyển trạng thái sang Đã hủy (CANCELLED) và giao dịch thanh toán sẽ được cập nhật Hoàn tiền trên hệ thống (không tự động chuyển khoản ngân hàng).`
-                : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} giữ nguyên trạng thái hoàn thành và thanh toán cho nhà cung cấp.`}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isResolving}
-              onClick={() => setConfirmAction(null)}
-              className="min-h-[44px]"
-            >
-              Quay lại
-            </Button>
-            <Button
-              type="button"
-              variant={
-                confirmAction === "REFUND_CUSTOMER" ? "destructive" : "default"
-              }
-              disabled={isResolving}
-              onClick={handleExecuteVerdict}
-              className="min-h-[44px] gap-2"
-            >
-              {isResolving ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Đang xử lý...
-                </>
-              ) : confirmAction === "KEEP_FOR_PROVIDER" ? (
-                "Bác bỏ khiếu nại"
-              ) : (
-                "Xác nhận phán quyết"
+      {(() => {
+        const isAlreadyClosed =
+          detail?.status === "RESOLVED" || detail?.status === "REJECTED";
+        const isRefundNowBlocked =
+          confirmAction === "REFUND_CUSTOMER" && Boolean(refundBlockReason);
+        const isActionStale = !detail || isAlreadyClosed || isRefundNowBlocked;
+
+        return (
+          <Dialog
+            open={Boolean(confirmAction)}
+            onOpenChange={(open) => {
+              if (!open && !isResolving) setConfirmAction(null);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>
+                  {confirmAction === "REFUND_CUSTOMER"
+                    ? "Xác nhận Hủy đơn & Hoàn tiền cho Khách?"
+                    : "Xác nhận bác bỏ khiếu nại?"}
+                </DialogTitle>
+                <DialogDescription>
+                  {confirmAction === "REFUND_CUSTOMER"
+                    ? `Đơn #${bookingDetail?.bookingCode ?? ""} sẽ chuyển trạng thái sang Đã hủy (CANCELLED) và giao dịch thanh toán sẽ được cập nhật Hoàn tiền trên hệ thống (không tự động chuyển khoản ngân hàng).`
+                    : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} giữ nguyên trạng thái hoàn thành và thanh toán cho nhà cung cấp.`}
+                </DialogDescription>
+              </DialogHeader>
+              {isActionStale && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-400/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  {isAlreadyClosed
+                    ? "Khiếu nại này vừa được Admin khác xử lý xong, nên thao tác này không còn hiệu lực."
+                    : (refundBlockReason ??
+                      "Trạng thái khiếu nại vừa thay đổi, thao tác này không còn hiệu lực.")}
+                </div>
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isResolving}
+                  onClick={() => setConfirmAction(null)}
+                  className="min-h-[44px]"
+                >
+                  Quay lại
+                </Button>
+                <Button
+                  type="button"
+                  variant={
+                    confirmAction === "REFUND_CUSTOMER"
+                      ? "destructive"
+                      : "default"
+                  }
+                  disabled={isResolving || isActionStale}
+                  onClick={handleExecuteVerdict}
+                  className="min-h-[44px] gap-2"
+                >
+                  {isResolving ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Đang xử lý...
+                    </>
+                  ) : confirmAction === "KEEP_FOR_PROVIDER" ? (
+                    "Bác bỏ khiếu nại"
+                  ) : (
+                    "Xác nhận phán quyết"
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       <ChatImageLightbox
         imageUrl={lightbox?.url ?? null}

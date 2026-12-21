@@ -116,8 +116,15 @@ export function MyBookingsView() {
   const items = data?.items ?? [];
   const totalPages = data?.totalPages ?? 1;
 
-  const selectedBooking =
-    items.find((item) => item.id === selectedBookingId) ?? items[0] ?? null;
+  const hasUnsavedReportDraft = Boolean(
+    reportDescription.trim() || customReason.trim(),
+  );
+  // Nếu khách đang nhập báo cáo cho một đơn cụ thể và đơn đó vừa đổi trạng thái rời khỏi tab lọc,
+  // không tự nhảy sang items[0] để tránh nộp nhầm cho đơn khác.
+  const selectedBooking = selectedBookingId
+    ? (items.find((item) => item.id === selectedBookingId) ??
+      (hasUnsavedReportDraft ? null : (items[0] ?? null)))
+    : (items[0] ?? null);
 
   const myReports = reportsData?.items ?? [];
   const myReportsTotal = reportsData?.total ?? myReports.length;

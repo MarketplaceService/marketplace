@@ -140,13 +140,19 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
     );
   }
 
-  return <InspectionFormEditor key={booking.updatedAt} booking={booking} />;
+  return <InspectionFormEditor key={booking.id} booking={booking} />;
 }
 
 function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
   const router = useRouter();
   const beforeInputRef = useRef<HTMLInputElement>(null);
   const afterInputRef = useRef<HTMLInputElement>(null);
+
+  // Theo dõi phiên bản biên bản khi mở form để cảnh báo trước khi ghi đè nếu có cập nhật từ nơi khác
+  const [baseSubmittedAt, setBaseSubmittedAt] = useState<string | null>(
+    () => booking.inspectionImages?.submittedAt ?? null,
+  );
+  const [hasEditedLocally, setHasEditedLocally] = useState(false);
 
   const [beforePhotos, setBeforePhotos] = useState<InspectionPhoto[]>(
     () => booking.inspectionImages?.before ?? [],
@@ -171,6 +177,27 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
   const [uploadingSide, setUploadingSide] = useState<"before" | "after" | null>(
     null,
   );
+
+  const remoteSubmittedAt = booking.inspectionImages?.submittedAt ?? null;
+  const hasRemoteInspectionConflict =
+    Boolean(remoteSubmittedAt) && remoteSubmittedAt !== baseSubmittedAt;
+
+  const applyLatestServerDraft = () => {
+    setBeforePhotos(booking.inspectionImages?.before ?? []);
+    setAfterPhotos(booking.inspectionImages?.after ?? []);
+    setTechnicalSpecs(booking.inspectionImages?.technicalSpecs ?? []);
+    setExtraMaterials(
+      (booking.inspectionImages?.extraMaterials ?? []).map((item) => ({
+        name: item.name,
+        quantity: String(item.quantity),
+        unitPrice: String(item.unitPrice),
+        reason: item.reason,
+      })),
+    );
+    setFieldNote(booking.inspectionImages?.fieldNote ?? "");
+    setBaseSubmittedAt(remoteSubmittedAt);
+    setHasEditedLocally(false);
+  };
 
   const { mutateAsync: uploadImage } = useUploadInspectionImage();
   const { mutate: submitInspection, isPending: isSubmitting } =
@@ -340,8 +367,40 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
   return (
     <form
       onSubmit={handleSubmit}
+      onChange={() => {
+        if (!hasEditedLocally) setHasEditedLocally(true);
+      }}
       className="max-w-5xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6"
     >
+      {hasRemoteInspectionConflict && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5 text-sm">
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-warning" />
+            <div>
+              <p className="font-semibold text-foreground">
+                Biên bản nghiệm thu vừa được cập nhật từ nơi khác
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {hasEditedLocally
+                  ? "Dữ liệu bạn đang chỉnh sửa vẫn được giữ nguyên. Hãy tải bản mới nhất hoặc kiểm tra kỹ trước khi lưu để tránh ghi đè."
+                  : "Có bản biên bản mới hơn trên hệ thống. Bạn có thể tải bản mới nhất để đồng bộ."}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={applyLatestServerDraft}
+            className="shrink-0"
+          >
+            Tải bản mới nhất
+          </Button>
+        </div>
+      )}
       {/* Header */}
       <div className="space-y-1">
         <Link

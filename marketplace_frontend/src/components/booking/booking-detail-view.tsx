@@ -110,6 +110,9 @@ export function BookingDetailView({
   const { mutate: startBooking, isPending: isStarting } = useStartBooking();
 
   const [confirmAcceptOpen, setConfirmAcceptOpen] = useState(false);
+  const [acceptSnapshotTotal, setAcceptSnapshotTotal] = useState<number | null>(
+    null,
+  );
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [pendingScrollToReview, setPendingScrollToReview] = useState(false);
   const [reasonDialogMode, setReasonDialogMode] = useState<
@@ -888,7 +891,10 @@ export function BookingDetailView({
                     type="button"
                     size="lg"
                     disabled={!isPaymentReady}
-                    onClick={() => setConfirmAcceptOpen(true)}
+                    onClick={() => {
+                      setAcceptSnapshotTotal(booking.totalPrice);
+                      setConfirmAcceptOpen(true);
+                    }}
                     className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
                   >
                     <CheckCircle2 className="size-4" />
@@ -954,50 +960,78 @@ export function BookingDetailView({
       </div>
 
       {/* Dialog xác nhận nghiệm thu hoàn tất */}
-      <Dialog
-        open={confirmAcceptOpen}
-        onOpenChange={(open) => {
-          if (!open && !isCompleting) setConfirmAcceptOpen(false);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Xác nhận nghiệm thu &amp; Hoàn tất đơn</DialogTitle>
-            <DialogDescription>
-              Bạn xác nhận đã kiểm tra đối chiếu ảnh Before/After và hài lòng với kết quả sửa chữa? Sau khi hoàn tất, đơn sẽ chốt tổng giá trị {formatVnd(booking.totalPrice)} cho nhà cung cấp.
-              {prepaidBalanceDue > 0
-                ? ` Phần phụ phí vật tư phát sinh (${formatVnd(prepaidBalanceDue)}) được thanh toán trực tiếp cho thợ khi bàn giao.`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isCompleting}
-              onClick={() => setConfirmAcceptOpen(false)}
-              className="min-h-[44px]"
-            >
-              Xem lại ảnh
-            </Button>
-            <Button
-              type="button"
-              disabled={isCompleting}
-              onClick={handleConfirmComplete}
-              className="min-h-[44px]"
-            >
-              {isCompleting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Đang hoàn tất...
-                </>
+      {(() => {
+        const acceptInvalidated = !canAcceptAndComplete || !isPaymentReady;
+        const acceptPriceChanged =
+          acceptSnapshotTotal !== null &&
+          acceptSnapshotTotal !== booking.totalPrice;
+
+        return (
+          <Dialog
+            open={confirmAcceptOpen}
+            onOpenChange={(open) => {
+              if (!open && !isCompleting) setConfirmAcceptOpen(false);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Xác nhận nghiệm thu &amp; Hoàn tất đơn</DialogTitle>
+                <DialogDescription>
+                  Bạn xác nhận đã kiểm tra đối chiếu ảnh Before/After và hài lòng với kết quả sửa chữa? Sau khi hoàn tất, đơn sẽ chốt tổng giá trị {formatVnd(booking.totalPrice)} cho nhà cung cấp.
+                  {prepaidBalanceDue > 0
+                    ? ` Phần phụ phí vật tư phát sinh (${formatVnd(prepaidBalanceDue)}) được thanh toán trực tiếp cho thợ khi bàn giao.`
+                    : ""}
+                </DialogDescription>
+              </DialogHeader>
+              {acceptInvalidated ? (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-amber-400/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  Trạng thái đơn hoặc thanh toán vừa thay đổi, thao tác nghiệm thu hiện không còn hiệu lực.
+                </p>
               ) : (
-                "Xác nhận hoàn tất"
+                acceptPriceChanged && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-amber-400/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+                  >
+                    Biên bản nghiệm thu vừa được thợ cập nhật (tổng giá trị đổi từ{" "}
+                    <strong>{formatVnd(acceptSnapshotTotal)}</strong> sang{" "}
+                    <strong>{formatVnd(booking.totalPrice)}</strong>). Hãy kiểm tra lại ảnh và khoản phát sinh trước khi xác nhận.
+                  </p>
+                )
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isCompleting}
+                  onClick={() => setConfirmAcceptOpen(false)}
+                  className="min-h-[44px]"
+                >
+                  Xem lại ảnh
+                </Button>
+                <Button
+                  type="button"
+                  disabled={isCompleting || acceptInvalidated}
+                  onClick={handleConfirmComplete}
+                  className="min-h-[44px]"
+                >
+                  {isCompleting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Đang hoàn tất...
+                    </>
+                  ) : (
+                    "Xác nhận hoàn tất"
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       {/* Dialog gửi báo cáo / khiếu nại đơn hàng (S29.1) */}
       {isCustomerOwner && (
@@ -1012,89 +1046,105 @@ export function BookingDetailView({
       )}
 
       {/* Dialog hủy / từ chối đơn */}
-      <Dialog
-        open={Boolean(reasonDialogMode)}
-        onOpenChange={(open) => {
-          if (!open && !isReasonSubmitting) setReasonDialogMode(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {reasonDialogMode === "reject"
-                ? `Từ chối đơn #${booking.bookingCode}`
-                : `Hủy đơn #${booking.bookingCode}`}
-            </DialogTitle>
-            <DialogDescription>
-              {reasonDialogMode === "reject"
-                ? "Vui lòng nhập lý do từ chối rõ ràng để khách hàng nắm được. Khung giờ hẹn sẽ được giải phóng ngay lập tức."
-                : "Vui lòng nhập lý do hủy đơn. Khung giờ hẹn sẽ được giải phóng ngay lập tức."}
-            </DialogDescription>
-          </DialogHeader>
-          {reasonDialogMode === "cancel" && isCountedPaid(booking.latestPayment) && (
-            <p className="rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
-              Đơn đã được thanh toán online. Hủy đơn không tự hoàn tiền: sau khi hủy, khách gửi yêu
-              cầu hoàn tiền ở trang đơn để admin xét duyệt.
-            </p>
-          )}
-          <div className="space-y-2 py-2">
-            <Label htmlFor="detail-action-reason">
-              {reasonDialogMode === "reject"
-                ? "Lý do từ chối *"
-                : "Lý do hủy đơn *"}
-            </Label>
-            <textarea
-              id="detail-action-reason"
-              rows={3}
-              maxLength={500}
-              value={actionReason}
-              onChange={(e) => {
-                setActionReason(e.target.value);
-                if (actionReasonError) setActionReasonError(null);
-              }}
-              placeholder="Nhập lý do cụ thể..."
-              className={cn(
-                "w-full rounded-xl border bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
-                actionReasonError ? "border-destructive" : "border-input",
+      {(() => {
+        const isReasonActionStale =
+          (reasonDialogMode === "cancel" && !canCancel) ||
+          (reasonDialogMode === "reject" && !canProviderConfirmOrReject);
+
+        return (
+          <Dialog
+            open={Boolean(reasonDialogMode)}
+            onOpenChange={(open) => {
+              if (!open && !isReasonSubmitting) setReasonDialogMode(null);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>
+                  {reasonDialogMode === "reject"
+                    ? `Từ chối đơn #${booking.bookingCode}`
+                    : `Hủy đơn #${booking.bookingCode}`}
+                </DialogTitle>
+                <DialogDescription>
+                  {reasonDialogMode === "reject"
+                    ? "Vui lòng nhập lý do từ chối rõ ràng để khách hàng nắm được. Khung giờ hẹn sẽ được giải phóng ngay lập tức."
+                    : "Vui lòng nhập lý do hủy đơn. Khung giờ hẹn sẽ được giải phóng ngay lập tức."}
+                </DialogDescription>
+              </DialogHeader>
+              {isReasonActionStale && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-amber-400/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  Trạng thái đơn vừa thay đổi từ nơi khác, nên thao tác này không còn hiệu lực.
+                </p>
               )}
-            />
-            {actionReasonError && (
-              <p className="text-xs font-medium text-destructive">
-                {actionReasonError}
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isReasonSubmitting}
-              onClick={() => setReasonDialogMode(null)}
-              className="min-h-[44px]"
-            >
-              Đóng
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isReasonSubmitting}
-              onClick={handleConfirmReasonAction}
-              className="min-h-[44px]"
-            >
-              {isReasonSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Đang xử lý...
-                </>
-              ) : reasonDialogMode === "reject" ? (
-                "Xác nhận từ chối"
-              ) : (
-                "Xác nhận hủy"
+              {reasonDialogMode === "cancel" && isCountedPaid(booking.latestPayment) && (
+                <p className="rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  Đơn đã được thanh toán online. Hủy đơn không tự hoàn tiền: sau khi hủy, khách gửi yêu
+                  cầu hoàn tiền ở trang đơn để admin xét duyệt.
+                </p>
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <div className="space-y-2 py-2">
+                <Label htmlFor="detail-action-reason">
+                  {reasonDialogMode === "reject"
+                    ? "Lý do từ chối *"
+                    : "Lý do hủy đơn *"}
+                </Label>
+                <textarea
+                  id="detail-action-reason"
+                  rows={3}
+                  maxLength={500}
+                  value={actionReason}
+                  onChange={(e) => {
+                    setActionReason(e.target.value);
+                    if (actionReasonError) setActionReasonError(null);
+                  }}
+                  placeholder="Nhập lý do cụ thể..."
+                  className={cn(
+                    "w-full rounded-xl border bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                    actionReasonError ? "border-destructive" : "border-input",
+                  )}
+                />
+                {actionReasonError && (
+                  <p className="text-xs font-medium text-destructive">
+                    {actionReasonError}
+                  </p>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isReasonSubmitting}
+                  onClick={() => setReasonDialogMode(null)}
+                  className="min-h-[44px]"
+                >
+                  Đóng
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isReasonSubmitting || isReasonActionStale}
+                  onClick={handleConfirmReasonAction}
+                  className="min-h-[44px]"
+                >
+                  {isReasonSubmitting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Đang xử lý...
+                    </>
+                  ) : reasonDialogMode === "reject" ? (
+                    "Xác nhận từ chối"
+                  ) : (
+                    "Xác nhận hủy"
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </Wrapper>
   );
 }
