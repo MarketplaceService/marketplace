@@ -1,5 +1,8 @@
 "use client";
 
+import { checkoutDraftKey, useCancelBooking } from "@/hooks/use-bookings";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { PaymentStatusBadge } from "@/components/booking/booking-status-badge";
 import { DemoPaymentPanel } from "@/components/booking/demo-payment-panel";
 import {
@@ -242,6 +245,10 @@ export function BookingPaymentCard({
   booking: BookingDetail;
   canManagePayment: boolean;
 }) {
+  const changeMethod = useRetryPayment();
+  const cancel = useCancelBooking();
+  const router = useRouter();
+  const client = useQueryClient();
   const snapshot = booking.serviceAddressSnapshot;
   const basePrice = Number(snapshot?.basePriceSnapshot ?? booking.totalPrice ?? 0);
   const durationMinutes = Number(snapshot?.durationMinutesSnapshot ?? 60);
@@ -269,7 +276,9 @@ export function BookingPaymentCard({
       : 0;
   const payable = isBookingPayable(booking.status);
   const canAct = canManagePayment && payable;
-  const { data: methodsData } = usePaymentMethods({ enabled: canAct });
+  const { data: methodsData } = usePaymentMethods({
+    enabled: canAct || (canManagePayment && booking.codAvailable === false),
+  });
   const serverMode = methodsData?.mode;
   const onlineOption = methodsData?.methods.find((item) => item.method === "payos");
   const onlineEnabled = onlineOption?.enabled ?? false;
@@ -284,6 +293,44 @@ export function BookingPaymentCard({
     const isOnline = current.paymentMethod === "payos";
 
     if (booking.status === "PENDING") {
+      if (!isOnline && booking.codAvailable === false) {
+        const busy = changeMethod.isPending || cancel.isPending;
+        const changeProvider = () => {
+          if (!window.confirm(
+            "Hủy đơn đang chờ và tìm Thợ khác? Địa chỉ, ảnh và ghi chú sẽ được giữ lại khi đặt lại.",
+          )) return;
+          cancel.mutate(
+            { id: booking.id, reason: "Đổi Thợ để thanh toán trực tiếp" },
+            {
+              onSuccess: () => {
+                client.setQueryData(checkoutDraftKey(booking.customer.id), {
+                  addressId: snapshot.addressId,
+                  customerNote: booking.customerNote ?? "",
+                  initialImages: booking.inspectionImages?.initial ?? [],
+                  startAt: booking.scheduledStartAt,
+                });
+                router.push("/");
+              },
+            },
+          );
+        };
+        return (
+          <div className={INFO_BOX}>
+            <p>Thanh toán trực tiếp hiện không khả dụng cho đơn này. Vui lòng chọn lại để tiếp tục.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={!onlineEnabled || busy}
+                onClick={() => changeMethod.mutate({
+                  bookingId: booking.id, method: "payos", preferenceOnly: true,
+                })}
+              >
+                Chọn PayOS
+              </Button>
+              <Button variant="outline" disabled={busy} onClick={changeProvider}>Đổi Thợ</Button>
+            </div>
+          </div>
+        );
+      }
       return (
         <div className={INFO_BOX}>
           <p className="text-sm text-foreground">

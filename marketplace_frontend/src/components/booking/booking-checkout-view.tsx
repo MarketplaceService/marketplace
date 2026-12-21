@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useAddresses } from "@/hooks/use-addresses";
 import { useAuthSession } from "@/hooks/use-auth";
 import {
+  checkoutDraftKey,
   useBookingPreview,
   useCreateBooking,
   useUploadInitialBookingImages,
@@ -34,6 +35,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -95,7 +97,7 @@ export function BookingCheckoutView(props: BookingCheckoutViewProps) {
     );
   }
 
-  return <BookingCheckoutContent {...props} />;
+  return <BookingCheckoutContent {...props} userId={session.user.id} />;
 }
 
 function CheckoutNotice({
@@ -131,19 +133,28 @@ function CheckoutNotice({
 }
 
 function BookingCheckoutContent({
+  userId,
   providerId,
   serviceId,
   startAt,
-}: BookingCheckoutViewProps) {
+}: BookingCheckoutViewProps & { userId: string }) {
+  const client = useQueryClient();
+  const draftKey = checkoutDraftKey(userId);
+  const [draft] = useState(() => client.getQueryData<{
+    addressId: string;
+    customerNote: string;
+    initialImages: InspectionPhoto[];
+    startAt: string;
+  }>(draftKey));
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Chặn bấm "Xác nhận" hai lần trước khi isPending kịp cập nhật
   const submittingRef = useRef(false);
 
-  const [pickedAddressId, setPickedAddressId] = useState<string | null>(null);
-  const [customerNote, setCustomerNote] = useState("");
-  const [initialImages, setInitialImages] = useState<InspectionPhoto[]>([]);
-  const [pickedMethod, setPickedMethod] = useState<PaymentMethod | null>(null);
+  const [pickedAddressId, setPickedAddressId] = useState<string | null>(draft?.addressId ?? null);
+  const [customerNote, setCustomerNote] = useState(draft?.customerNote ?? "");
+  const [initialImages, setInitialImages] = useState<InspectionPhoto[]>(draft?.initialImages ?? []);
+  const [pickedMethod, setPickedMethod] = useState<PaymentMethod | null>(draft ? "cod" : null);
 
   const { data: paymentMethods, isLoading: methodsLoading } = usePaymentMethods();
   const isMethodEnabled = (method: PaymentMethod) =>
@@ -255,11 +266,13 @@ function BookingCheckoutContent({
     setInitialImages((prev) => prev.filter((item) => item.url !== url));
   };
 
+  const blockedCod = paymentMethod === "cod" && preview?.codAvailable === false;
   const handleSubmit = () => {
     if (
       submittingRef.current ||
       !effectiveAddressId ||
       !preview?.canBook ||
+      blockedCod ||
       isCreating ||
       isUploadingImages ||
       methodsLoading
@@ -280,9 +293,11 @@ function BookingCheckoutContent({
       {
         // Tiền chỉ được thu sau khi thợ nhận đơn: luôn về trang đơn, giữ submittingRef để không đặt lặp
         onSuccess: (created) => {
+          client.removeQueries({ queryKey: draftKey });
           router.push(`/bookings/${created.id}`);
         },
         onError: () => {
+          void refetchPreview();
           submittingRef.current = false;
         },
       },
@@ -674,7 +689,7 @@ function BookingCheckoutContent({
 
                   <div className="border-t border-border pt-3 flex items-baseline justify-between">
                     <span className="text-base font-bold text-foreground">
-                      Tổng tiền tạm giữ
+                      Tổng tiền đơn
                     </span>
                     <span className="text-2xl font-bold text-primary">
                       {formatVnd(preview.pricing.totalPrice)}
@@ -682,10 +697,41 @@ function BookingCheckoutContent({
                   </div>
                 </div>
 
+                {draft && (
+                  <p className="text-sm text-muted-foreground">
+                    Đã giữ địa chỉ, ghi chú và ảnh. Lịch cũ {formatVnDateTime(draft.startAt)}.
+                    Vui lòng kiểm tra lịch mới trước khi đặt.
+                  </p>
+                )}
+                {preview.codAvailable === false && (
+                  <div role="status" className="space-y-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                    <p>
+                      Thợ này hiện chưa hỗ trợ thanh toán trực tiếp cho đơn này.
+                      Bạn có thể chọn PayOS hoặc đổi Thợ và chọn lại lịch.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          client.setQueryData(draftKey, {
+                            addressId: effectiveAddressId, customerNote, initialImages, startAt,
+                          });
+                          router.push("/");
+                        }}
+                      >
+                        Đổi Thợ
+                      </Button>
+                      {isMethodEnabled("payos") && paymentMethod !== "payos" && (
+                        <Button onClick={() => setPickedMethod("payos")}>Chọn PayOS</Button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <BookingPaymentMethodSlot
                   value={paymentMethod}
                   onChange={setPickedMethod}
                   data={paymentMethods}
+                  codAvailable={preview.codAvailable}
                   isLoading={methodsLoading}
                   totalPrice={preview.pricing.totalPrice}
                 />
@@ -694,7 +740,7 @@ function BookingCheckoutContent({
                   type="button"
                   size="lg"
                   disabled={
-                    !preview.canBook || isCreating || isUploadingImages || methodsLoading
+                    !preview.canBook || blockedCod || isCreating || isUploadingImages || methodsLoading
                   }
                   onClick={handleSubmit}
                   className="w-full min-h-[48px] rounded-xl text-base font-semibold"

@@ -1,5 +1,7 @@
 "use client";
 
+import { CodAvailability } from "./cod-availability";
+
 import { BeforeAfterSlider } from "@/components/booking/before-after-slider";
 import { BookingPaymentCard } from "@/components/booking/booking-payment-card";
 import { BookingReviewSection } from "@/components/booking/booking-review-section";
@@ -826,10 +828,11 @@ export function BookingDetailView({
 
               {canProviderConfirmOrReject && (
                 <>
+                  <CodAvailability fee={booking.commissionBreakdown} />
                   <Button
                     type="button"
                     size="lg"
-                    disabled={isConfirming || isRejecting}
+                    disabled={isConfirming || isRejecting || !!booking.commissionBreakdown?.cod?.missing}
                     onClick={() => confirmBooking(booking.id)}
                     className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
                   >

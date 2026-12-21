@@ -16,6 +16,7 @@ export interface BookingPaymentMethodSlotProps {
   data: PaymentMethodsResponse | undefined;
   isLoading?: boolean;
   totalPrice?: number;
+  codAvailable?: boolean;
 }
 
 const WALLET_METHODS: PaymentMethod[] = ["vnpay", "momo", "zalopay"];
@@ -56,6 +57,7 @@ export function BookingPaymentMethodSlot({
   data,
   isLoading,
   totalPrice,
+  codAvailable = true,
 }: BookingPaymentMethodSlotProps) {
   const options = data?.methods;
   const isDemo = data?.mode === "DEMO";
@@ -87,8 +89,8 @@ export function BookingPaymentMethodSlot({
         >
           {methodCards(isDemo).map(({ method, title, description, icon: Icon }) => {
             const option = optionOf(method);
-            const enabled = option?.enabled ?? false;
-            const selected = value === method;
+            const enabled = !!option?.enabled && (method !== "cod" || codAvailable);
+            const selected = enabled && value === method;
             return (
               <label
                 key={method}

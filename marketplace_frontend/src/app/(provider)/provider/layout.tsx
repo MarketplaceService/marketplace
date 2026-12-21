@@ -59,7 +59,7 @@ function ProviderStatusToggle() {
           )}
         />
       )}
-      <span>{isAvailable ? "Sẵn sàng nhận việc" : "Tạm nghỉ nhận việc"}</span>
+      <span className="whitespace-nowrap">{isAvailable ? "Sẵn sàng" : "Tạm nghỉ"}<span className="hidden sm:inline"> nhận việc</span></span>
     </button>
   );
 }
