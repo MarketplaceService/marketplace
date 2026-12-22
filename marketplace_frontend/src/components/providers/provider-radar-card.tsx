@@ -158,7 +158,7 @@ export function ProviderRadarCard({
             className="size-full overflow-visible"
             viewBox="0 0 240 240"
             role="img"
-            aria-label="Biểu đồ Radar uy tín 5 chiều của nhà cung cấp"
+            aria-label="Biểu đồ Radar uy tín 5 chiều của thợ"
           >
             {/* 5 vòng ngũ giác đồng tâm 20% -> 100% */}
             {gridLevels.map((level) => {

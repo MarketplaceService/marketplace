@@ -79,10 +79,7 @@ export function ResetPasswordForm({
           <form onSubmit={handleSubmit(onSubmit)}>
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-2xl font-bold">Đặt lại mật khẩu</h1>
-                <p className="text-muted-foreground text-balance">
-                  Nhập mật khẩu mới cho tài khoản của bạn
-                </p>
+                <h1 className="text-2xl font-semibold">Đặt lại mật khẩu</h1>
               </div>
               <Field>
                 <FieldLabel htmlFor="newPassword">Mật khẩu mới</FieldLabel>
@@ -113,7 +110,7 @@ export function ResetPasswordForm({
               <Field>
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="min-h-11 w-full"
                   disabled={resetPasswordMutation.isPending}
                 >
                   {resetPasswordMutation.isPending

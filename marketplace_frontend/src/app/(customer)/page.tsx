@@ -14,8 +14,8 @@ export default function HomePage() {
         // Skeleton nhẹ nhàng khi đang xác thực session ban đầu
         <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-pulse">
           <div className="space-y-3">
-            <div className="h-8 w-64 bg-muted rounded-xl" />
-            <div className="h-4 w-96 bg-muted rounded" />
+            <div className="h-8 w-full max-w-64 bg-muted rounded-xl" />
+            <div className="h-4 w-full max-w-96 bg-muted rounded" />
           </div>
           <div className="h-28 bg-muted/60 rounded-2xl" />
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">

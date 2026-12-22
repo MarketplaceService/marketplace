@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { ReportFormDialog } from "@/components/report/report-form-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -128,17 +129,17 @@ export function ProviderPublicView({
         <span className="font-medium text-foreground">{provider.displayName}</span>
       </nav>
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
           <div className="relative shrink-0 self-start">
-            <Avatar className="size-24 border-2 border-primary/30 shadow-xs">
+            <Avatar className="size-24 border-2 border-primary/30">
               {provider.avatarUrl && (
                 <AvatarImage
                   src={provider.avatarUrl}
                   alt={provider.displayName}
                 />
               )}
-              <AvatarFallback className="bg-primary/10 text-3xl font-bold text-primary">
+              <AvatarFallback className="bg-muted text-3xl font-semibold text-foreground">
                 {provider.displayName.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -152,47 +153,31 @@ export function ProviderPublicView({
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-bold text-foreground">
+              <h1 className="font-display text-2xl font-semibold text-foreground">
                 {provider.displayName}
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-semibold text-success">
-                <BadgeCheck className="size-3.5" />
-                Đã xác minh hồ sơ &amp; chứng chỉ
-              </span>
-              <span
-                className={
-                  provider.isOnline
-                    ? "inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
-                    : "inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-                }
-              >
-                <span
-                  className={
-                    provider.isOnline
-                      ? "size-2 rounded-full bg-primary"
-                      : "size-2 rounded-full bg-muted-foreground"
-                  }
-                />
+              <StatusLabel tone="success">Đã xác minh hồ sơ và chứng chỉ</StatusLabel>
+              <StatusLabel tone={provider.isOnline ? "success" : "neutral"}>
                 {provider.isOnline ? "Sẵn sàng nhận việc" : "Đang tạm nghỉ"}
-              </span>
+              </StatusLabel>
             </div>
 
             <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
               {category && (
                 <li className="flex items-center gap-1.5">
-                  <Wrench className="size-4 shrink-0 text-primary" />
+                  <Wrench className="size-4 shrink-0 text-muted-foreground" />
                   <span>{category}</span>
                 </li>
               )}
               {provider.experienceYears !== null && (
                 <li className="flex items-center gap-1.5">
-                  <BadgeCheck className="size-4 shrink-0 text-primary" />
+                  <BadgeCheck className="size-4 shrink-0 text-muted-foreground" />
                   <span>{provider.experienceYears} năm kinh nghiệm</span>
                 </li>
               )}
               {area && (
                 <li className="flex items-center gap-1.5">
-                  <MapPin className="size-4 shrink-0 text-primary" />
+                  <MapPin className="size-4 shrink-0 text-muted-foreground" />
                   <span>
                     {area.areaName ? `${area.areaName} — ` : ""}Bán kính phục vụ{" "}
                     {formatKm(area.radiusKm)} km
@@ -250,7 +235,7 @@ export function ProviderPublicView({
                   className="min-h-[42px] gap-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 >
                   <Flag className="size-3.5" />
-                  Báo cáo nhà cung cấp
+                  Báo cáo thợ
                 </Button>
               )}
             </div>

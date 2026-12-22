@@ -7,14 +7,7 @@ import type {
   ProviderReviewItem,
   ProviderReviewsResponse,
 } from "@/services/provider.services";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  MessageSquareText,
-  ShieldCheck,
-  Star,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, MessageSquareText, Star } from "lucide-react";
 import Link from "next/link";
 
 export function ProviderReviewsCard({
@@ -32,7 +25,7 @@ export function ProviderReviewsCard({
 }) {
   if (isLoading) {
     return (
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
         <div className="h-6 w-52 animate-pulse rounded bg-muted" />
         {[1, 2].map((i) => (
           <div key={i} className="space-y-2 border-t border-border pt-4">
@@ -49,17 +42,17 @@ export function ProviderReviewsCard({
   const totalPages = data?.totalPages ?? 1;
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-foreground">
+          <h2 className="font-display text-lg font-semibold text-foreground">
             Đánh giá từ khách hàng
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Đối chiếu hình ảnh thực tế khi nghiệm thu
           </p>
         </div>
-        <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+        <span className="text-sm font-medium text-muted-foreground">
           {reviewCount} đánh giá thực tế
         </span>
       </div>
@@ -71,7 +64,7 @@ export function ProviderReviewsCard({
             Chưa có đánh giá nào
           </p>
           <p className="text-xs text-muted-foreground">
-            Nhà cung cấp chưa có nhận xét từ đơn hoàn thành. Hãy là người đầu tiên trải nghiệm và đánh giá!
+            Thợ chưa có nhận xét từ đơn hoàn thành. Hãy là người đầu tiên trải nghiệm và đánh giá!
           </p>
         </div>
       ) : (
@@ -91,7 +84,7 @@ export function ProviderReviewsCard({
                           alt={review.customer.name}
                         />
                       )}
-                      <AvatarFallback className="bg-primary/10 text-xs font-bold text-primary">
+                      <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
                         {review.customer.name.charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
@@ -125,26 +118,16 @@ export function ProviderReviewsCard({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      {review.serviceTitle}
-                    </span>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold",
-                        review.priceMatched
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-                      )}
-                    >
-                      <ShieldCheck className="size-3" />
+                    <span className="text-xs font-medium">{review.serviceTitle}</span>
+                    <span className="text-xs text-muted-foreground">
                       {review.priceMatched ? "Đúng giá" : "Chênh lệch giá"}
                     </span>
                   </div>
                 </div>
 
                 {review.comment && (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    “{review.comment}”
+                  <p className="text-sm leading-relaxed text-foreground wrap-anywhere">
+                    {review.comment}
                   </p>
                 )}
 

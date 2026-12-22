@@ -6,6 +6,8 @@ import {
   HAS_WEBGL,
   watchBaseMap,
 } from "@/components/map/map-config";
+import { Switch } from "@/components/ui/switch";
+import { FREE_TRAVEL_KM } from "@/lib/travel-fee";
 import type { NearbyServiceItem } from "@/types/discovery.types";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -16,7 +18,7 @@ import {
 } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const MAP_OPTIONS: L.MapOptions = {
   ...BASE_MAP_OPTIONS,
@@ -84,6 +86,8 @@ export default function NearbyProvidersMap({
   const userMarkerRef = useRef<L.Marker | null>(null);
   const freeCircleRef = useRef<L.Circle | null>(null);
   const sweepCircleRef = useRef<L.Circle | null>(null);
+  const [showFreeCircle, setShowFreeCircle] = useState(true);
+  const [showSweepCircle, setShowSweepCircle] = useState(true);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const markerPosMapRef = useRef<Map<string, L.LatLngTuple>>(new Map());
 
@@ -156,24 +160,22 @@ export default function NearbyProvidersMap({
       zIndexOffset: 800,
     }).addTo(map);
 
-    // Vòng tròn 1: Miễn phí 3km (nét liền)
+    // Chỉ vẽ đường biên, để thao tác trên bản đồ đi xuyên qua cả hai vòng.
+    const ringStyle = {
+      color: "#059669",
+      fill: false,
+      interactive: false,
+      weight: 2,
+    };
     const freeCircle = L.circle(start, {
-      color: "#059669",
-      fillColor: "#10b981",
-      fillOpacity: 0.08,
-      weight: 2,
-      radius: 3000,
-    }).addTo(map);
-
-    // Vòng tròn 2: Quét bán kính (nét đứt)
+      ...ringStyle,
+      radius: FREE_TRAVEL_KM * 1000,
+    });
     const sweepCircle = L.circle(start, {
-      color: "#059669",
-      fillColor: "#059669",
-      fillOpacity: 0.03,
-      weight: 2,
+      ...ringStyle,
       dashArray: "6, 6",
       radius: radiusKm * 1000,
-    }).addTo(map);
+    });
 
     // Layer chứa các Marker Nhà cung cấp
     const markersLayer = L.layerGroup().addTo(map);
@@ -242,12 +244,26 @@ export default function NearbyProvidersMap({
     map.panTo(pos);
   }, [centerLat, centerLng]);
 
-  // Cập nhật bán kính quét độc lập, tránh kéo bản đồ về tâm khi user đang xem marker khác
+  // Ẩn vòng chỉ gỡ lớp hiển thị. Tâm và bán kính vẫn được cập nhật khi vòng đang ẩn.
+  useEffect(() => {
+    const map = mapRef.current;
+    const free = freeCircleRef.current;
+    const sweep = sweepCircleRef.current;
+    if (!map || !free || !sweep) return;
+
+    if (showFreeCircle) free.addTo(map);
+    else free.remove();
+    if (showSweepCircle) sweep.addTo(map);
+    else sweep.remove();
+  }, [showFreeCircle, showSweepCircle]);
+
   useEffect(() => {
     const sweepCircle = sweepCircleRef.current;
     if (!sweepCircle) return;
     sweepCircle.setRadius(radiusKm * 1000);
-  }, [radiusKm]);
+    // Khi trùng bán kính, nét đứt nhô ra hai bên nét liền.
+    sweepCircle.setStyle({ weight: showFreeCircle && radiusKm === FREE_TRAVEL_KM ? 4 : 2 });
+  }, [radiusKm, showFreeCircle]);
 
   // Cập nhật nhãn icon vị trí khách hàng khi địa chỉ mặc định/GPS thay đổi
   useEffect(() => {
@@ -419,23 +435,34 @@ export default function NearbyProvidersMap({
       {/* Container Leaflet map */}
       <div ref={containerRef} className="isolate h-full w-full" />
 
-      {/* Chú thích bản đồ (Góc dưới trái) */}
-      <div className="absolute bottom-6 left-6 z-20 hidden md:block">
-        <div className="bg-card/90 backdrop-blur-md border border-border rounded-xl px-3.5 py-2 shadow-sm text-xs text-muted-foreground flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 bg-emerald-600 rounded-full" />
-            <span className="text-[11px] font-medium text-foreground">
-              Vùng ≤ 3km miễn phí di chuyển
-            </span>
-          </div>
-          <div className="h-3 w-px bg-border" />
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 border-b-2 border-dashed border-emerald-600" />
-            <span className="text-[11px] font-medium text-foreground">
-              Bán kính quét ({radiusKm}km)
-            </span>
-          </div>
-        </div>
+      <div
+        role="group"
+        aria-label="Vòng hiển thị trên bản đồ"
+        className="absolute bottom-7 left-3 z-20 flex max-w-[calc(100%-5rem)] flex-col divide-y divide-border rounded-xl border border-border bg-card text-xs font-medium shadow-sm min-[380px]:flex-row min-[380px]:divide-x min-[380px]:divide-y-0 sm:left-6"
+      >
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2.5 sm:px-3">
+          <span aria-hidden="true" className="w-5 shrink-0 border-t-2 border-emerald-600" />
+          <span className="flex-1">Miễn phí {FREE_TRAVEL_KM} km</span>
+          <Switch
+            size="sm"
+            aria-label="Hiện vòng miễn phí di chuyển"
+            checked={showFreeCircle}
+            onCheckedChange={setShowFreeCircle}
+          />
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2.5 sm:px-3">
+          <span aria-hidden="true" className="w-5 shrink-0 border-t-2 border-dashed border-emerald-600" />
+          <span className="flex-1">
+            <span className="hidden sm:inline">Bán kính quét</span>
+            <span className="sm:hidden">Quét</span> {radiusKm} km
+          </span>
+          <Switch
+            size="sm"
+            aria-label="Hiện vòng bán kính quét"
+            checked={showSweepCircle}
+            onCheckedChange={setShowSweepCircle}
+          />
+        </label>
       </div>
 
       {/* Điều khiển thu phóng & định vị (Góc dưới phải) */}

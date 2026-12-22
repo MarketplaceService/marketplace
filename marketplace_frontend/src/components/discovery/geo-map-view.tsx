@@ -238,8 +238,8 @@ function GeoMapViewInner({
         {/* Khối Bộ lọc */}
         <div className="p-4 sm:p-5 border-b border-border space-y-3.5 bg-card">
           <div>
-            <h1 className="font-semibold text-lg sm:text-xl text-foreground tracking-tight">
-              Nhà cung cấp gần bạn
+            <h1 className="font-semibold text-lg sm:text-xl text-foreground">
+              Thợ gần bạn
             </h1>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
               <span className="truncate max-w-[200px]" title={centerLabel}>
@@ -334,7 +334,7 @@ function GeoMapViewInner({
                 onClick={() => setSort("distance")}
                 className={`rounded-full text-xs px-3 py-1 transition-all ${
                   sort === "distance"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    ? "bg-primary text-primary-foreground font-semibold"
                     : "bg-muted text-muted-foreground font-medium border border-border hover:border-foreground/30"
                 }`}
               >
@@ -345,7 +345,7 @@ function GeoMapViewInner({
                 onClick={() => setSort("rating")}
                 className={`rounded-full text-xs px-3 py-1 transition-all ${
                   sort === "rating"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    ? "bg-primary text-primary-foreground font-semibold"
                     : "bg-muted text-muted-foreground font-medium border border-border hover:border-foreground/30"
                 }`}
               >
@@ -356,7 +356,7 @@ function GeoMapViewInner({
                 onClick={() => setSort("price")}
                 className={`rounded-full text-xs px-3 py-1 transition-all ${
                   sort === "price"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    ? "bg-primary text-primary-foreground font-semibold"
                     : "bg-muted text-muted-foreground font-medium border border-border hover:border-foreground/30"
                 }`}
               >
@@ -371,7 +371,7 @@ function GeoMapViewInner({
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              <p className="text-xs">Đang quét tìm nhà cung cấp quanh đây...</p>
+              <p className="text-xs">Đang quét tìm thợ quanh đây...</p>
             </div>
           ) : isError ? (
             <div className="p-6 text-center text-muted-foreground bg-muted/40 rounded-xl border border-dashed border-border mt-2">
@@ -384,7 +384,7 @@ function GeoMapViewInner({
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="mt-3 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 shadow-xs inline-flex items-center gap-1.5"
+                className="mt-3 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Thử lại</span>
@@ -396,7 +396,7 @@ function GeoMapViewInner({
                 <MapPinOff className="h-6 w-6" />
               </div>
               <p className="text-sm font-semibold text-foreground">
-                Không tìm thấy nhà cung cấp nào
+                Không tìm thấy thợ nào
               </p>
               <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
                 Hãy thử tăng bán kính quét trên bản đồ hoặc điều chỉnh lại các
@@ -405,7 +405,7 @@ function GeoMapViewInner({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 shadow-xs transition"
+                className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition"
               >
                 Đặt lại bộ lọc &amp; Tăng bán kính
               </button>
@@ -425,7 +425,7 @@ function GeoMapViewInner({
                   className={`group rounded-2xl p-4 cursor-pointer transition-all duration-200 border ${
                     isSelected
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-md"
-                      : "bg-card border-border hover:border-primary/50 hover:shadow-xs"
+                      : "bg-card border-border hover:border-primary/50"
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -442,7 +442,7 @@ function GeoMapViewInner({
                           alt={item.provider.displayName}
                           className="object-cover"
                         />
-                        <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">
+                        <AvatarFallback className="bg-muted text-sm font-bold text-foreground">
                           {(item.provider.displayName.trim().charAt(0) || "?").toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -460,13 +460,7 @@ function GeoMapViewInner({
                             {item.provider.displayName}
                           </Link>
                         </h3>
-                        <div
-                          className={`flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border shrink-0 ${
-                            item.provider.reviewCount > 0
-                              ? "text-amber-900 bg-amber-50 border-amber-200/70 font-semibold"
-                              : "text-muted-foreground bg-muted/70 border-border font-medium"
-                          }`}
-                        >
+                        <div className="flex shrink-0 items-center gap-1 text-xs font-medium">
                           <Star
                             className={`h-3 w-3 ${
                               item.provider.reviewCount > 0
@@ -494,8 +488,8 @@ function GeoMapViewInner({
                         {!isFreeShipping && (
                           <>
                             <span className="text-muted-foreground/60">•</span>
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-50 text-amber-800 border-amber-200">
-                              +{feeFormatted}
+                            <span className="font-medium tabular-nums">
+                              Phí di chuyển {feeFormatted}
                             </span>
                           </>
                         )}
@@ -533,7 +527,7 @@ function GeoMapViewInner({
                       <Link
                         href={providerProfileHref}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 active:scale-95 text-primary-foreground text-xs font-semibold shadow-xs transition whitespace-nowrap"
+                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 active:scale-95 text-primary-foreground text-xs font-semibold transition whitespace-nowrap"
                       >
                         Đặt lịch
                       </Link>
@@ -552,13 +546,9 @@ function GeoMapViewInner({
       <section className="w-full h-[48%] lg:h-full lg:flex-1 order-1 lg:order-2 relative overflow-hidden bg-muted/10">
         {/* Floating Radius Control Bar (Thanh trượt bán kính nổi phía trên) */}
         <div className="absolute top-4 left-4 right-4 sm:left-6 sm:right-6 max-w-xl mx-auto z-20 pointer-events-auto">
-          <div className="bg-card/95 backdrop-blur-md rounded-2xl shadow-md border border-border px-4 sm:px-5 py-3 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="bg-card rounded-xl shadow-sm border border-border px-4 sm:px-5 py-3 flex items-center justify-between gap-3 sm:gap-4">
             {/* Chỉ báo số lượng theo bán kính */}
             <div className="flex items-center gap-2 min-w-max">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
-              </span>
               <span className="text-xs font-semibold text-foreground">
                 {items.length} dịch vụ trong vùng
               </span>
@@ -582,7 +572,7 @@ function GeoMapViewInner({
                   className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
                 />
               </div>
-              <div className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded-md px-2 py-0.5 min-w-[54px] text-center">
+              <div className="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 rounded-md px-2 py-0.5 min-w-[54px] text-center">
                 {radius} km
               </div>
             </div>

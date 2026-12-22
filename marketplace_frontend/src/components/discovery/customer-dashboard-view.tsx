@@ -180,23 +180,17 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground">
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 sm:space-y-8">
         {/* ========================================================================= */}
         {/* KHU VỰC 1: CHÀO MỪNG & BỘ LỌC TÌM KIẾM DỊCH VỤ (S17.2)                    */}
         {/* ========================================================================= */}
         <section className="space-y-5">
-          <div className="max-w-3xl space-y-2">
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-[32px] font-bold text-foreground leading-tight">
-              Xin chào {displayName}, hôm nay bạn cần hỗ trợ dịch vụ gì?
-            </h1>
-            <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-              Kết nối nhà cung cấp dịch vụ gia đình tận tâm, báo giá niêm yết rõ
-              ràng, nghiệm thu hình ảnh trước và sau khi thực hiện.
-            </p>
+          <div className="max-w-3xl wrap-anywhere">
+            <h1 className="font-serif text-2xl sm:text-3xl lg:text-[32px] font-semibold text-foreground leading-tight">Xin chào, {displayName}</h1>
           </div>
 
           {/* Khung tìm kiếm & bộ lọc đa điều kiện chuẩn S17.2 */}
-          <div className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="space-y-4">
             {/* Hàng 1: Từ khóa (tự động lọc theo debounce) */}
             <div className="relative w-full">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
@@ -204,8 +198,9 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                 type="text"
                 value={keywordInput}
                 onChange={(e) => setKeywordInput(e.target.value)}
-                placeholder="Tìm theo tên dịch vụ, sự cố hoặc tên nhà cung cấp..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition"
+                aria-label="Tìm dịch vụ, sự cố hoặc tên thợ"
+                placeholder="Tìm dịch vụ, sự cố hoặc tên thợ"
+                className="w-full pl-10 pr-10 py-3 rounded-xl border border-input bg-card text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition"
               />
               {keywordInput && (
                 <button
@@ -224,19 +219,20 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
             </div>
 
             {/* Hàng 2: Dropdown Danh mục, Khoảng giá, Kinh nghiệm & Sắp xếp */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-border/70">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* Dropdown Danh mục */}
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                  Danh mục ngành nghề
+                <label htmlFor="filter-category" className="block text-xs font-semibold text-muted-foreground mb-1">
+                  Danh mục
                 </label>
                 <select
+                  id="filter-category"
                   value={category}
                   onChange={(e) => {
                     setCategory(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
+                  className="w-full min-h-11 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
                 >
                   <option value="all">Tất cả danh mục</option>
                   {categoriesList.map((cat) => (
@@ -249,16 +245,17 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
 
               {/* Dropdown Khoảng giá */}
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                  Khoảng giá dịch vụ
+                <label htmlFor="filter-priceRange" className="block text-xs font-semibold text-muted-foreground mb-1">
+                  Khoảng giá
                 </label>
                 <select
+                  id="filter-priceRange"
                   value={priceRange}
                   onChange={(e) => {
                     setPriceRange(e.target.value as PriceRange);
                     setPage(1);
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
+                  className="w-full min-h-11 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
                 >
                   <option value="all">Tất cả mức giá</option>
                   <option value="under_200">Dưới 200.000đ</option>
@@ -269,16 +266,17 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
 
               {/* Dropdown Kinh nghiệm tối thiểu */}
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                  Kinh nghiệm nhà cung cấp
+                <label htmlFor="filter-minExperienceYears" className="block text-xs font-semibold text-muted-foreground mb-1">
+                  Kinh nghiệm của thợ
                 </label>
                 <select
+                  id="filter-minExperienceYears"
                   value={minExperienceYears}
                   onChange={(e) => {
                     setMinExperienceYears(parseInt(e.target.value, 10) || 0);
                     setPage(1);
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
+                  className="w-full min-h-11 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
                 >
                   <option value="0">Mọi kinh nghiệm</option>
                   <option value="3">Từ 3 năm kinh nghiệm</option>
@@ -288,16 +286,17 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
 
               {/* Dropdown Sắp xếp */}
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                  Sắp xếp kết quả
+                <label htmlFor="filter-sort" className="block text-xs font-semibold text-muted-foreground mb-1">
+                  Sắp xếp
                 </label>
                 <select
+                  id="filter-sort"
                   value={sort}
                   onChange={(e) => {
                     setSort(e.target.value as SortOption);
                     setPage(1);
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
+                  className="w-full min-h-11 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition cursor-pointer"
                 >
                   <option value="newest">Mới nhất</option>
                   <option value="price_asc">Giá: Thấp đến cao</option>
@@ -313,14 +312,11 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
         {/* KHU VỰC 2: LƯỚI 8 DANH MỤC GỐC CHUẨN DB-03 / S13.1                        */}
         {/* ========================================================================= */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg sm:text-xl font-bold text-foreground">
-                Danh mục dịch vụ chuẩn
+              <h2 className="font-serif text-lg sm:text-xl font-semibold text-foreground">
+                Danh mục dịch vụ
               </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Bấm vào từng danh mục để lọc nhanh các dịch vụ tương ứng
-              </p>
             </div>
             <button
               type="button"
@@ -336,7 +332,7 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
           </div>
 
           {/* Grid 8 danh mục */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-3">
             {categoriesList.map((cat) => {
               const IconComp = getCategoryIcon(cat.slug);
               const isActive = category === cat.slug;
@@ -344,23 +340,19 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
               return (
                 <button
                   key={cat.slug}
+                  aria-pressed={isActive}
                   type="button"
                   onClick={() => handleCategorySelect(cat.slug)}
-                  className={`p-3.5 rounded-xl border transition flex flex-col items-center text-center group cursor-pointer ${
+                  className={`p-3 rounded-xl border transition-colors flex flex-col items-center justify-center text-center gap-2 cursor-pointer ${
                     isActive
-                      ? "border-primary bg-emerald-50/70 dark:bg-emerald-950/40 text-primary ring-1 ring-primary shadow-xs"
+                      ? "border-primary bg-card text-primary ring-1 ring-primary"
                       : "border-border bg-card hover:border-primary/50 hover:bg-muted/50 text-foreground"
                   }`}
                 >
-                  <div
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center mb-2 transition-transform group-hover:scale-105 ${
-                      isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-emerald-50 dark:bg-emerald-950/50 text-primary"
-                    }`}
-                  >
-                    <IconComp className="w-5 h-5" />
-                  </div>
+                  <IconComp
+                    aria-hidden="true"
+                    className={isActive ? "size-5 text-primary" : "size-5 text-muted-foreground"}
+                  />
                   <span className="text-xs font-semibold leading-snug">
                     {cat.name}
                   </span>
@@ -376,8 +368,8 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg sm:text-xl font-bold text-foreground">
-                Dịch vụ đang hoạt động
+              <h2 className="font-serif text-lg sm:text-xl font-semibold text-foreground">
+                Dịch vụ
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {isLoading
@@ -385,10 +377,10 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                   : `Hiển thị ${items.length} dịch vụ phù hợp`}
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>{" "}
-                Nhà cung cấp đã xác minh
+                <span className="size-1.5 rounded-full bg-success"></span>{" "}
+                Thợ đã xác minh
               </span>
               <span>•</span>
               <span className="inline-flex items-center gap-1">
@@ -404,7 +396,7 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
               {[...Array(6)].map((_, i) => (
                 <div
                   key={i}
-                  className="bg-card rounded-2xl border border-border p-5 space-y-4 animate-pulse"
+                  className="bg-card rounded-xl border border-border p-5 space-y-4 animate-pulse"
                 >
                   <div className="h-5 w-24 bg-muted rounded-full" />
                   <div className="h-6 w-3/4 bg-muted rounded" />
@@ -425,19 +417,18 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
               <div className="w-12 h-12 mx-auto rounded-full bg-muted text-muted-foreground flex items-center justify-center">
                 <SearchX className="w-6 h-6" />
               </div>
-              <h3 className="font-serif text-lg font-bold text-foreground">
+              <h3 className="font-serif text-lg font-semibold text-foreground">
                 Không tìm thấy dịch vụ phù hợp
               </h3>
               <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-                Vui lòng điều chỉnh lại từ khóa hoặc hạ bớt tiêu chí lọc để xem
-                thêm các dịch vụ khác.
+                Thử từ khóa khác hoặc bớt tiêu chí lọc.
               </p>
               <button
                 type="button"
                 onClick={handleResetFilters}
                 className="mt-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition cursor-pointer"
               >
-                Xóa toàn bộ bộ lọc
+                Xóa bộ lọc
               </button>
             </div>
           ) : (
@@ -446,12 +437,12 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
               {items.map((item: ServiceListItem) => (
                 <div
                   key={item.id}
-                  className="bg-card rounded-2xl border border-border p-5 shadow-xs hover:border-primary/40 hover:shadow-sm transition flex flex-col justify-between space-y-4"
+                  className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5 hover:border-primary/40 transition-colors flex flex-col justify-between space-y-4 wrap-anywhere"
                 >
                   <div className="space-y-3">
                     {/* Badge danh mục & Vị trí */}
-                    <div className="flex items-center justify-between">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-primary">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
                         {item.category?.name || "Dịch vụ"}
                       </span>
                       <span className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
@@ -461,7 +452,7 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                     </div>
 
                     {/* Tên dịch vụ */}
-                    <h3 className="font-serif text-[17px] font-bold text-foreground leading-snug line-clamp-2">
+                    <h3 className="font-serif text-[17px] font-semibold text-foreground leading-snug line-clamp-2">
                       {item.title}
                     </h3>
 
@@ -472,7 +463,7 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                           src={item.provider?.avatar ?? undefined}
                           alt={item.provider?.displayName}
                         />
-                        <AvatarFallback className="bg-primary/10 text-primary font-bold">
+                        <AvatarFallback className="bg-muted text-foreground font-bold">
                           {item.provider?.displayName?.charAt(0) || "T"}
                         </AvatarFallback>
                       </Avatar>
@@ -484,7 +475,7 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                           <span
                             className={`inline-flex items-center gap-1 text-xs shrink-0 ${
                               item.provider.reviewCount > 0
-                                ? "text-amber-500 font-bold"
+                                ? "text-foreground font-semibold"
                                 : "text-muted-foreground font-medium"
                             }`}
                           >
@@ -507,13 +498,13 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                     </div>
 
                     {/* Giá & Thời lượng */}
-                    <div className="flex items-baseline justify-between pt-2 border-t border-border/60">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 pt-2 border-t border-border/60">
                       <div>
                         <span className="text-[11px] text-muted-foreground block">
                           Giá niêm yết
                         </span>
                         <div className="flex items-baseline gap-1">
-                          <span className="text-base font-bold text-primary">
+                          <span className="text-base font-semibold text-primary">
                             {formatCurrency(item.basePrice)}
                           </span>
                           <span className="text-xs text-muted-foreground">
@@ -538,14 +529,14 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                     <button
                       type="button"
                       onClick={() => handleOpenDetail(item.id)}
-                      className="w-full py-2 px-2 rounded-xl border border-border hover:bg-muted text-foreground text-xs font-semibold text-center transition cursor-pointer"
+                      className="w-full min-h-10 py-2 px-2 rounded-lg border border-border hover:bg-muted text-foreground text-xs font-semibold text-center transition cursor-pointer"
                     >
                       Chi tiết dịch vụ
                     </button>
                     {item.provider?.id ? (
                       <Link
                         href={`/providers/${item.provider.id}?serviceId=${item.id}`}
-                        className="w-full py-2 px-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold text-center shadow-xs transition inline-flex items-center justify-center gap-1"
+                        className="w-full min-h-10 py-2 px-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold text-center transition inline-flex items-center justify-center gap-1"
                       >
                         <span>Xem hồ sơ</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -554,7 +545,7 @@ export function CustomerDashboardView({ user }: CustomerDashboardViewProps) {
                       <button
                         type="button"
                         disabled
-                        className="w-full py-2 px-2 rounded-xl bg-muted text-muted-foreground text-xs font-semibold text-center inline-flex items-center justify-center gap-1 cursor-not-allowed"
+                        className="w-full min-h-10 py-2 px-2 rounded-lg bg-muted text-muted-foreground text-xs font-semibold text-center inline-flex items-center justify-center gap-1 cursor-not-allowed"
                       >
                         <span>Xem hồ sơ</span>
                         <ArrowRight className="w-3.5 h-3.5" />

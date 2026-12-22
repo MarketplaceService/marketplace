@@ -1319,11 +1319,10 @@ export function GuestLandingView() {
           <div className="text-center max-w-[820px] mx-auto reveal-elem">
             {/* Headline Mixed Sans + Lora Italic */}
             <h1 className="font-sans-ui text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#0F172A] leading-[1.14]">
-              Đặt lịch dịch vụ gia đình{" "}
-              <em className="font-serif italic font-normal text-[#006948]">
-                nhanh chóng, an tâm
-              </em>{" "}
-              ngay quanh bạn.
+              Đặt lịch dịch vụ <span className="whitespace-nowrap">địa phương</span>{" "}
+              <em className="inline-block font-serif italic font-normal text-[#006948]">
+                nhanh chóng, an tâm.
+              </em>
             </h1>
 
             {/* Subtitle */}
