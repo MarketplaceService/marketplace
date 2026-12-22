@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { PrivateStorageService } from 'src/app/storage/private-storage.service';
 import { NotificationService } from 'src/app/notification/notification.service';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import { ReviewService } from 'src/app/review/review.service';
 import { User } from 'src/app/user/entities/user.entity';
 import { apiBadRequest, apiNotFound } from 'src/shared/helpers/api-i18n';
@@ -68,6 +69,7 @@ export class ProviderService {
     private readonly privateStorage: PrivateStorageService,
     private readonly reviewService: ReviewService,
     @Optional() private readonly notificationService?: NotificationService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {}
 
   private getDocumentPrefix(userId: string): string {
@@ -335,6 +337,7 @@ export class ProviderService {
     );
 
     let previousDocPaths: string[] = [];
+    let savedProviderId = existing?.id ?? '';
 
     await this.dataSource.transaction(async (manager) => {
       const pRepo = manager.getRepository(ProviderProfile);
@@ -372,6 +375,7 @@ export class ProviderService {
       }
 
       const savedProfile = await pRepo.save(profile);
+      savedProviderId = savedProfile.id;
 
       // Re-save documents
       if (dto.documents && dto.documents.length > 0) {
@@ -451,6 +455,15 @@ export class ProviderService {
       );
     }
 
+    if (savedProviderId) {
+      this.realtimePublisher?.emitProviderApprovalUpdated({
+        providerId: savedProviderId,
+        userId,
+        action: existing ? 'resubmitted' : 'registered',
+        status: VerificationStatus.PENDING,
+      });
+    }
+
     return this.getMyProfile(userId);
   }
 
@@ -473,6 +486,13 @@ export class ProviderService {
     area.radiusKm = dto.radiusKm;
     await this.areaRepo.save(area);
 
+    this.realtimePublisher?.emitProviderAvailabilityUpdated({
+      providerId: profile.id,
+      providerUserId: userId,
+      action: 'service_area_updated',
+      isOnline: profile.isOnline,
+    });
+
     return this.getMyProfile(userId);
   }
 
@@ -484,6 +504,13 @@ export class ProviderService {
 
     profile.isOnline = isOnline;
     await this.profileRepo.save(profile);
+
+    this.realtimePublisher?.emitProviderAvailabilityUpdated({
+      providerId: profile.id,
+      providerUserId: userId,
+      action: 'status_updated',
+      isOnline: profile.isOnline,
+    });
 
     return {
       id: profile.id,
@@ -749,20 +776,22 @@ export class ProviderService {
   }
 
   async approve(providerId: string) {
-    const profile = await this.profileRepo.findOne({
-      where: { id: providerId },
-      relations: { user: true },
-    });
-
-    if (!profile) {
-      throw new NotFoundException('Không tìm thấy hồ sơ nhà cung cấp');
-    }
-
-    if (profile.verificationStatus === VerificationStatus.APPROVED) {
-      throw new ConflictException('Hồ sơ đã ở trạng thái được phê duyệt');
-    }
+    let approvedProfile!: { id: string; userId: string };
 
     await this.dataSource.transaction(async (manager) => {
+      const profile = await manager.getRepository(ProviderProfile).findOne({
+        where: { id: providerId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!profile) {
+        throw new NotFoundException('Không tìm thấy hồ sơ nhà cung cấp');
+      }
+
+      if (profile.verificationStatus === VerificationStatus.APPROVED) {
+        throw new ConflictException('Hồ sơ đã ở trạng thái được phê duyệt');
+      }
+
       profile.verificationStatus = VerificationStatus.APPROVED;
       profile.approvedAt = new Date();
       profile.rejectionReason = null;
@@ -780,51 +809,73 @@ export class ProviderService {
           { providerId: profile.id, status: ServiceStatus.PENDING },
           { status: ServiceStatus.ACTIVE },
         );
+
+      approvedProfile = { id: profile.id, userId: profile.userId };
     });
 
     if (this.notificationService) {
       await this.notificationService.createNotification({
-        userId: profile.userId,
+        userId: approvedProfile.userId,
         title: 'Hồ sơ thợ đã được phê duyệt',
         body: 'Chúc mừng! Hồ sơ đối tác của bạn đã được Admin duyệt. Bạn đã có thể bật trạng thái sẵn sàng nhận việc.',
         type: NotificationType.SYSTEM,
         referenceType: 'PROVIDER_PROFILE',
-        referenceId: profile.id,
+        referenceId: approvedProfile.id,
       });
     }
+
+    this.realtimePublisher?.emitProviderApprovalUpdated({
+      providerId: approvedProfile.id,
+      userId: approvedProfile.userId,
+      action: 'approved',
+      status: VerificationStatus.APPROVED,
+    });
 
     return this.getDetailForAdmin(providerId);
   }
 
   async reject(providerId: string, reason: string) {
-    const profile = await this.profileRepo.findOne({
-      where: { id: providerId },
+    let rejectedProfile!: { id: string; userId: string };
+
+    await this.dataSource.transaction(async (manager) => {
+      const profile = await manager.getRepository(ProviderProfile).findOne({
+        where: { id: providerId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!profile) {
+        throw new NotFoundException('Không tìm thấy hồ sơ nhà cung cấp');
+      }
+
+      if (profile.verificationStatus === VerificationStatus.APPROVED) {
+        throw new ConflictException('Hồ sơ đã ở trạng thái được phê duyệt');
+      }
+
+      profile.verificationStatus = VerificationStatus.REJECTED;
+      profile.approvedAt = null;
+      profile.rejectionReason = reason;
+
+      await manager.getRepository(ProviderProfile).save(profile);
+      rejectedProfile = { id: profile.id, userId: profile.userId };
     });
-
-    if (!profile) {
-      throw new NotFoundException('Không tìm thấy hồ sơ nhà cung cấp');
-    }
-
-    if (profile.verificationStatus === VerificationStatus.APPROVED) {
-      throw new ConflictException('Hồ sơ đã ở trạng thái được phê duyệt');
-    }
-
-    profile.verificationStatus = VerificationStatus.REJECTED;
-    profile.approvedAt = null;
-    profile.rejectionReason = reason;
-
-    await this.profileRepo.save(profile);
 
     if (this.notificationService) {
       await this.notificationService.createNotification({
-        userId: profile.userId,
+        userId: rejectedProfile.userId,
         title: 'Hồ sơ thợ bị từ chối',
         body: `Hồ sơ đăng ký đối tác chưa đạt yêu cầu. Lý do: ${reason}`,
         type: NotificationType.SYSTEM,
         referenceType: 'PROVIDER_PROFILE',
-        referenceId: profile.id,
+        referenceId: rejectedProfile.id,
       });
     }
+
+    this.realtimePublisher?.emitProviderApprovalUpdated({
+      providerId: rejectedProfile.id,
+      userId: rejectedProfile.userId,
+      action: 'rejected',
+      status: VerificationStatus.REJECTED,
+    });
 
     return this.getDetailForAdmin(providerId);
   }

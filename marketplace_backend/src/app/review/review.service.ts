@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   BookingInspectionData,
@@ -7,6 +7,7 @@ import {
 import { BookingStatusHistory } from 'src/app/booking/entities/booking-status-history.entity';
 import { Booking } from 'src/app/booking/entities/booking.entity';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import { PrivateStorageService } from 'src/app/storage/private-storage.service';
 import {
   apiBadRequest,
@@ -102,6 +103,7 @@ export class ReviewService {
     @InjectRepository(ProviderProfile)
     private readonly profileRepo: Repository<ProviderProfile>,
     private readonly privateStorage: PrivateStorageService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {}
 
   serializeReview(review: Review): SerializedReview {
@@ -147,10 +149,15 @@ export class ReviewService {
     dto: CreateReviewDto,
   ): Promise<SerializedReview> {
     let savedReview!: Review;
+    let reviewedBooking: {
+      customerId: string;
+      providerId: string;
+      status: BookingStatus;
+    } | null = null;
 
     try {
       await this.dataSource.transaction(async (manager) => {
-        await this.lockCompletedOwnedBooking(
+        const booking = await this.lockCompletedOwnedBooking(
           manager,
           customerUserId,
           bookingId,
@@ -175,6 +182,12 @@ export class ReviewService {
             comment: cleanComment,
           }),
         );
+
+        reviewedBooking = {
+          customerId: booking.customerId,
+          providerId: booking.providerId,
+          status: booking.status,
+        };
       });
     } catch (error) {
       const pgCode = getPgDriverErrorCode(error);
@@ -187,6 +200,29 @@ export class ReviewService {
       throw error;
     }
 
+    if (this.realtimePublisher && reviewedBooking) {
+      const target = reviewedBooking as {
+        customerId: string;
+        providerId: string;
+        status: BookingStatus;
+      };
+      const provider = await this.profileRepo.findOne({
+        where: { id: target.providerId },
+        select: { id: true, userId: true },
+      });
+      if (provider?.userId) {
+        this.realtimePublisher.emitBookingUpdated({
+          bookingId,
+          customerId: target.customerId,
+          providerId: target.providerId,
+          providerUserId: provider.userId,
+          action: 'review_created',
+          status: target.status,
+          includeAdmin: false,
+        });
+      }
+    }
+
     return this.serializeReview(savedReview);
   }
 
@@ -196,10 +232,15 @@ export class ReviewService {
     dto: CreateReviewDto,
   ): Promise<SerializedReview> {
     let savedReview!: Review;
+    let reviewedBooking: {
+      customerId: string;
+      providerId: string;
+      status: BookingStatus;
+    } | null = null;
 
     try {
       await this.dataSource.transaction(async (manager) => {
-        await this.lockCompletedOwnedBooking(
+        const booking = await this.lockCompletedOwnedBooking(
           manager,
           customerUserId,
           bookingId,
@@ -218,6 +259,12 @@ export class ReviewService {
         existing.priceMatched = dto.priceMatched;
         existing.comment = dto.comment?.trim() || null;
         savedReview = await reviewRepo.save(existing);
+
+        reviewedBooking = {
+          customerId: booking.customerId,
+          providerId: booking.providerId,
+          status: booking.status,
+        };
       });
     } catch (error) {
       const pgCode = getPgDriverErrorCode(error);
@@ -225,6 +272,29 @@ export class ReviewService {
         apiBadRequest('errors.review.invalidRating');
       }
       throw error;
+    }
+
+    if (this.realtimePublisher && reviewedBooking) {
+      const target = reviewedBooking as {
+        customerId: string;
+        providerId: string;
+        status: BookingStatus;
+      };
+      const provider = await this.profileRepo.findOne({
+        where: { id: target.providerId },
+        select: { id: true, userId: true },
+      });
+      if (provider?.userId) {
+        this.realtimePublisher.emitBookingUpdated({
+          bookingId,
+          customerId: target.customerId,
+          providerId: target.providerId,
+          providerUserId: provider.userId,
+          action: 'review_updated',
+          status: target.status,
+          includeAdmin: false,
+        });
+      }
     }
 
     return this.serializeReview(savedReview);

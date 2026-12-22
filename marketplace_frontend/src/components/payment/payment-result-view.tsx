@@ -8,6 +8,7 @@ import {
   useSyncPayment,
 } from "@/hooks/use-payment";
 import { canRetryPayment, isPaymentPending } from "@/lib/payment";
+import { useRealtimeConnectionStatus } from "@/lib/realtime/realtime-socket";
 import { formatVnd } from "@/lib/travel-fee";
 import { formatVnDateTime } from "@/lib/vn-time";
 import {
@@ -23,8 +24,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-// Khách vừa từ PayOS quay về: hỏi lại PayOS định kỳ một lúc, phòng khi webhook không tới được máy local
-const AUTO_SYNC_INTERVAL_MS = 6_000;
+// Khách vừa từ PayOS quay về: giữ bước xác minh với cổng thanh toán (phòng khi webhook đến chậm/không tới máy local).
+// Khi socket `/realtime` đã kết nối thì giãn nhịp xác minh để tránh hỏi dày.
+const AUTO_SYNC_INTERVAL_CONNECTED_MS = 15_000;
+const AUTO_SYNC_INTERVAL_OFFLINE_MS = 6_000;
 const AUTO_SYNC_WINDOW_MS = 2 * 60_000;
 
 function ResultCard({
@@ -59,6 +62,7 @@ export function PaymentResultView({
   cancelledHint: boolean;
 }) {
   const router = useRouter();
+  const isRealtimeConnected = useRealtimeConnectionStatus();
   const { data, isLoading, isError } = usePaymentStatus(paymentId, { poll: true });
   const {
     mutate: syncSilently,
@@ -81,9 +85,13 @@ export function PaymentResultView({
     syncSilently(paymentId);
   }, [paymentId, syncSilently]);
 
-  // Polling GET chỉ đọc database; khi chưa có webhook, chỉ lệnh sync mới đưa trạng thái PayOS về
+  // Polling GET chỉ đọc database; khi webhook chưa kịp tới, lệnh sync xác minh trực tiếp với cổng PayOS.
+  // Dừng ngay khi socket hoặc sync xác nhận thanh toán không còn pending.
   const shouldAutoSync =
     Boolean(data) && isPaymentPending(data?.payment.status) && !cancelledHint;
+  const syncIntervalMs = isRealtimeConnected
+    ? AUTO_SYNC_INTERVAL_CONNECTED_MS
+    : AUTO_SYNC_INTERVAL_OFFLINE_MS;
   useEffect(() => {
     if (!shouldAutoSync) return;
     const startedAt = Date.now();
@@ -93,9 +101,9 @@ export function PaymentResultView({
         return;
       }
       syncSilently(paymentId);
-    }, AUTO_SYNC_INTERVAL_MS);
+    }, syncIntervalMs);
     return () => window.clearInterval(timer);
-  }, [shouldAutoSync, paymentId, syncSilently]);
+  }, [shouldAutoSync, paymentId, syncSilently, syncIntervalMs]);
 
   if (isError) {
     return (

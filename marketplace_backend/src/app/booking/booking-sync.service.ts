@@ -23,6 +23,8 @@ const REVISION_SQL = `
   )
   SELECT concat_ws('|',
     (SELECT coalesce(max(e.id),0) FROM wallet_entry e JOIN provider_profile pp ON e.provider_id=pp.id WHERE pp.user_id=$1),
+    (SELECT count(*) || ':' || coalesce(sum(wr.applied), 0) || ':' || coalesce(string_agg(wr.status, ',' ORDER BY wr.id), '')
+       FROM wallet_repayment wr JOIN provider_profile pp ON wr.provider_id=pp.id WHERE pp.user_id=$1),
     (SELECT count(*) || ':' || coalesce(sum(extract(epoch FROM m.updated_at)), 0)
        FROM mine m),
     (SELECT count(*) || ':' || coalesce(sum(extract(epoch FROM p.updated_at)), 0)

@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Booking } from 'src/app/booking/entities/booking.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import {
   apiConflict,
   apiForbidden,
@@ -106,6 +107,7 @@ export class RefundService {
     @InjectRepository(ProviderSettlement)
     private readonly settlementRepo: Repository<ProviderSettlement>,
     private readonly logger: PinoLogger,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {
     this.logger.setContext(RefundService.name);
   }
@@ -191,6 +193,25 @@ export class RefundService {
       refundId: created.id,
       bookingId,
     });
+    const bookingWithProvider = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { provider: true },
+      select: {
+        id: true,
+        customerId: true,
+        provider: { id: true, userId: true },
+      },
+    });
+    if (bookingWithProvider) {
+      this.realtimePublisher?.emitRefundUpdated({
+        refundId: created.id,
+        bookingId,
+        customerId: bookingWithProvider.customerId,
+        providerUserId: bookingWithProvider.provider?.userId,
+        action: 'requested',
+        status: created.status,
+      });
+    }
     const [view] = await this.loadViews([created.id]);
     return view;
   }
@@ -348,6 +369,28 @@ export class RefundService {
       decision,
       realTransfer: false,
     });
+    const bookingWithProvider = await this.bookingRepo.findOne({
+      where: { id: found.bookingId },
+      relations: { provider: true },
+      select: {
+        id: true,
+        customerId: true,
+        provider: { id: true, userId: true },
+      },
+    });
+    if (bookingWithProvider) {
+      this.realtimePublisher?.emitRefundUpdated({
+        refundId: id,
+        bookingId: found.bookingId,
+        customerId: bookingWithProvider.customerId,
+        providerUserId: bookingWithProvider.provider?.userId,
+        action:
+          decision === RefundRequestStatus.APPROVED_SIMULATED
+            ? 'approved'
+            : 'rejected',
+        status: decision,
+      });
+    }
     const [view] = await this.loadAdminViews([id]);
     return view;
   }

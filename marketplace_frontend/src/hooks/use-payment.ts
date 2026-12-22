@@ -1,5 +1,6 @@
 import { mutationErrorToast } from "@/lib/api/api-error";
 import { isPaymentPending, redirectToPayos } from "@/lib/payment";
+import { useRealtimeConnectionStatus } from "@/lib/realtime/realtime-socket";
 import { paymentServices } from "@/services/payment.services";
 import type {
   PaymentMethod,
@@ -15,8 +16,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BOOKING_KEYS } from "./use-bookings";
 
-const POLL_INTERVAL_MS = 3_000;
-// Quá thời gian này thì ngừng polling, khách bấm "Kiểm tra lại" để hỏi tiếp
+const FALLBACK_POLL_INTERVAL_MS = 5_000;
+// Quá thời gian này thì ngừng polling dự phòng, khách bấm "Kiểm tra lại" để hỏi tiếp
 const MAX_POLL_DURATION_MS = 10 * 60_000;
 
 export const PAYMENT_KEYS = {
@@ -65,14 +66,16 @@ export function usePaymentMethods(options: { enabled?: boolean } = {}) {
 }
 
 /**
- * Trạng thái giao dịch. Với poll: true, hỏi lại mỗi 3 giây khi còn chờ tiền về.
- * React Query tự dừng khi tab bị ẩn và hỏi lại khi khách quay lại tab.
+ * Trạng thái giao dịch. Khi socket `/realtime` đang kết nối, cập nhật đến thẳng từ server
+ * mà không cần hỏi lặp DB mỗi 3 giây. Khi mất kết nối socket và `poll: true`, tự bật lại
+ * polling dự phòng 5 giây khi còn chờ tiền về.
  */
 export function usePaymentStatus(
   id: string | null | undefined,
   options: { poll?: boolean } = {},
 ) {
   const queryClient = useQueryClient();
+  const isRealtimeConnected = useRealtimeConnectionStatus();
   const [startedAt] = useState(() => Date.now());
   const poll = options.poll ?? false;
 
@@ -87,9 +90,15 @@ export function usePaymentStatus(
     },
     enabled: Boolean(id),
     refetchInterval: (query) => {
-      if (!poll || Date.now() - startedAt > MAX_POLL_DURATION_MS) return false;
+      if (
+        !poll ||
+        isRealtimeConnected ||
+        Date.now() - startedAt > MAX_POLL_DURATION_MS
+      ) {
+        return false;
+      }
       return isPaymentPending(query.state.data?.payment.status)
-        ? POLL_INTERVAL_MS
+        ? FALLBACK_POLL_INTERVAL_MS
         : false;
     },
   });

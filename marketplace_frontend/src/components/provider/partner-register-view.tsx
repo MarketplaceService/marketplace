@@ -4,6 +4,7 @@ import { AddressAutocomplete } from "@/components/map/address-autocomplete";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCurrentUser, useRefreshAuthSession } from "@/hooks/use-auth";
 import { useCategories } from "@/hooks/use-discovery";
+import { useRealtimeConnectionStatus } from "@/lib/realtime/realtime-socket";
 import {
   useCheckServiceArea,
   useMyProviderProfile,
@@ -76,8 +77,9 @@ export interface UploadedDoc {
 
 export function PartnerRegisterView() {
   const { data: user } = useCurrentUser();
+  const isRealtimeConnected = useRealtimeConnectionStatus();
   const { data: providerData, isLoading } = useMyProviderProfile({
-    pollWhilePendingMs: 20_000,
+    pollWhilePendingMs: isRealtimeConnected ? undefined : 20_000,
   });
   const { data: apiCategories } = useCategories();
   const registerMutation = useRegisterProvider();

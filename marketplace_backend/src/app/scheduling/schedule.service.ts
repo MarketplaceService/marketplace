@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
+import { vnDatesCoveringRange } from 'src/app/realtime/realtime.types';
 import {
   apiBadRequest,
   apiConflict,
@@ -46,6 +48,7 @@ export class ScheduleService {
     @InjectRepository(ProviderTimeOff)
     private readonly timeOffRepository: Repository<ProviderTimeOff>,
     private readonly bookingCalendar: ProviderBookingCalendar,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {}
 
   async listAvailability(userId: string) {
@@ -66,89 +69,138 @@ export class ScheduleService {
       }
     });
 
-    return this.availabilityRepository.manager.transaction(async (manager) => {
-      const providerId = await this.lockProvider(manager, userId);
-      const repository = manager.getRepository(ProviderAvailability);
+    let updatedProviderId = '';
+    const saved = await this.availabilityRepository.manager.transaction(
+      async (manager) => {
+        const providerId = await this.lockProvider(manager, userId);
+        updatedProviderId = providerId;
+        const repository = manager.getRepository(ProviderAvailability);
 
-      await repository.delete({ providerId });
-      await repository.save(
-        blocks.map((block) =>
-          repository.create({
-            ...block,
-            isActive: block.isActive ?? true,
-            providerId,
-          }),
-        ),
-      );
+        await repository.delete({ providerId });
+        await repository.save(
+          blocks.map((block) =>
+            repository.create({
+              ...block,
+              isActive: block.isActive ?? true,
+              providerId,
+            }),
+          ),
+        );
 
-      return repository.find({
-        where: { providerId },
-        order: AVAILABILITY_ORDER,
+        return repository.find({
+          where: { providerId },
+          order: AVAILABILITY_ORDER,
+        });
+      },
+    );
+
+    if (updatedProviderId) {
+      this.realtimePublisher?.emitSlotsUpdated({
+        providerId: updatedProviderId,
+        providerUserId: userId,
+        action: 'availability_replaced',
+        allDates: true,
       });
-    });
+    }
+
+    return saved;
   }
 
   async addAvailability(userId: string, block: AvailabilityBlockDto) {
     assertValidRange(block);
 
-    return this.availabilityRepository.manager.transaction(async (manager) => {
-      const providerId = await this.lockProvider(manager, userId);
-      const repository = manager.getRepository(ProviderAvailability);
+    let updatedProviderId = '';
+    const saved = await this.availabilityRepository.manager.transaction(
+      async (manager) => {
+        const providerId = await this.lockProvider(manager, userId);
+        updatedProviderId = providerId;
+        const repository = manager.getRepository(ProviderAvailability);
 
-      const sameDay = await repository.find({
-        where: { providerId, dayOfWeek: block.dayOfWeek },
-      });
-      // Ca đang tắt vẫn tính, vì bật lại sẽ chồng lên ca mới
-      if (sameDay.some((existing) => windowsOverlap(existing, block))) {
-        apiConflict('errors.schedule.overlap');
-      }
-
-      return repository.save(
-        repository.create({
-          ...block,
-          isActive: block.isActive ?? true,
-          providerId,
-        }),
-      );
-    });
-  }
-
-  updateAvailability(userId: string, id: string, dto: UpdateAvailabilityDto) {
-    return this.availabilityRepository.manager.transaction(async (manager) => {
-      const providerId = await this.lockProvider(manager, userId);
-      const repository = manager.getRepository(ProviderAvailability);
-
-      const block = await repository.findOne({ where: { id, providerId } });
-      if (!block) {
-        apiNotFound('errors.schedule.notFound');
-      }
-
-      const next: TimeWindow = {
-        dayOfWeek: block.dayOfWeek,
-        startTime: dto.startTime ?? block.startTime,
-        endTime: dto.endTime ?? block.endTime,
-      };
-
-      if (dto.startTime !== undefined || dto.endTime !== undefined) {
-        assertValidRange(next);
         const sameDay = await repository.find({
           where: { providerId, dayOfWeek: block.dayOfWeek },
         });
-        if (
-          sameDay.some(
-            (other) => other.id !== block.id && windowsOverlap(other, next),
-          )
-        ) {
+        // Ca đang tắt vẫn tính, vì bật lại sẽ chồng lên ca mới
+        if (sameDay.some((existing) => windowsOverlap(existing, block))) {
           apiConflict('errors.schedule.overlap');
         }
-      }
 
-      block.startTime = next.startTime;
-      block.endTime = next.endTime;
-      if (dto.isActive !== undefined) block.isActive = dto.isActive;
+        return repository.save(
+          repository.create({
+            ...block,
+            isActive: block.isActive ?? true,
+            providerId,
+          }),
+        );
+      },
+    );
 
-      return repository.save(block);
-    });
+    if (updatedProviderId) {
+      this.realtimePublisher?.emitSlotsUpdated({
+        providerId: updatedProviderId,
+        providerUserId: userId,
+        action: 'availability_added',
+        allDates: true,
+      });
+    }
+
+    return saved;
+  }
+
+  async updateAvailability(
+    userId: string,
+    id: string,
+    dto: UpdateAvailabilityDto,
+  ) {
+    let updatedProviderId = '';
+    const saved = await this.availabilityRepository.manager.transaction(
+      async (manager) => {
+        const providerId = await this.lockProvider(manager, userId);
+        updatedProviderId = providerId;
+        const repository = manager.getRepository(ProviderAvailability);
+
+        const block = await repository.findOne({ where: { id, providerId } });
+        if (!block) {
+          apiNotFound('errors.schedule.notFound');
+        }
+
+        const next: TimeWindow = {
+          dayOfWeek: block.dayOfWeek,
+          startTime: dto.startTime ?? block.startTime,
+          endTime: dto.endTime ?? block.endTime,
+        };
+
+        if (dto.startTime !== undefined || dto.endTime !== undefined) {
+          assertValidRange(next);
+          const sameDay = await repository.find({
+            where: { providerId, dayOfWeek: block.dayOfWeek },
+          });
+          if (
+            sameDay.some(
+              (other) => other.id !== block.id && windowsOverlap(other, next),
+            )
+          ) {
+            apiConflict('errors.schedule.overlap');
+          }
+        }
+
+        block.startTime = next.startTime;
+        block.endTime = next.endTime;
+        if (dto.isActive !== undefined) block.isActive = dto.isActive;
+
+        return repository.save(block);
+      },
+    );
+
+    if (updatedProviderId) {
+      this.realtimePublisher?.emitSlotsUpdated({
+        providerId: updatedProviderId,
+        providerUserId: userId,
+        action: 'availability_updated',
+        allDates: true,
+      });
+    }
+
+    return saved;
   }
 
   async listTimeOffs(userId: string, now = new Date()) {
@@ -166,48 +218,84 @@ export class ScheduleService {
     if (endAt <= startAt) apiBadRequest('errors.timeOff.invalidRange');
     if (endAt <= now) apiBadRequest('errors.timeOff.ended');
 
-    return this.timeOffRepository.manager.transaction(async (manager) => {
-      // Khóa hồ sơ thợ để đồng bộ với luồng tạo/xác nhận đơn đặt lịch
-      const providerId = await this.lockProvider(manager, userId);
+    let updatedProviderId = '';
+    const saved = await this.timeOffRepository.manager.transaction(
+      async (manager) => {
+        // Khóa hồ sơ thợ để đồng bộ với luồng tạo/xác nhận đơn đặt lịch
+        const providerId = await this.lockProvider(manager, userId);
+        updatedProviderId = providerId;
 
-      // Chặn tạo khoảng nghỉ đè lên cả đơn đang giữ chỗ (HELD/PENDING) và đơn đã xác nhận (BOOKED)
-      const busy = await this.bookingCalendar.findBusyIntervals(
-        providerId,
-        startAt,
-        endAt,
-      );
-      const conflicts = busy.filter(
-        (interval) =>
-          (interval.status === 'BOOKED' || interval.status === 'HELD') &&
-          interval.startAt < endAt &&
-          startAt < interval.endAt,
-      );
-      if (conflicts.length > 0) {
-        const codes = conflicts
-          .map((interval) => interval.bookingCode)
-          .filter(Boolean)
-          .join(', ');
-        apiConflict('errors.timeOff.bookingConflict', codes || undefined);
-      }
-
-      const repo = manager.getRepository(ProviderTimeOff);
-      return repo.save(
-        repo.create({
+        // Chặn tạo khoảng nghỉ đè lên cả đơn đang giữ chỗ (HELD/PENDING) và đơn đã xác nhận (BOOKED)
+        const busy = await this.bookingCalendar.findBusyIntervals(
           providerId,
           startAt,
           endAt,
-          reason: dto.reason,
-        }),
-      );
-    });
+        );
+        const conflicts = busy.filter(
+          (interval) =>
+            (interval.status === 'BOOKED' || interval.status === 'HELD') &&
+            interval.startAt < endAt &&
+            startAt < interval.endAt,
+        );
+        if (conflicts.length > 0) {
+          const codes = conflicts
+            .map((interval) => interval.bookingCode)
+            .filter(Boolean)
+            .join(', ');
+          apiConflict('errors.timeOff.bookingConflict', codes || undefined);
+        }
+
+        const repo = manager.getRepository(ProviderTimeOff);
+        return repo.save(
+          repo.create({
+            providerId,
+            startAt,
+            endAt,
+            reason: dto.reason,
+          }),
+        );
+      },
+    );
+
+    if (updatedProviderId) {
+      const range = vnDatesCoveringRange(startAt, endAt);
+      this.realtimePublisher?.emitSlotsUpdated({
+        providerId: updatedProviderId,
+        providerUserId: userId,
+        action: 'time_off_added',
+        dates: range.dates,
+        allDates: range.allDates,
+      });
+    }
+
+    return saved;
   }
 
   async removeTimeOff(userId: string, id: string) {
     const providerId = await this.findProviderId(userId);
+    const existing = this.realtimePublisher
+      ? await this.timeOffRepository.findOne({
+          where: { id, providerId },
+          select: { id: true, startAt: true, endAt: true },
+        })
+      : null;
     const result = await this.timeOffRepository.delete({ id, providerId });
 
     if (!result.affected) {
       apiNotFound('errors.timeOff.notFound');
+    }
+
+    if (this.realtimePublisher) {
+      const range = existing
+        ? vnDatesCoveringRange(existing.startAt, existing.endAt)
+        : { allDates: true as const };
+      this.realtimePublisher.emitSlotsUpdated({
+        providerId,
+        providerUserId: userId,
+        action: 'time_off_removed',
+        dates: range.dates,
+        allDates: range.allDates,
+      });
     }
 
     return { id };

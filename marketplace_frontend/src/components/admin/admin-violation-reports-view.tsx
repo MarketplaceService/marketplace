@@ -90,11 +90,9 @@ export function AdminViolationReportsView({
   const total = listData?.total ?? 0;
   const totalPages = listData?.totalPages ?? 1;
 
-  const activeReportId =
-    (selectedId && items.some((r) => r.id === selectedId) ? selectedId : null) ??
-    (initialReportId && !selectedId ? initialReportId : null) ??
-    items[0]?.id ??
-    null;
+  // Giữ nguyên mục Admin đã chủ động chọn kể cả khi mục đó rời khỏi bộ lọc hiện tại,
+  // tránh nhảy sang items[0] làm nộp kết luận nhầm báo cáo khác.
+  const activeReportId = selectedId ?? initialReportId ?? items[0]?.id ?? null;
 
   const {
     data: detail,

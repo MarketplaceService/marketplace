@@ -10,13 +10,16 @@ import { formatVnd } from "@/lib/travel-fee";
 
 export default function AdminWalletPage() {
   const [params, setParams] = useState({ search: "", debt: false, page: 1 });
-  const [selected, select] = useState("");
+  const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin", "wallets", params],
     queryFn: () => walletServices.directory(params),
     staleTime: 0,
   });
-  const active = data?.providers.find((p) => p.id === selected) ?? data?.providers[0];
+  const active =
+    (selected
+      ? (data?.providers.find((p) => p.id === selected.id) ?? selected)
+      : null) ?? data?.providers[0];
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-8">
       <header>
@@ -73,7 +76,7 @@ export default function AdminWalletPage() {
                 key={p.id}
                 type="button"
                 aria-pressed={active?.id === p.id}
-                onClick={() => select(p.id)}
+                onClick={() => setSelected({ id: p.id, name: p.name })}
                 className="block w-full rounded-lg border border-transparent p-3 text-left text-sm hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5"
               >
                 <strong>{p.name}</strong>

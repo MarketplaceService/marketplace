@@ -16,6 +16,7 @@ import { ChatService } from 'src/app/chat/chat.service';
 import { NotificationService } from 'src/app/notification/notification.service';
 import { ProviderSettlement } from 'src/app/payment/entities/provider-settlement.entity';
 import { ProviderProfile } from 'src/app/provider/entities/provider-profile.entity';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import { User } from 'src/app/user/entities/user.entity';
 import {
   apiBadRequest,
@@ -168,6 +169,7 @@ export class ReportService {
     private readonly logger: PinoLogger,
     @Optional() private readonly chatService?: ChatService,
     @Optional() private readonly notificationService?: NotificationService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {
     this.logger.setContext(ReportService.name);
   }
@@ -258,6 +260,19 @@ export class ReportService {
       reportId: saved.id,
       bookingId: resolvedBookingId,
       reportedProviderId: resolvedProviderId,
+    });
+
+    this.realtimePublisher?.emitReportUpdated({
+      reportId: saved.id,
+      targetType: resolvedBookingId ? 'BOOKING' : 'PROVIDER',
+      status: saved.status,
+      action: 'created',
+      bookingId: resolvedBookingId,
+      reporterId,
+      relatedUserIds: hydrated?.reportedProvider?.userId
+        ? [hydrated.reportedProvider.userId]
+        : undefined,
+      includeAdmin: true,
     });
 
     await this.notifyAdminsNewReport(
@@ -461,6 +476,7 @@ export class ReportService {
     adminId: string,
   ): Promise<AdminReportDetailView> {
     let claimedReporterId: string | null = null;
+    let claimedBookingId: string | null = null;
     let reportCode = '';
 
     await this.dataSource.transaction(async (manager) => {
@@ -482,6 +498,7 @@ export class ReportService {
       await repo.save(report);
 
       claimedReporterId = report.reporterId;
+      claimedBookingId = report.bookingId;
       reportCode = formatReportCode(report.id, report.createdAt);
     });
 
@@ -489,6 +506,16 @@ export class ReportService {
       msg: 'report.review.started',
       reportId,
       adminId,
+    });
+
+    this.realtimePublisher?.emitReportUpdated({
+      reportId,
+      targetType: claimedBookingId ? 'BOOKING' : 'PROVIDER',
+      status: ReportStatus.REVIEWING,
+      action: 'review_started',
+      bookingId: claimedBookingId,
+      reporterId: claimedReporterId ?? undefined,
+      includeAdmin: true,
     });
 
     if (claimedReporterId && this.notificationService) {
@@ -546,13 +573,22 @@ export class ReportService {
       reportId: string;
       reportCode: string;
       reporterId: string;
+      bookingId: string | null;
       decision: ReportStatus;
+      codWalletResolved: {
+        providerId: string;
+        providerUserId: string | null;
+      } | null;
       disputeCancel: {
         bookingId: string;
         bookingCode: string;
         customerId: string;
+        providerId: string;
         providerUserId: string | null;
         providerDisplayName: string;
+        scheduledStartAt: Date;
+        scheduledEndAt: Date;
+        updatedAt: Date;
       } | null;
     } | null = null;
 
@@ -561,8 +597,12 @@ export class ReportService {
         bookingId: string;
         bookingCode: string;
         customerId: string;
+        providerId: string;
         providerUserId: string | null;
         providerDisplayName: string;
+        scheduledStartAt: Date;
+        scheduledEndAt: Date;
+        updatedAt: Date;
       } | null = null;
 
       let booking: Booking | null = null;
@@ -611,24 +651,119 @@ export class ReportService {
       report.resolvedAt = new Date();
       report.resolutionNote = cleanNote;
       await reportRepo.save(report);
+      let codWalletResolved: {
+        providerId: string;
+        providerUserId: string | null;
+      } | null = null;
       if (
         booking?.status === BookingStatus.COMPLETED &&
         !disputeCancel &&
         booking.codFee
       ) {
         await WalletLedger.finish(manager, booking, 'resolve');
+        const provider = await manager.getRepository(ProviderProfile).findOne({
+          where: { id: booking.providerId },
+          select: { id: true, userId: true },
+        });
+        codWalletResolved = {
+          providerId: booking.providerId,
+          providerUserId: provider?.userId ?? null,
+        };
       }
 
       resolvedEvent = {
         reportId: report.id,
         reportCode: formatReportCode(report.id, report.createdAt),
         reporterId: report.reporterId,
+        bookingId: report.bookingId,
         decision: dto.decision,
+        codWalletResolved,
         disputeCancel,
       };
     });
 
-    const ev = resolvedEvent;
+    const ev = resolvedEvent as {
+      reportId: string;
+      reportCode: string;
+      reporterId: string;
+      bookingId: string | null;
+      decision: ReportStatus;
+      codWalletResolved: {
+        providerId: string;
+        providerUserId: string | null;
+      } | null;
+      disputeCancel: {
+        bookingId: string;
+        bookingCode: string;
+        customerId: string;
+        providerId: string;
+        providerUserId: string | null;
+        providerDisplayName: string;
+        scheduledStartAt: Date;
+        scheduledEndAt: Date;
+        updatedAt: Date;
+      } | null;
+    } | null;
+
+    if (ev) {
+      const relatedUserIds = [
+        ev.disputeCancel?.customerId,
+        ev.disputeCancel?.providerUserId,
+        ev.codWalletResolved?.providerUserId,
+      ].filter((id): id is string => Boolean(id) && id !== ev.reporterId);
+
+      this.realtimePublisher?.emitReportUpdated({
+        reportId: ev.reportId,
+        targetType: ev.bookingId ? 'BOOKING' : 'PROVIDER',
+        status: ev.decision,
+        action:
+          ev.decision === ReportStatus.RESOLVED ? 'resolved' : 'rejected',
+        bookingId: ev.bookingId,
+        reporterId: ev.reporterId,
+        relatedUserIds,
+        includeAdmin: true,
+      });
+
+      if (ev.disputeCancel) {
+        if (ev.disputeCancel.providerUserId) {
+          this.realtimePublisher?.emitBookingUpdated({
+            bookingId: ev.disputeCancel.bookingId,
+            customerId: ev.disputeCancel.customerId,
+            providerId: ev.disputeCancel.providerId,
+            providerUserId: ev.disputeCancel.providerUserId,
+            action: 'dispute_cancelled',
+            status: BookingStatus.CANCELLED,
+            updatedAt: ev.disputeCancel.updatedAt,
+            affectedSlotRange:
+              ev.disputeCancel.scheduledEndAt > new Date()
+                ? {
+                    startAt: ev.disputeCancel.scheduledStartAt,
+                    endAt: ev.disputeCancel.scheduledEndAt,
+                  }
+                : undefined,
+          });
+          this.realtimePublisher?.emitWalletUpdated({
+            providerId: ev.disputeCancel.providerId,
+            providerUserId: ev.disputeCancel.providerUserId,
+            action: 'dispute_refunded',
+          });
+        }
+        this.realtimePublisher?.emitRefundUpdated({
+          refundId: ev.disputeCancel.bookingId,
+          bookingId: ev.disputeCancel.bookingId,
+          customerId: ev.disputeCancel.customerId,
+          providerUserId: ev.disputeCancel.providerUserId ?? undefined,
+          action: 'dispute_refunded',
+          status: 'approved_simulated',
+        });
+      } else if (ev.codWalletResolved?.providerUserId) {
+        this.realtimePublisher?.emitWalletUpdated({
+          providerId: ev.codWalletResolved.providerId,
+          providerUserId: ev.codWalletResolved.providerUserId,
+          action: 'dispute_resolved_cod',
+        });
+      }
+    }
 
     if (ev?.disputeCancel) {
       await this.bookingPaymentPort.releaseGatewayLinks(

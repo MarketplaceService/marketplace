@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { NotificationService } from 'src/app/notification/notification.service';
+import { RealtimePublisher } from 'src/app/realtime/realtime.publisher';
 import {
   apiConflict,
   apiNotFound,
@@ -46,7 +47,16 @@ export class WalletService {
     private readonly db: DataSource,
     private readonly gateways: PaymentGatewayRegistry,
     private readonly notifications: NotificationService,
+    @Optional() private readonly realtimePublisher?: RealtimePublisher,
   ) {}
+
+  private async providerUserId(providerId: string): Promise<string | null> {
+    const [row] = await this.db.query<{ user_id: string }[]>(
+      'SELECT user_id FROM provider_profile WHERE id=$1',
+      [providerId],
+    );
+    return row?.user_id ?? null;
+  }
 
   async providerId(userId: string) {
     const [provider] = await this.db.query<{ id: string }[]>(
@@ -150,6 +160,12 @@ export class WalletService {
       (await WalletLedger.lock(m, id)).withdraw(amount, requestId),
     );
     await this.notifyLostCod(affected);
+    this.realtimePublisher?.emitWalletUpdated({
+      providerId: id,
+      providerUserId: userId,
+      action: 'withdrawn',
+      affectedCustomerIds: affected.map((row) => row.customerId),
+    });
     return { success: true };
   }
 
@@ -203,8 +219,16 @@ export class WalletService {
       );
       return created;
     });
-    if (Number(row.order_code) !== orderCode || row.mode === PaymentMode.DEMO)
+    if (Number(row.order_code) !== orderCode || row.mode === PaymentMode.DEMO) {
+      if (Number(row.order_code) === orderCode) {
+        this.realtimePublisher?.emitWalletUpdated({
+          providerId,
+          providerUserId: userId,
+          action: 'repayment_started',
+        });
+      }
       return this.view(row);
+    }
     try {
       const link = await gateway.createCheckout({
         paymentId: row.id,
@@ -217,6 +241,11 @@ export class WalletService {
         'UPDATE wallet_repayment SET link_id=$2,checkout_url=$3,expires_at=$4 WHERE id=$1',
         [row.id, link.paymentLinkId, link.checkoutUrl, link.expiresAt],
       );
+      this.realtimePublisher?.emitWalletUpdated({
+        providerId,
+        providerUserId: userId,
+        action: 'repayment_started',
+      });
       return this.view(await this.lookup(providerId, row.id));
     } catch (error) {
       if (error instanceof PaymentGatewayError && !error.uncertain) {
@@ -224,6 +253,11 @@ export class WalletService {
           "UPDATE wallet_repayment SET status='closed' WHERE id=$1 AND status='pending'",
           [row.id],
         );
+        this.realtimePublisher?.emitWalletUpdated({
+          providerId,
+          providerUserId: userId,
+          action: 'repayment_closed',
+        });
       }
       apiBadGateway('errors.wallet.gateway');
     }
@@ -297,7 +331,8 @@ export class WalletService {
   }
 
   private async apply(row: Repayment, received: number) {
-    return this.db.transaction(async (m) => {
+    let changedStatus: string | null = null;
+    const view = await this.db.transaction(async (m) => {
       const wallet = await WalletLedger.lock(m, row.provider_id);
       const [locked] = await m.query<Repayment[]>(
         'SELECT * FROM wallet_repayment WHERE id=$1 FOR UPDATE',
@@ -326,6 +361,7 @@ export class WalletService {
         'UPDATE wallet_repayment SET status=$2,received=$3,applied=$4 WHERE id=$1',
         [locked.id, status, received, applied],
       );
+      changedStatus = status;
       return this.view({
         ...locked,
         status,
@@ -333,5 +369,18 @@ export class WalletService {
         applied,
       });
     });
+
+    if (changedStatus) {
+      const providerUserId = await this.providerUserId(row.provider_id);
+      if (providerUserId) {
+        this.realtimePublisher?.emitWalletUpdated({
+          providerId: row.provider_id,
+          providerUserId,
+          action: `repayment_${changedStatus}`,
+        });
+      }
+    }
+
+    return view;
   }
 }

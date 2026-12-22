@@ -64,9 +64,11 @@ function LiveBadge() {
 
 function ReviewDialog({
   target,
+  isStale,
   onClose,
 }: {
   target: { refund: AdminRefundRequest; decision: "approve" | "reject" } | null;
+  isStale: boolean;
   onClose: () => void;
 }) {
   const { mutate: review, isPending } = useReviewRefund();
@@ -125,6 +127,15 @@ function ReviewDialog({
               : "Giao dịch PayOS thật: chấp thuận chỉ là quyết định trong hệ thống. Không có tiền nào được chuyển qua ngân hàng hay PayOS; khoản thanh toán vẫn giữ trạng thái đã thu."}
           </p>
         )}
+        {isStale && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-amber-400/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+            Yêu cầu hoàn tiền này vừa được xử lý hoặc đơn đã được quyết toán ở nơi khác, nên thao tác này không còn hiệu lực.
+          </p>
+        )}
         <div className="space-y-2 py-2">
           <Label htmlFor="refund-review-note">Lý do xét duyệt *</Label>
           <textarea
@@ -157,7 +168,7 @@ function ReviewDialog({
           <Button
             type="button"
             variant={isApprove ? "default" : "destructive"}
-            disabled={isPending}
+            disabled={isPending || isStale}
             onClick={submit}
             className="min-h-[44px]"
           >
@@ -469,7 +480,20 @@ export function AdminRefundListView() {
 
       <ManualReviewList items={data?.manualReviewPayments ?? []} />
 
-      <ReviewDialog target={reviewTarget} onClose={() => setReviewTarget(null)} />
+      <ReviewDialog
+        target={reviewTarget}
+        isStale={Boolean(
+          reviewTarget &&
+            (() => {
+              const live = items.find((item) => item.id === reviewTarget.refund.id);
+              if (!live) return filter === "requested";
+              if (live.status !== "requested") return true;
+              if (reviewTarget.decision === "approve" && live.settlementRecorded) return true;
+              return false;
+            })(),
+        )}
+        onClose={() => setReviewTarget(null)}
+      />
     </main>
   );
 }

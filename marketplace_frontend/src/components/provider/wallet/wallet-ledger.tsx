@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { mutationErrorToast } from "@/lib/api/api-error";
 import { redirectToPayos } from "@/lib/payment";
+import { useRealtimeConnectionStatus } from "@/lib/realtime/realtime-socket";
 import { formatVnd } from "@/lib/travel-fee";
 import { formatVnDateTime } from "@/lib/vn-time";
 import { entryNames, walletServices, type Wallet } from "@/services/wallet.services";
@@ -342,6 +343,7 @@ function HistoryPagination({
 export function WalletLedger({ providerId, income }: { providerId?: string; income?: ReactNode }) {
   const [expanded, setExpanded] = useState(true);
   const client = useQueryClient();
+  const isRealtimeConnected = useRealtimeConnectionStatus();
   const [filters, update] = useState({ kind: "", month: "", bookingCode: "", page: 1 });
   const {
     data: w,
@@ -363,7 +365,10 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
     staleTime: 0,
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
-      query.state.data?.requests.some((r) => r.status === "pending") ? 10000 : false,
+      !isRealtimeConnected &&
+      query.state.data?.requests.some((r) => r.status === "pending")
+        ? 10000
+        : false,
   });
   if (isLoading) return <div className="h-44 animate-pulse rounded-2xl bg-muted" />;
   if (!w)

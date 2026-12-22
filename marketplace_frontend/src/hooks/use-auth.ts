@@ -2,6 +2,7 @@ import { mutationErrorToast } from "@/lib/api/api-error";
 import axiosInstance from "@/lib/axios";
 import { disconnectChatSocket } from "@/lib/chat/chat-socket";
 import { disconnectNotificationSocket } from "@/lib/notifications/notification-socket";
+import { disconnectRealtimeSocket } from "@/lib/realtime/realtime-socket";
 import { authSerivce } from "@/services/auth.services";
 
 import {
@@ -75,6 +76,7 @@ export const resetUserCache = (
 ) => {
   disconnectChatSocket();
   disconnectNotificationSocket();
+  disconnectRealtimeSocket();
   queryClient.removeQueries();
   queryClient.setQueryData(authSessionQuery.queryKey, session);
 };
