@@ -14,12 +14,7 @@ export function AdminAccountView() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
       <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Tài khoản của tôi
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Cập nhật hồ sơ quản trị viên, đổi mật khẩu và quản lý các phiên đăng nhập.
-        </p>
+        <h1 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">Tài khoản của tôi</h1>
       </div>
 
       {isLoading && (

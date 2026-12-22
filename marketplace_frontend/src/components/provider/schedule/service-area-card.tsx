@@ -42,11 +42,11 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
   const coverageKm2 = Math.PI * value.radiusKm * value.radiusKm;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-            <Radar className="size-5 text-primary" />
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            <Radar className="size-5 text-muted-foreground" />
             Bán kính nhận việc
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -54,7 +54,7 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
           </p>
         </div>
         <p className="text-right">
-          <span className="font-display text-3xl font-bold text-primary">
+          <span className="font-display text-3xl font-semibold text-primary">
             {formatKm(value.radiusKm)}
           </span>
           <span className="ml-1 text-sm font-semibold text-muted-foreground">km</span>
@@ -111,7 +111,7 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
         <div className="rounded-xl border border-border p-4">
           <div className="mb-3 flex items-center justify-between text-sm">
             <span className="font-semibold text-foreground">Bán kính quét:</span>
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
               {formatKm(value.radiusKm)} km
             </span>
           </div>

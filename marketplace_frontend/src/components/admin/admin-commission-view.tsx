@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,17 +8,14 @@ import {
   useAdminCommissionPolicies,
   usePublishCommissionPolicy,
 } from "@/hooks/use-commission";
-import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import {
   AlertCircle,
-  CalendarClock,
   ChevronLeft,
   ChevronRight,
   History,
   Loader2,
   Percent,
-  ShieldCheck,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -104,24 +102,23 @@ export function AdminCommissionView() {
   return (
     <main className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-          Cấu Hình Chính Sách Hoa Hồng
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold text-foreground">
+          Chính sách hoa hồng
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Quản lý tỷ lệ hoa hồng nền tảng (0–30% trên tiền công dịch vụ), lịch công bố áp dụng trước tối thiểu {minNoticeDays} ngày và thông báo tới toàn bộ Thợ.
+          Hoa hồng từ 0–30% tiền công. Thông báo cho tất cả thợ ít nhất {minNoticeDays} ngày trước khi áp dụng.
         </p>
       </div>
 
       {/* Trạng thái hiện hành & sắp áp dụng */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 space-y-2">
-          <div className="flex items-center justify-between text-primary">
-            <span className="text-xs font-semibold uppercase tracking-wider">
+        <div className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-2">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-semibold">
               Tỷ lệ hoa hồng hiện hành
             </span>
-            <ShieldCheck className="size-5" />
           </div>
-          <div className="font-display text-3xl font-bold text-primary tabular-nums">
+          <div className="font-display text-3xl font-semibold text-foreground tabular-nums">
             {isLoading ? "—" : `${current?.rate ?? 10}%`}
           </div>
           <p className="text-xs text-muted-foreground">
@@ -129,16 +126,15 @@ export function AdminCommissionView() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 space-y-2 shadow-2xs">
+        <div className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-2">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">
+            <span className="text-xs font-semibold">
               Thay đổi sắp có hiệu lực
             </span>
-            <CalendarClock className="size-5 text-amber-600" />
           </div>
           {upcoming ? (
             <>
-              <div className="font-display text-3xl font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+              <div className="font-display text-3xl font-semibold text-foreground tabular-nums">
                 {upcoming.rate}%
                 {upcoming.previousRate !== null && (
                   <span className="ml-2 text-sm font-medium text-muted-foreground">
@@ -164,10 +160,10 @@ export function AdminCommissionView() {
       </section>
 
       {/* Form công bố phiên bản mới */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-5">
         <div>
-          <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-            <Percent className="size-5 text-primary" />
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Percent className="size-5 text-muted-foreground" />
             Công bố thay đổi chính sách mới
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -217,7 +213,7 @@ export function AdminCommissionView() {
           </div>
 
           {formError && (
-            <div className="md:col-span-12 flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+            <div className="md:col-span-12 flex items-start gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs text-destructive">
               <AlertCircle className="size-4 shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
@@ -236,11 +232,11 @@ export function AdminCommissionView() {
       </section>
 
       {/* Lịch sử phiên bản chính sách */}
-      <section className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
+      <section className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="p-6 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <History className="size-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">
+            <History className="size-5 text-muted-foreground" />
+            <h2 className="text-lg font-semibold text-foreground">
               Lịch sử thay đổi chính sách hoa hồng
             </h2>
           </div>
@@ -303,22 +299,9 @@ export function AdminCommissionView() {
                         {item.publishedByName ?? "Hệ thống"}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
-                            item.isActive
-                              ? "bg-emerald-50 text-primary border-emerald-200"
-                              : isFuture
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : "bg-muted text-muted-foreground border-border",
-                          )}
-                        >
-                          {item.isActive
-                            ? "Đang áp dụng"
-                            : isFuture
-                              ? "Sắp áp dụng"
-                              : "Đã thay thế"}
-                        </span>
+                        <StatusLabel tone={item.isActive ? "success" : isFuture ? "attention" : "neutral"}>
+                          {item.isActive ? "Đang áp dụng" : isFuture ? "Sắp áp dụng" : "Đã thay thế"}
+                        </StatusLabel>
                       </td>
                     </tr>
                   );

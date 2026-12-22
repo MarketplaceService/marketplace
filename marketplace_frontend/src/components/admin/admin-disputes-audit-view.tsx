@@ -1,5 +1,7 @@
 "use client";
 
+import { SummaryCount } from "./summary-count";
+import { StatusLabel } from "@/components/ui/status-label";
 import { BeforeAfterSlider } from "@/components/booking/before-after-slider";
 import {
   BookingStatusBadge,
@@ -28,17 +30,13 @@ import { formatVnDateTime } from "@/lib/vn-time";
 import type { InspectionPhoto } from "@/types/booking.types";
 import type { ReportStatus } from "@/types/report.types";
 import {
-  AlertCircle,
   AlertTriangle,
   BadgeCheck,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   Columns3,
-  Flag,
   History,
-  Hourglass,
   Inbox,
   Loader2,
   RefreshCw,
@@ -209,86 +207,30 @@ export function AdminDisputesAuditView({
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 space-y-6">
       {/* Page Title (screen11) */}
       <div>
-        <h1 className="font-serif text-2xl sm:text-[28px] font-bold tracking-tight text-foreground">
-          Xử Lý Tranh Chấp &amp; Khiếu Nại Dịch Vụ
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Thẩm định phản ánh vi phạm từ khách hàng, đối soát bằng chứng hình ảnh nghiệm thu thực tế và ra quyết định xử lý.
-        </p>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">Tranh chấp và khiếu nại</h1>
       </div>
 
       {/* 4 Thẻ thống kê nhanh (screen11) */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex flex-col justify-between rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-medium">Tổng số khiếu nại</span>
-            <Flag className="size-4" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="font-serif text-3xl font-bold text-foreground tabular-nums">
-              {disputeCounts.all}
-            </span>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-              Gắn đơn hàng
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl border border-red-200 bg-red-50/30 p-5 dark:border-red-900/60 dark:bg-red-950/20">
-          <div className="flex items-center justify-between text-destructive">
-            <span className="text-xs font-medium">Mới tiếp nhận</span>
-            <AlertCircle className="size-4" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="font-serif text-3xl font-bold text-destructive tabular-nums">
-              {disputeCounts.open}
-            </span>
-            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-destructive dark:bg-red-950/60">
-              Cần xử lý ngay
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl border border-amber-200 bg-amber-50/30 p-5 dark:border-amber-800/60 dark:bg-amber-950/20">
-          <div className="flex items-center justify-between text-amber-700 dark:text-amber-300">
-            <span className="text-xs font-medium">Đang xem xét</span>
-            <Hourglass className="size-4" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="font-serif text-3xl font-bold text-amber-700 dark:text-amber-300 tabular-nums">
-              {disputeCounts.reviewing}
-            </span>
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-              Đang đối soát
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl border border-emerald-200 bg-emerald-50/30 p-5 dark:border-emerald-800/60 dark:bg-emerald-950/20">
-          <div className="flex items-center justify-between text-primary">
-            <span className="text-xs font-medium">Đã giải quyết</span>
-            <CheckCircle2 className="size-4" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="font-serif text-3xl font-bold text-primary tabular-nums">
-              {disputeCounts.resolved}
-            </span>
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-primary dark:bg-emerald-950/60">
-              Từ chối: {disputeCounts.rejected}
-            </span>
-          </div>
-        </div>
+        <SummaryCount label="Khiếu nại về đơn hàng" value={disputeCounts.all} />
+        <SummaryCount label="Mới tiếp nhận" value={disputeCounts.open} />
+        <SummaryCount label="Đang xem xét" value={disputeCounts.reviewing} />
+        <SummaryCount
+          label="Đã giải quyết"
+          value={disputeCounts.resolved}
+          detail={`Đã từ chối ${disputeCounts.rejected}`}
+        />
       </section>
 
       {/* Bố cục chính 2 cột: Hàng đợi (4 cột) & Không gian thẩm định (8 cột) */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* CỘT TRÁI (4 cột): Hàng đợi khiếu nại gắn đơn */}
-        <section className="lg:col-span-4 flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <section className="lg:col-span-4 flex flex-col overflow-hidden rounded-xl border border-border bg-card">
           <div className="space-y-3 border-b border-border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Inbox className="size-4 text-primary" />
-                <h2 className="font-serif text-base font-bold text-foreground">
+                <Inbox className="size-4 text-muted-foreground" />
+                <h2 className="font-serif text-base font-semibold text-foreground">
                   Danh sách khiếu nại
                 </h2>
               </div>
@@ -311,7 +253,7 @@ export function AdminDisputesAuditView({
                     className={cn(
                       "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center font-medium transition-colors whitespace-nowrap",
                       active
-                        ? "bg-card text-foreground shadow-xs font-semibold"
+                        ? "bg-card text-foreground font-semibold"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -378,7 +320,7 @@ export function AdminDisputesAuditView({
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span
                         className={cn(
-                          "font-mono text-xs font-bold tracking-wide",
+                          "font-mono text-xs font-semibold tracking-wide",
                           isSelected ? "text-primary" : "text-muted-foreground",
                         )}
                       >
@@ -477,11 +419,11 @@ export function AdminDisputesAuditView({
           ) : (
             <>
               {/* KHỐI 1: THÔNG TIN VỤ VIỆC & HAI BÊN LIÊN QUAN */}
-              <div className="rounded-xl border border-border bg-card p-6 shadow-xs space-y-5">
+              <div className="rounded-xl border border-border bg-card p-6 space-y-5">
                 <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-start">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary">
+                      <span className="rounded-md bg-primary/10 px-2.5 py-1 font-mono text-xs font-semibold text-primary">
                         #{detail.reportCode}
                       </span>
                       <ReportStatusBadge
@@ -497,7 +439,7 @@ export function AdminDisputesAuditView({
                         />
                       )}
                     </div>
-                    <h2 className="font-serif text-xl font-bold text-foreground">
+                    <h2 className="font-serif text-xl font-semibold text-foreground">
                       {detail.reason}
                     </h2>
                   </div>
@@ -507,7 +449,7 @@ export function AdminDisputesAuditView({
                       <span className="block text-xs text-muted-foreground">
                         Giá trị đơn hàng
                       </span>
-                      <span className="font-serif text-xl font-bold text-primary tabular-nums">
+                      <span className="font-serif text-xl font-semibold text-foreground tabular-nums">
                         {formatVnd(bookingDetail.totalPrice)}
                       </span>
                     </div>
@@ -518,7 +460,7 @@ export function AdminDisputesAuditView({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                         <User className="size-4" />
                         Khách hàng gửi báo cáo
                       </span>
@@ -541,9 +483,9 @@ export function AdminDisputesAuditView({
 
                   <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                         <Wrench className="size-4" />
-                        Nhà cung cấp thực hiện
+                        Thợ thực hiện
                       </span>
                       <span className="text-[11px] text-muted-foreground">
                         Bị đơn
@@ -551,7 +493,7 @@ export function AdminDisputesAuditView({
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-foreground">
-                        {detail.provider?.displayName ?? "Nhà cung cấp"}
+                        {detail.provider?.displayName ?? "Thợ"}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {bookingDetail?.serviceTitleSnapshot ??
@@ -570,17 +512,17 @@ export function AdminDisputesAuditView({
                   <span className="text-xs font-semibold text-muted-foreground">
                     Nội dung phản ánh chi tiết từ khách hàng:
                   </span>
-                  <div className="rounded-lg border border-red-200/80 bg-red-50/60 p-3.5 text-xs sm:text-sm leading-relaxed text-foreground whitespace-pre-line dark:border-red-900/60 dark:bg-red-950/30">
+                  <div className="rounded-lg border border-border bg-muted/50 p-3.5 text-xs sm:text-sm leading-relaxed text-foreground whitespace-pre-line">
                     {detail.description || "Không có mô tả bổ sung."}
                   </div>
                 </div>
               </div>
 
               {/* KHỐI 2: ĐỐI CHIẾU HÌNH ẢNH HIỆN TRƯỜNG (ẢNH KHÁCH vs BEFORE / AFTER CỦA NCC) */}
-              <div className="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
+              <div className="rounded-xl border border-border bg-card p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                   <div className="flex items-center gap-2">
-                    <Columns3 className="size-5 text-primary" />
+                    <Columns3 className="size-5 text-muted-foreground" />
                     <h3 className="font-serif text-[17px] font-bold text-foreground">
                       Đối chiếu hình ảnh hiện trường
                     </h3>
@@ -595,7 +537,7 @@ export function AdminDisputesAuditView({
                           className={cn(
                             "inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 font-medium transition",
                             compareMode === "grid"
-                              ? "bg-card text-foreground shadow-xs"
+                              ? "bg-card text-foreground"
                               : "text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -608,7 +550,7 @@ export function AdminDisputesAuditView({
                           className={cn(
                             "inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 font-medium transition",
                             compareMode === "slider"
-                              ? "bg-card text-foreground shadow-xs"
+                              ? "bg-card text-foreground"
                               : "text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -676,7 +618,7 @@ export function AdminDisputesAuditView({
                   <div className="border-t border-border pt-4 space-y-2">
                     <div className="flex items-center justify-between text-xs font-semibold text-foreground">
                       <span>Vật tư phát sinh thợ đã kê khai</span>
-                      <span className="text-primary tabular-nums">
+                      <span className="text-foreground tabular-nums">
                         +{formatVnd(extraMaterialsTotal)}
                       </span>
                     </div>
@@ -740,10 +682,10 @@ export function AdminDisputesAuditView({
 
               {/* KHỐI 3: NHẬT KÝ CHUYỂN TRẠNG THÁI ĐƠN HÀNG (booking_status_history) */}
               {bookingDetail && (
-                <div className="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
+                <div className="rounded-xl border border-border bg-card p-6 space-y-4">
                   <div className="flex items-center justify-between border-b border-border pb-3">
                     <div className="flex items-center gap-2">
-                      <History className="size-5 text-primary" />
+                      <History className="size-5 text-muted-foreground" />
                       <h3 className="font-serif text-[17px] font-bold text-foreground">
                         Nhật ký chuyển trạng thái đơn hàng
                       </h3>
@@ -788,11 +730,11 @@ export function AdminDisputesAuditView({
               )}
 
               {/* KHỐI 4: PHÁN QUYẾT XỬ LÝ CỦA QUẢN TRỊ VIÊN (S30.1 & S30.2) */}
-              <div className="rounded-xl border border-primary/30 bg-card p-6 shadow-xs space-y-5">
+              <div className="rounded-xl border border-primary/30 bg-card p-6 space-y-5">
                 <div className="flex items-center gap-2.5 border-b border-border pb-3">
-                  <ShieldCheck className="size-5 text-primary" />
+                  <ShieldCheck className="size-5 text-muted-foreground" />
                   <div>
-                    <h3 className="font-serif text-lg font-bold text-foreground">
+                    <h3 className="font-serif text-lg font-semibold text-foreground">
                       Phán quyết xử lý của Quản trị viên
                     </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -842,7 +784,7 @@ export function AdminDisputesAuditView({
                           setResolutionNote(e.target.value);
                           if (noteError) setNoteError(null);
                         }}
-                        placeholder="Ví dụ: Đã đối soát ảnh hiện trường. Xác nhận lỗi thi công của nhà cung cấp / hoặc NCC đã hoàn thành đúng hạng mục..."
+                        placeholder="Ví dụ: Đã đối soát ảnh hiện trường. Xác nhận lỗi thi công của thợ / hoặc NCC đã hoàn thành đúng hạng mục..."
                         className={cn(
                           "w-full rounded-lg border bg-background p-3 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none",
                           noteError ? "border-destructive" : "border-input",
@@ -856,7 +798,7 @@ export function AdminDisputesAuditView({
                     </div>
 
                     {refundBlockReason && (
-                      <div className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                      <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/50 p-3 text-xs text-foreground">
                         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                         <span>{refundBlockReason}</span>
                       </div>
@@ -871,7 +813,7 @@ export function AdminDisputesAuditView({
                         onClick={() => handleRequestVerdict("KEEP_FOR_PROVIDER")}
                         className="min-h-[48px] rounded-xl text-xs sm:text-sm font-semibold gap-2"
                       >
-                        <BadgeCheck className="size-4 text-primary" />
+                        <BadgeCheck className="size-4 text-muted-foreground" />
                         <span>Bác bỏ khiếu nại</span>
                       </Button>
 
@@ -888,23 +830,11 @@ export function AdminDisputesAuditView({
                     </div>
                   </div>
                 ) : (
-                  <div
-                    className={cn(
-                      "rounded-xl border p-4 space-y-2 text-xs",
-                      detail.status === "RESOLVED"
-                        ? "border-emerald-200 bg-emerald-50/70 text-primary dark:border-emerald-800/60 dark:bg-emerald-950/30"
-                        : "border-border bg-muted/40 text-foreground",
-                    )}
-                  >
+                  <div className="space-y-2 border-t border-border pt-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-sm font-bold">
-                        <CheckCircle2 className="size-4" />
-                        <span>
-                          {detail.status === "RESOLVED"
-                            ? "Đã chấp nhận khiếu nại & xử lý"
-                            : "Đã bác bỏ khiếu nại"}
-                        </span>
-                      </div>
+                      <StatusLabel tone={detail.status === "RESOLVED" ? "success" : "neutral"}>
+                        {detail.status === "RESOLVED" ? "Đã chấp nhận và xử lý khiếu nại" : "Đã bác bỏ khiếu nại"}
+                      </StatusLabel>
                       <span className="text-muted-foreground tabular-nums">
                         {detail.resolvedByName ?? "Quản trị viên"}
                         {detail.resolvedAt
@@ -942,7 +872,7 @@ export function AdminDisputesAuditView({
             <DialogDescription>
               {confirmAction === "REFUND_CUSTOMER"
                 ? `Đơn #${bookingDetail?.bookingCode ?? ""} sẽ chuyển trạng thái sang Đã hủy (CANCELLED) và giao dịch thanh toán sẽ được cập nhật Hoàn tiền trên hệ thống (không tự động chuyển khoản ngân hàng).`
-                : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} giữ nguyên trạng thái hoàn thành và thanh toán cho nhà cung cấp.`}
+                : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} giữ nguyên trạng thái hoàn thành và thanh toán cho thợ.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

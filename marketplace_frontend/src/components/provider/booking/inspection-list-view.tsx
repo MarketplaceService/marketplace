@@ -1,6 +1,6 @@
 "use client";
 
-import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import { useProviderBookings } from "@/hooks/use-provider-bookings";
 import { formatVnd } from "@/lib/travel-fee";
@@ -27,11 +27,11 @@ export function InspectionListView() {
     <div className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-foreground">
             Nghiệm thu công việc
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Danh sách các đơn đang thực hiện cần tải ảnh Trước / Sau và gửi biên bản nghiệm thu cho khách hàng.
+            Tải ảnh trước và sau khi làm để gửi biên bản cho khách.
           </p>
         </div>
         <Link
@@ -47,7 +47,7 @@ export function InspectionListView() {
           {Array.from({ length: 3 }, (_, idx) => (
             <div
               key={idx}
-              className="h-36 animate-pulse rounded-2xl border border-border bg-card"
+              className="h-36 animate-pulse rounded-xl border border-border bg-card"
             />
           ))}
         </div>
@@ -89,30 +89,23 @@ export function InspectionListView() {
           {items.map((booking) => (
             <article
               key={booking.id}
-              className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+              className="rounded-xl border border-border bg-card p-5 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0 space-y-2">
+              <div className="min-w-0 space-y-3 wrap-anywhere">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-muted-foreground">
                     #{booking.bookingCode}
                   </span>
-                  <BookingStatusBadge status={booking.status} />
-                  {booking.hasInspectionReport ? (
-                    <span className="inline-flex items-center rounded-full border border-emerald-300/70 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                      Đã gửi biên bản — Chờ khách duyệt
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                      Chưa nộp biên bản
-                    </span>
-                  )}
+                  <StatusLabel tone="attention">
+                    {booking.hasInspectionReport ? "Đã gửi · Chờ khách duyệt" : "Chưa nộp biên bản"}
+                  </StatusLabel>
                 </div>
 
-                <h2 className="text-lg font-semibold text-foreground truncate">
+                <h2 className="text-lg font-semibold text-foreground">
                   {booking.serviceTitleSnapshot}
                 </h2>
 
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
                   <span>
                     Khách:{" "}
                     <strong className="text-foreground">
@@ -120,18 +113,18 @@ export function InspectionListView() {
                     </strong>
                   </span>
                   <span className="flex items-center gap-1">
-                    <CalendarClock className="size-3.5 text-primary" />
+                    <CalendarClock className="size-4 shrink-0" />
                     {formatVnDateTime(booking.scheduledStartAt)}
                   </span>
                   <span className="flex items-center gap-1">
-                    <MapPin className="size-3.5 text-primary" />
+                    <MapPin className="size-4 shrink-0" />
                     {booking.addressSummary.ward}, {booking.addressSummary.city}
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-col sm:items-end gap-2 shrink-0">
-                <span className="text-lg font-bold text-primary">
+                <span className="text-lg font-semibold tabular-nums">
                   {formatVnd(booking.totalPrice)}
                 </span>
                 <Link

@@ -40,13 +40,9 @@ function ProviderStatusToggle() {
       type="button"
       onClick={toggleStatus}
       disabled={busy}
-      className={cn(
-        "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition border shadow-xs",
-        busy ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
-        isAvailable
-          ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20"
-          : "border-border bg-muted text-muted-foreground hover:bg-muted/80",
-      )}
+      aria-pressed={isAvailable}
+      aria-label="Sẵn sàng nhận việc"
+      className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted disabled:opacity-60"
       title="Trạng thái nhận việc"
     >
       {isPending ? (
@@ -54,8 +50,8 @@ function ProviderStatusToggle() {
       ) : (
         <span
           className={cn(
-            "w-2 h-2 rounded-full",
-            isAvailable ? "bg-primary animate-pulse" : "bg-muted-foreground",
+            "size-1.5 rounded-full",
+            isAvailable ? "bg-success" : "bg-muted-foreground",
           )}
         />
       )}
@@ -106,7 +102,7 @@ export default function ProviderLayout({
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
     {
-      label: "Lịch & Vùng phục vụ",
+      label: "Lịch và vùng phục vụ",
       href: "/provider/schedule",
       icon: Calendar,
     },
@@ -118,7 +114,7 @@ export default function ProviderLayout({
       badgeVariant: "primary",
     },
     {
-      label: "Ví & Thu nhập",
+      label: "Ví và thu nhập",
       href: "/provider/wallet",
       icon: Wallet,
     },
@@ -130,7 +126,7 @@ export default function ProviderLayout({
       badgeVariant: "primary",
     },
     {
-      label: "Hồ sơ & Dịch vụ",
+      label: "Hồ sơ và dịch vụ",
       href: "/account",
       icon: BadgeCheck,
     },
@@ -143,7 +139,7 @@ export default function ProviderLayout({
 
   return (
     <DashboardShell
-      portalLabel="Nhà cung cấp"
+      portalLabel="Thợ"
       portalHomeHref="/provider"
       notificationMessage={notificationMessage}
       navItems={navItems}

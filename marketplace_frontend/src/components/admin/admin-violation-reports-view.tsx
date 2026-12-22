@@ -1,5 +1,8 @@
 "use client";
 
+import { VerificationStatus } from "./verification-status";
+import { SummaryCount } from "./summary-count";
+import { StatusLabel } from "@/components/ui/status-label";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { ReportStatusBadge } from "@/components/report/report-status-badge";
 import { Button } from "@/components/ui/button";
@@ -21,11 +24,9 @@ import type {
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Flag,
   Inbox,
   Loader2,
   RefreshCw,
@@ -173,70 +174,14 @@ export function AdminViolationReportsView({
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 space-y-6">
       {/* Page Title (screen21) */}
       <div>
-        <h1 className="font-serif text-2xl sm:text-[28px] font-bold tracking-tight text-foreground">
-          Báo Cáo Vi Phạm
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Tiếp nhận, phân loại và xử lý các phản ánh vi phạm đối với nhà cung cấp và đơn đặt lịch.
-        </p>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">Báo cáo vi phạm</h1>
       </div>
 
       {/* Dải tổng quan bất đối xứng 3 khối (6 : 3 : 3) theo screen21 */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-6 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-card p-5 dark:border-red-900/60">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm font-medium text-destructive">
-              <span className="size-2 rounded-full bg-destructive" />
-              <span>Mới tiếp nhận</span>
-            </div>
-            <div className="flex items-baseline gap-2.5 pt-1">
-              <span className="font-serif text-3xl font-bold text-foreground tabular-nums">
-                {counts.open}
-              </span>
-              <span className="text-sm font-medium text-muted-foreground">
-                báo cáo chờ nhận xem xét
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Các báo cáo mới gửi từ người dùng, ưu tiên nhận xử lý sớm.
-            </p>
-          </div>
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-destructive dark:border-red-900/50 dark:bg-red-950/40">
-            <Flag className="size-5" />
-          </div>
-        </div>
-
-        <div className="lg:col-span-3 flex flex-col justify-between rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
-            <span>Đang xem xét</span>
-            <span className="size-2 rounded-full bg-warning" />
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-serif text-2xl font-bold text-foreground tabular-nums">
-              {counts.reviewing}
-            </span>
-            <span className="text-xs text-muted-foreground">hồ sơ</span>
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Đang kiểm tra ngữ cảnh và chờ kết luận.
-          </p>
-        </div>
-
-        <div className="lg:col-span-3 flex flex-col justify-between rounded-xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
-            <span>Đã xử lý</span>
-            <span className="size-2 rounded-full bg-emerald-500" />
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="font-serif text-2xl font-bold text-foreground tabular-nums">
-              {closedTotal}
-            </span>
-            <span className="text-xs text-muted-foreground">hồ sơ</span>
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Đã giải quyết hoặc đã từ chối.
-          </p>
-        </div>
+        <SummaryCount className="lg:col-span-6" label="Mới tiếp nhận" value={counts.open} />
+        <SummaryCount className="lg:col-span-3" label="Đang xem xét" value={counts.reviewing} />
+        <SummaryCount className="lg:col-span-3" label="Đã xử lý" value={closedTotal} />
       </section>
 
       {/* Thanh tìm kiếm & Lọc trạng thái */}
@@ -251,7 +196,7 @@ export function AdminViolationReportsView({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm mã báo cáo #RP, lý do, người gửi, nhà cung cấp hoặc mã đơn..."
+              placeholder="Tìm mã báo cáo #RP, lý do, người gửi, thợ hoặc mã đơn..."
               className="w-full rounded-lg border border-input bg-background py-2 pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition"
             />
           </div>
@@ -267,7 +212,7 @@ export function AdminViolationReportsView({
           >
             <option value="ALL">Đối tượng: Tất cả</option>
             <option value="BOOKING">Gắn đơn đặt lịch</option>
-            <option value="PROVIDER">Hồ sơ nhà cung cấp</option>
+            <option value="PROVIDER">Hồ sơ thợ</option>
           </select>
 
           <select
@@ -324,7 +269,7 @@ export function AdminViolationReportsView({
         {/* CỘT TRÁI (5 cột): Hàng chờ báo cáo */}
         <div className="lg:col-span-5 flex flex-col overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-            <h2 className="font-serif text-base font-bold text-foreground">
+            <h2 className="font-serif text-base font-semibold text-foreground">
               Danh sách báo cáo
             </h2>
             <span className="text-xs font-medium text-muted-foreground tabular-nums">
@@ -380,8 +325,8 @@ export function AdminViolationReportsView({
               {items.map((item) => {
                 const isSelected = item.id === activeReportId;
                 const targetLine = item.booking
-                  ? `${item.provider?.displayName ?? "Nhà cung cấp"} · Đơn #${item.booking.bookingCode}`
-                  : `${item.provider?.displayName ?? "Nhà cung cấp"} · Hồ sơ nhà cung cấp`;
+                  ? `${item.provider?.displayName ?? "Thợ"} · Đơn #${item.booking.bookingCode}`
+                  : `${item.provider?.displayName ?? "Thợ"} · Hồ sơ thợ`;
 
                 return (
                   <article
@@ -493,7 +438,7 @@ export function AdminViolationReportsView({
               <div className="border-b border-border pb-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary">
+                    <span className="rounded-md bg-primary/10 px-2.5 py-1 font-mono text-xs font-semibold text-primary">
                       #{detail.reportCode}
                     </span>
                     <ReportStatusBadge status={detail.status} audience="admin" />
@@ -503,7 +448,7 @@ export function AdminViolationReportsView({
                   </span>
                 </div>
 
-                <h2 className="pt-1 font-serif text-xl sm:text-2xl font-bold leading-snug text-foreground">
+                <h2 className="pt-1 font-serif text-xl sm:text-2xl font-semibold leading-snug text-foreground">
                   {detail.reason}
                 </h2>
 
@@ -517,7 +462,7 @@ export function AdminViolationReportsView({
                         </span>
                       </>
                     ) : (
-                      "Phạm vi: Báo cáo trực tiếp hồ sơ nhà cung cấp"
+                      "Phạm vi: Báo cáo trực tiếp hồ sơ thợ"
                     )}
                   </p>
                   {detail.booking && (
@@ -535,7 +480,7 @@ export function AdminViolationReportsView({
 
               {/* 2. Mô tả chi tiết */}
               <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-1.5">
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="text-xs font-semibold text-muted-foreground">
                   Nội dung mô tả
                 </div>
                 <p className="text-sm leading-relaxed text-foreground whitespace-pre-line">
@@ -546,7 +491,7 @@ export function AdminViolationReportsView({
               {/* 3. Đối chiếu 2 bên (không lộ provider_document) */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="text-xs font-semibold text-muted-foreground">
                     Người báo cáo
                   </div>
                   <div>
@@ -567,20 +512,16 @@ export function AdminViolationReportsView({
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="text-xs font-semibold text-muted-foreground">
                     Đối tượng bị báo cáo
                   </div>
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-semibold text-foreground">
-                        {detail.provider?.displayName ?? "Nhà cung cấp"}
+                        {detail.provider?.displayName ?? "Thợ"}
                       </span>
                       {detail.provider && (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                          {detail.provider.verificationStatus === "APPROVED"
-                            ? "Đã duyệt"
-                            : detail.provider.verificationStatus}
-                        </span>
+                        <VerificationStatus status={detail.provider.verificationStatus} />
                       )}
                     </div>
                     <div className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -628,7 +569,7 @@ export function AdminViolationReportsView({
                   </div>
                 ) : detail.status === "REVIEWING" ? (
                   <div className="space-y-4">
-                    <h3 className="font-serif text-base font-bold text-foreground">
+                    <h3 className="font-serif text-base font-semibold text-foreground">
                       Kết luận kiểm duyệt
                     </h3>
 
@@ -732,28 +673,11 @@ export function AdminViolationReportsView({
                     </Button>
                   </div>
                 ) : (
-                  <div
-                    className={cn(
-                      "rounded-xl border p-4 space-y-2",
-                      detail.status === "RESOLVED"
-                        ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-800/60 dark:bg-emerald-950/30"
-                        : "border-border bg-muted/40",
-                    )}
-                  >
+                  <div className="space-y-2 border-t border-border pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 text-sm font-semibold",
-                          detail.status === "RESOLVED"
-                            ? "text-primary"
-                            : "text-foreground",
-                        )}
-                      >
-                        <CheckCircle2 className="size-4" />
-                        {detail.status === "RESOLVED"
-                          ? "Kết luận: Đã giải quyết báo cáo"
-                          : "Kết luận: Đã từ chối báo cáo"}
-                      </span>
+                      <StatusLabel tone={detail.status === "RESOLVED" ? "success" : "neutral"}>
+                        {detail.status === "RESOLVED" ? "Đã giải quyết báo cáo" : "Đã từ chối báo cáo"}
+                      </StatusLabel>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {detail.resolvedByName ?? "Quản trị viên"}
                         {detail.resolvedAt
@@ -772,7 +696,7 @@ export function AdminViolationReportsView({
 
               {/* 5. Dấu vết xử lý (tận dụng cột sẵn có của report, không tạo bảng audit riêng — S30.3) */}
               <div className="border-t border-border pt-4">
-                <div className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="mb-2.5 text-xs font-semibold text-muted-foreground">
                   Dấu vết xử lý
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">

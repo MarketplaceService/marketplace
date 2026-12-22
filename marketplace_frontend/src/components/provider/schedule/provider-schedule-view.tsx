@@ -1,12 +1,13 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import { useMyProviderProfile, useUpdateServiceArea } from "@/hooks/use-provider";
 import { useMyAvailability, useReplaceAvailability } from "@/hooks/use-schedule";
 import { toastApiError } from "@/lib/api/api-error";
 import type { ProviderServiceAreaItem } from "@/services/provider.services";
 import type { AvailabilityBlock } from "@/services/schedule.services";
-import { BadgeCheck, Loader2, Save, SlidersHorizontal } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -80,8 +81,8 @@ export function ProviderScheduleView() {
   if (!isApproved) {
     return (
       <PageShell>
-        <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-xs">
-          <p className="font-semibold text-foreground">Hồ sơ nhà cung cấp chưa được duyệt</p>
+        <div className="rounded-xl border border-border bg-card p-8 text-center">
+          <p className="font-semibold text-foreground">Hồ sơ thợ chưa được duyệt</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Bạn cần có hồ sơ đã được duyệt trước khi thiết lập lịch làm việc.
           </p>
@@ -99,7 +100,7 @@ export function ProviderScheduleView() {
   if (isError || !blocks) {
     return (
       <PageShell>
-        <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Không tải được lịch làm việc, bạn hãy tải lại trang.
         </p>
       </PageShell>
@@ -214,7 +215,7 @@ function ScheduleEditor({
               Đã chọn: <strong className="text-foreground">{activeCount}/7 ngày nhận lịch</strong>{" "}
               • Bán kính{" "}
               <strong className="text-foreground">{formatKm(area.radiusKm)} km</strong>
-              {isDirty && <span className="ml-2 text-warning">(chưa lưu)</span>}
+              {isDirty && <span className="ml-2 text-amber-800 dark:text-amber-300">(chưa lưu)</span>}
             </span>
           </p>
           <Button
@@ -225,7 +226,7 @@ function ScheduleEditor({
             className="px-4"
           >
             {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-            {isSaving ? "Đang lưu..." : "Lưu cấu hình lịch & vùng phục vụ"}
+            {isSaving ? "Đang lưu..." : "Lưu lịch và vùng phục vụ"}
           </Button>
         </div>
       </div>
@@ -238,23 +239,10 @@ function PageShell({ children, verified = false }: { children: React.ReactNode; 
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 pt-8 pb-32 sm:px-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            <SlidersHorizontal className="size-3.5" />
-            Cấu hình phân hệ đối tác
-          </span>
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Lịch làm việc &amp; Vùng phục vụ
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground sm:text-base">
-            Thiết lập khung giờ tiếp nhận đơn hàng trong tuần, đăng ký ngày nghỉ và bán kính phục
-            vụ khách hàng theo quy chuẩn Servigo.
-          </p>
+          <h1 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">Lịch và vùng phục vụ</h1>
         </div>
         {verified && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-success/30 bg-success-subtle px-3 py-1.5 text-xs font-semibold text-success sm:self-auto">
-            <BadgeCheck className="size-4" />
-            Trạng thái: Đã xác thực hồ sơ
-          </span>
+          <StatusLabel tone="success">Hồ sơ đã xác thực</StatusLabel>
         )}
       </div>
       {children}

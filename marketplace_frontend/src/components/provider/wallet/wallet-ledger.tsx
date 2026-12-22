@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,8 +15,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  CircleCheck,
-  WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,9 +42,9 @@ function WalletOverview({
     <div className="grid min-w-0 gap-5 @min-[34rem]:grid-cols-2 @min-[34rem]:gap-0">
       <div className="flex min-w-0 flex-col items-start gap-2 @min-[34rem]:pr-6">
         <div className="flex min-h-8 items-center gap-2 text-sm font-semibold">
-          <WalletCards className="size-4 text-primary" /> Số dư ví {refresh}
+          Số dư ví {refresh}
         </div>
-        <p className="text-3xl font-bold text-primary tabular-nums wrap-anywhere">
+        <p className="text-3xl font-semibold tabular-nums wrap-anywhere">
           {formatVnd(w.available)}
         </p>
         {w.held > 0 && (
@@ -61,9 +60,9 @@ function WalletOverview({
       </div>
       <div className="flex min-w-0 flex-col items-start gap-2 border-t pt-5 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-6">
         <p className="flex min-h-8 items-center gap-2 text-sm font-semibold">
-          <CircleDollarSign className="size-4 text-primary" /> Nợ hoa hồng
+          Nợ hoa hồng
         </p>
-        <p className="text-3xl font-bold tabular-nums">{formatVnd(w.debt)}</p>
+        <p className="text-3xl font-semibold tabular-nums wrap-anywhere">{formatVnd(w.debt)}</p>
         <progress
           aria-label="Hạn mức đã sử dụng"
           value={used}
@@ -84,10 +83,7 @@ function WalletOverview({
         )}
         {repay && <div className="mt-auto pt-3">{repay}</div>}
         {!w.debt && !w.reserved && (
-          <p className="flex items-center gap-1.5 text-sm text-success">
-            <CircleCheck className="size-4" />
-            Không có khoản nợ nào
-          </p>
+          <StatusLabel tone="success" className="text-sm">Không có nợ</StatusLabel>
         )}
       </div>
     </div>
@@ -387,7 +383,7 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
     </Button>
   );
   const history = (
-    <section className="@container min-w-0 rounded-2xl border bg-card p-4 shadow-xs sm:p-6">
+    <section className="@container min-w-0 rounded-2xl border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Lịch sử giao dịch</h2>
         <Button
@@ -516,7 +512,7 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
   );
   return (
     <div className="min-w-0 space-y-5">
-      <section className="@container min-w-0 space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+      <section className="@container min-w-0 space-y-4 rounded-2xl border bg-card p-5 sm:p-6">
         {providerId ? (
           <WalletOverview wallet={w} refresh={refresh} />
         ) : (

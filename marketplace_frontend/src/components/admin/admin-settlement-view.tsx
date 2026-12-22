@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { PaymentModeBadge } from "@/components/booking/booking-payment-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,9 +37,7 @@ function ModeTag({ mode }: { mode: PaymentMode }) {
   return mode === "DEMO" ? (
     <PaymentModeBadge mode="DEMO" />
   ) : (
-    <span className="inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
-      PayOS thật
-    </span>
+    <StatusLabel tone="attention">PayOS thật</StatusLabel>
   );
 }
 
@@ -104,7 +103,7 @@ function SettlementCard({
   ];
 
   return (
-    <li className="@container min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
+    <li className="@container min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link
           href={`/bookings/${item.bookingId}`}
@@ -151,7 +150,7 @@ function SettlementCard({
           <p className="text-sm text-muted-foreground">
             {recorded ? "Thực nhận quyết toán (mô phỏng)" : "Quyết toán cho Thợ"}
           </p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-primary">
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">
             {formatVnd(item.netAmount)}
           </p>
         </div>
@@ -249,7 +248,7 @@ function EligibleList() {
               </div>
             </div>
           )}
-          <p className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-foreground">
             <ShieldAlert className="mt-0.5 size-4 shrink-0" />
             Đây chỉ là ghi nhận mô phỏng trong hệ thống: không có chuyển khoản nào tới thợ, và mỗi đơn
             chỉ ghi nhận được một lần.
@@ -318,21 +317,19 @@ export function AdminSettlementView() {
   return (
     <main className="max-w-5xl w-full mx-auto px-4 sm:px-8 py-8">
       <div className="mb-6">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold text-foreground">
           Quyết toán cho thợ
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Đơn đủ điều kiện: đã hoàn tất (khách đã nghiệm thu), đã thanh toán online, không có yêu cầu
-          hoàn tiền đang mở hoặc đã chấp thuận, và chưa quyết toán. Đơn tiền mặt không quyết toán qua
-          hệ thống vì thợ đã nhận tiền trực tiếp.
+          Chỉ quyết toán đơn online đã hoàn tất, đã thanh toán, chưa quyết toán và không có yêu cầu
+          hoàn tiền đang mở hoặc đã được duyệt. Đơn tiền mặt do thợ thu trực tiếp.
         </p>
       </div>
 
-      <p className="mb-6 flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+      <p className="mb-6 flex items-start gap-2 rounded-xl border border-border bg-muted/50 p-4 text-sm leading-relaxed text-foreground">
         <ShieldAlert className="mt-0.5 size-5 shrink-0" />
         <span>
-          Quyết toán là <strong>ghi nhận mô phỏng</strong>: không gọi PayOS Payout và không có tiền
-          nào được chuyển cho thợ.
+          <strong>Chỉ ghi nhận mô phỏng.</strong> Hệ thống không chuyển tiền thật cho thợ.
         </span>
       </p>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { AddressAutocomplete } from "@/components/map/address-autocomplete";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCurrentUser, useRefreshAuthSession } from "@/hooks/use-auth";
@@ -21,10 +22,8 @@ import {
 } from "./register-services-fields";
 import {
   AlertCircle,
-  BadgeCheck,
   CheckCircle2,
   ChevronRight,
-  Clock,
   Edit3,
   FileCheck2,
   FileText,
@@ -34,7 +33,6 @@ import {
   Trash2,
   Upload,
   User,
-  XCircle,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -259,7 +257,7 @@ export function PartnerRegisterView() {
     }
 
     if (!displayName.trim()) {
-      toast.error("Vui lòng nhập tên hiển thị Nhà cung cấp");
+      toast.error("Vui lòng nhập tên hiển thị");
       return;
     }
 
@@ -402,13 +400,7 @@ export function PartnerRegisterView() {
           <ChevronRight className="h-3.5 w-3.5" />
           <span className="font-medium text-foreground">Hồ sơ đối tác</span>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Đăng Ký Nhà Cung Cấp
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Cung cấp thông tin chuyên môn, tài liệu xác minh danh tính và thiết lập
-          vùng nhận dịch vụ.
-        </p>
+        <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">Đăng ký làm thợ</h1>
       </div>
 
       {/* ========================================================================= */}
@@ -418,25 +410,13 @@ export function PartnerRegisterView() {
         <div className="space-y-6">
           <div className="rounded-2xl border border-amber-200 bg-card p-6 shadow-sm sm:p-8">
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
-                <Clock className="h-7 w-7 animate-pulse" />
-              </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold text-foreground">
-                    Hồ sơ đăng ký đang chờ Admin xét duyệt
-                  </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
-                    <span className="h-1.5 w-1.5 animate-ping rounded-full bg-amber-500" />
-                    Đang chờ duyệt
-                  </span>
+                  <h2 className="text-lg font-semibold">Hồ sơ đăng ký</h2>
+                  <StatusLabel tone="attention">Chờ duyệt</StatusLabel>
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  Hồ sơ của bạn đã được tiếp nhận vào hàng đợi kiểm duyệt của Ban
-                  Quản trị Servigo. Quá trình thẩm định thông tin và tài liệu thường
-                  diễn ra trong vòng{" "}
-                  <strong className="text-foreground">24 – 48 giờ làm việc</strong>.
-                  Bạn sẽ nhận được thông báo ngay khi hồ sơ được phê duyệt.
+                  Thời gian xét duyệt thường từ 24 đến 48 giờ làm việc. Bạn sẽ nhận thông báo khi hồ sơ được duyệt.
                 </p>
               </div>
             </div>
@@ -444,15 +424,15 @@ export function PartnerRegisterView() {
             {/* Summary card */}
             <div className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Tên hiển thị Nhà cung cấp
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Tên hiển thị
                 </span>
                 <p className="mt-1 font-semibold text-foreground">
                   {profile?.displayName || "Chưa cập nhật"}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Số điện thoại nhận việc
                 </span>
                 <p className="mt-1 font-semibold tabular-nums text-foreground">
@@ -460,7 +440,7 @@ export function PartnerRegisterView() {
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Kinh nghiệm làm việc
                 </span>
                 <p className="mt-1 font-semibold text-foreground">
@@ -468,7 +448,7 @@ export function PartnerRegisterView() {
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Vùng phục vụ ban đầu
                 </span>
                 <p className="mt-1 font-semibold text-foreground">
@@ -479,7 +459,7 @@ export function PartnerRegisterView() {
 
             {/* 4 KYC documents status */}
             <div className="mt-6">
-              <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
                 Tài liệu đang chờ thẩm định (4/4 tài liệu)
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -497,17 +477,15 @@ export function PartnerRegisterView() {
                 ].map((doc, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between rounded-xl border border-border bg-card p-3 shadow-2xs"
+                    className="flex items-center justify-between rounded-xl border border-border bg-card p-3"
                   >
                     <div className="flex items-center gap-2.5">
-                      <FileCheck2 className="h-5 w-5 text-primary" />
+                      <FileCheck2 className="h-5 w-5 text-muted-foreground" />
                       <span className="text-sm font-medium text-foreground">
                         {doc.title}
                       </span>
                     </div>
-                    <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                      Chờ duyệt
-                    </span>
+                    <StatusLabel tone="attention">Chờ duyệt</StatusLabel>
                   </div>
                 ))}
               </div>
@@ -549,29 +527,17 @@ export function PartnerRegisterView() {
         <div className="space-y-6">
           <div className="rounded-2xl border border-destructive/30 bg-card p-6 shadow-sm sm:p-8">
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10 text-destructive">
-                <XCircle className="h-7 w-7" />
-              </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold text-foreground">
-                    Hồ sơ đăng ký Nhà cung cấp đã bị từ chối
-                  </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
-                    Bị từ chối
-                  </span>
+                  <h2 className="text-lg font-semibold">Hồ sơ đăng ký</h2>
+                  <StatusLabel>Đã từ chối</StatusLabel>
                 </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  Ban Quản trị Servigo đã xem xét hồ sơ của bạn nhưng chưa thể phê
-                  duyệt do một số thông tin hoặc tài liệu chưa đạt yêu cầu theo quy
-                  chuẩn.
-                </p>
               </div>
             </div>
 
             {/* Admin rejection reason */}
-            <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:p-5">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-destructive">
+            <div className="mt-6 rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
+              <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-destructive">
                 <AlertCircle className="h-4 w-4" />
                 <span>Lý do từ chối từ Ban Quản trị:</span>
               </div>
@@ -679,16 +645,7 @@ export function PartnerRegisterView() {
       {/* ========================================================================= */}
       {showApprovedView && (
         <div className="rounded-2xl border border-emerald-200 bg-card p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-            <BadgeCheck className="h-8 w-8" />
-          </div>
-          <h2 className="mt-4 text-2xl font-bold text-foreground">
-            Chúc mừng! Bạn đã là Nhà cung cấp chính thức
-          </h2>
-          <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground leading-relaxed">
-            Hồ sơ đối tác của bạn đã được Ban Quản trị phê duyệt. Tài khoản của bạn
-            hiện đã được cấp quyền Nhà cung cấp trên sàn Servigo.
-          </p>
+          <StatusLabel tone="success" className="text-base font-semibold">Đã duyệt hồ sơ thợ</StatusLabel>
           <div className="mt-6 flex justify-center gap-4">
             <Link
               href="/account"
@@ -712,27 +669,24 @@ export function PartnerRegisterView() {
       {!showPendingView && !showRejectedView && !showApprovedView && (
         <div className="space-y-8">
           {/* Linked Customer Account Banner */}
-          <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:p-6">
+          <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <Avatar className="h-14 w-14 border-2 border-primary/30 shadow-2xs">
+                <Avatar className="h-14 w-14 border-2 border-primary/30">
                   {user?.image && (
                     <AvatarImage
                       src={user.image}
                       alt={user.name}
                     />
                   )}
-                  <AvatarFallback className="bg-primary/10 text-lg font-bold text-primary">
+                  <AvatarFallback className="bg-muted text-lg font-semibold text-foreground">
                     {user?.name ? user.name[0].toUpperCase() : "K"}
                   </AvatarFallback>
                 </Avatar>
-                <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] text-white ring-2 ring-white">
-                  <User className="h-3 w-3" />
-                </span>
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-base font-bold text-foreground">
+                  <span className="text-base font-semibold text-foreground">
                     {user?.name || "Khách hàng"}
                   </span>
                   <span className="text-xs text-muted-foreground">
@@ -740,12 +694,7 @@ export function PartnerRegisterView() {
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Hồ sơ Nhà cung cấp sẽ được liên kết trực tiếp với tài khoản này.
-                  Sau khi Admin thẩm định và phê duyệt, vai trò sẽ được nâng thành{" "}
-                  <strong className="text-primary font-semibold">
-                    Nhà cung cấp
-                  </strong>
-                  .
+                  Khi hồ sơ được duyệt, tài khoản này sẽ có quyền nhận việc.
                 </p>
               </div>
             </div>
@@ -758,23 +707,19 @@ export function PartnerRegisterView() {
             {/* ------------------------------------------------------------- */}
             {/* SECTION 1: THÔNG TIN NHÀ CUNG CẤP                             */}
             {/* ------------------------------------------------------------- */}
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-              <div className="mb-6 flex items-center justify-between border-b border-border pb-5">
+            <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-semibold">
                     1
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-foreground">
-                      Thông Tin Nhà Cung Cấp
+                    <h2 className="text-lg font-semibold text-foreground">
+                      Thông tin thợ
                     </h2>
-                    <p className="text-xs text-muted-foreground">
-                      Tên thương hiệu hoạt động, kinh nghiệm làm việc và ngành nghề
-                      chính
-                    </p>
                   </div>
                 </div>
-                <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                <span className="text-xs font-medium text-muted-foreground">
                   Bắt buộc
                 </span>
               </div>
@@ -782,8 +727,8 @@ export function PartnerRegisterView() {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-foreground">
-                      Tên hiển thị Nhà cung cấp{" "}
+                    <label className="mb-2 block text-xs font-semibold text-foreground">
+                      Tên hiển thị{" "}
                       <span className="text-destructive">*</span>
                     </label>
                     <input
@@ -801,7 +746,7 @@ export function PartnerRegisterView() {
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="mb-2 block text-xs font-semibold text-foreground">
                       Số điện thoại nhận việc{" "}
                       <span className="text-destructive">*</span>
                     </label>
@@ -828,7 +773,7 @@ export function PartnerRegisterView() {
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="mb-2 block text-xs font-semibold text-foreground">
                       Số năm kinh nghiệm <span className="text-destructive">*</span>
                     </label>
                     <input
@@ -851,7 +796,7 @@ export function PartnerRegisterView() {
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label className="mb-2 block text-xs font-semibold text-foreground">
                       Ngành nghề dịch vụ chính{" "}
                       <span className="text-destructive">*</span>
                     </label>
@@ -886,7 +831,7 @@ export function PartnerRegisterView() {
                 />
 
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-foreground">
+                  <label className="mb-2 block text-xs font-semibold text-foreground">
                     Giới thiệu tay nghề &amp; Kinh nghiệm làm việc
                   </label>
                   <textarea
@@ -903,30 +848,24 @@ export function PartnerRegisterView() {
             {/* ------------------------------------------------------------- */}
             {/* SECTION 2: TÀI LIỆU XÁC MINH KYC                             */}
             {/* ------------------------------------------------------------- */}
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-              <div className="mb-6 flex items-center justify-between border-b border-border pb-5">
+            <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-semibold">
                     2
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-foreground">
-                      Tài Liệu Xác Minh (KYC)
+                    <h2 className="text-lg font-semibold text-foreground">
+                      Tài liệu xác minh
                     </h2>
                     <p className="text-xs text-muted-foreground">
                       Tải lên tệp ảnh hoặc PDF rõ nét, dung lượng tối đa 2MB mỗi tệp
                     </p>
                   </div>
                 </div>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold border ${
-                    uploadedCount === 4
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-primary/20 bg-primary/10 text-primary"
-                  }`}
-                >
-                  {uploadedCount} / 4 tài liệu đã chọn
-                </span>
+                <StatusLabel tone={uploadedCount === 4 ? "success" : "neutral"}>
+                  {uploadedCount}/4 tài liệu đã chọn
+                </StatusLabel>
               </div>
 
               <div className="space-y-4">
@@ -961,7 +900,7 @@ export function PartnerRegisterView() {
                     className="flex flex-col items-start justify-between gap-4 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center hover:border-primary/40 transition-colors"
                   >
                     <div className="flex items-start sm:items-center gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary overflow-hidden">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground overflow-hidden">
                         {item.doc?.url && item.doc.type?.startsWith("image/") ? (
                           <img
                             src={item.doc.url}
@@ -974,7 +913,7 @@ export function PartnerRegisterView() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-foreground">
+                          <span className="text-xs font-semibold text-foreground">
                             {item.title}
                           </span>
                           <span className="text-destructive font-bold">*</span>
@@ -1013,7 +952,7 @@ export function PartnerRegisterView() {
                           <Trash2 className="h-4 w-4" />
                         </button>
                       )}
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors shadow-2xs">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors">
                         <Upload className="h-3.5 w-3.5 text-primary" />
                         <span>{item.doc ? "Chọn tệp khác" : "Chọn tệp"}</span>
                         <input
@@ -1036,22 +975,22 @@ export function PartnerRegisterView() {
             {/* ------------------------------------------------------------- */}
             {/* SECTION 3: THIẾT LẬP KHU VỰC PHỤC VỤ (LEAFLET MAP)            */}
             {/* ------------------------------------------------------------- */}
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-              <div className="mb-6 flex items-center justify-between border-b border-border pb-5">
+            <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-semibold">
                     3
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-foreground">
-                      Thiết Lập Khu Vực Phục Vụ
+                    <h2 className="text-lg font-semibold text-foreground">
+                      Vùng phục vụ
                     </h2>
                     <p className="text-xs text-muted-foreground">
                       Cấu hình tọa độ tâm và bán kính hoạt động từ 2.0 km đến 20.0 km
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                <span className="text-xs font-medium text-muted-foreground">
                   Leaflet Map
                 </span>
               </div>
@@ -1061,7 +1000,7 @@ export function PartnerRegisterView() {
                 <div>
                   <label
                     htmlFor="service-area-center-search"
-                    className="mb-1 block text-xs font-semibold text-muted-foreground uppercase"
+                    className="mb-1 block text-xs font-semibold text-muted-foreground"
                   >
                     Tìm địa chỉ trung tâm phục vụ
                   </label>
@@ -1076,7 +1015,7 @@ export function PartnerRegisterView() {
                 </div>
 
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <MapPin className="h-4 w-4 text-primary" />
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
                   <span>
                     Bấm trên bản đồ, kéo marker, hoặc bấm nút định vị ở góc bản đồ để
                     thay đổi tọa độ tâm
@@ -1099,7 +1038,7 @@ export function PartnerRegisterView() {
               <div className="rounded-xl border border-border bg-muted/30 p-5 space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-muted-foreground uppercase">
+                    <label className="mb-1 block text-xs font-semibold text-muted-foreground">
                       Ghi chú / Tên gợi nhớ vùng{" "}
                       <span className="text-destructive">*</span>
                     </label>
@@ -1113,8 +1052,8 @@ export function PartnerRegisterView() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-muted-foreground uppercase">
-                      Tọa độ Vĩ độ (Latitude){" "}
+                    <label className="mb-1 block text-xs font-semibold text-muted-foreground">
+                      Vĩ độ{" "}
                       <span className="text-destructive">*</span>
                     </label>
                     <input
@@ -1126,8 +1065,8 @@ export function PartnerRegisterView() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-muted-foreground uppercase">
-                      Tọa độ Kinh độ (Longitude){" "}
+                    <label className="mb-1 block text-xs font-semibold text-muted-foreground">
+                      Kinh độ{" "}
                       <span className="text-destructive">*</span>
                     </label>
                     <input
@@ -1143,7 +1082,7 @@ export function PartnerRegisterView() {
                 {/* Radius Slider */}
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <span className="text-xs font-semibold text-foreground">
                       Bán kính phục vụ:{" "}
                       <span className="font-mono text-primary font-bold text-sm">
                         {radiusKm.toFixed(1)} km
@@ -1192,8 +1131,8 @@ export function PartnerRegisterView() {
               {/* Haversine distance test tool - Đã bỏ badge POST /provider/service-areas/check */}
               <div className="mt-6 rounded-xl border border-border bg-muted/40 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center gap-2">
-                  <MapPin className="h-5 w-5 text-primary" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  <MapPin className="h-5 w-5 text-muted-foreground" />
+                  <span className="text-xs font-semibold text-foreground">
                     Kiểm tra địa chỉ khách hàng nằm trong vùng phục vụ (Haversine
                     Formula)
                   </span>
@@ -1213,7 +1152,7 @@ export function PartnerRegisterView() {
                         "Vị trí 1: Nguyễn Thị Minh Khai, Q.1 (~1.1 km)",
                       )
                     }
-                    className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary shadow-2xs transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary transition-colors cursor-pointer"
                   >
                     <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     <span>Vị trí 1: Quận 1 (~1.1 km - Hợp lệ)</span>
@@ -1228,7 +1167,7 @@ export function PartnerRegisterView() {
                         "Vị trí 2: Thị trấn Hóc Môn (~16.8 km)",
                       )
                     }
-                    className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-destructive shadow-2xs transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-destructive transition-colors cursor-pointer"
                   >
                     <span className="h-2 w-2 rounded-full bg-destructive" />
                     <span>Vị trí 2: Hóc Môn (~16.8 km - Ngoài vùng)</span>
@@ -1236,21 +1175,18 @@ export function PartnerRegisterView() {
                 </div>
 
                 {checkResult.tested && (
-                  <div
-                    className={`mt-2 rounded-lg p-3 text-xs leading-relaxed border ${
-                      checkResult.eligible
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                        : "border-destructive/30 bg-destructive/10 text-destructive"
-                    }`}
+                  <StatusLabel
+                    tone={checkResult.eligible ? "success" : "error"}
+                    className="mt-2 text-sm"
                   >
                     {checkResult.message}
-                  </div>
+                  </StatusLabel>
                 )}
               </div>
             </section>
 
             {/* Terms commitment */}
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-2xs">
+            <div className="rounded-xl border border-border bg-card p-5">
               <label className="flex items-start gap-3.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -1263,7 +1199,7 @@ export function PartnerRegisterView() {
                     Cam kết tính chính xác của hồ sơ:
                   </span>{" "}
                   Tôi xác nhận các thông tin và tài liệu cung cấp ở trên là chính
-                  xác, đồng thời đồng ý tuân thủ quy định dành cho Nhà cung cấp trên
+                  xác, đồng thời đồng ý tuân thủ quy định dành cho Thợ trên
                   nền tảng Servigo.
                 </div>
               </label>
@@ -1274,7 +1210,7 @@ export function PartnerRegisterView() {
               <button
                 type="submit"
                 disabled={isUploadingDocs || registerMutation.isPending}
-                className="inline-flex min-w-[320px] items-center justify-center gap-2 rounded-xl bg-primary px-8 py-3.5 text-base font-bold text-primary-foreground shadow-md hover:bg-primary/90 hover:shadow-lg transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                className="inline-flex w-full sm:w-auto sm:min-w-80 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-base font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isUploadingDocs ? (
                   <>
@@ -1289,7 +1225,7 @@ export function PartnerRegisterView() {
                 ) : (
                   <>
                     <Send className="h-5 w-5" />
-                    <span>Gửi hồ sơ đăng ký Nhà cung cấp</span>
+                    <span>Gửi hồ sơ đăng ký</span>
                   </>
                 )}
               </button>

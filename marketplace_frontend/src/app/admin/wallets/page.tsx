@@ -20,7 +20,7 @@ export default function AdminWalletPage() {
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-8">
       <header>
-        <h1 className="text-2xl font-bold">Đối soát ví Thợ</h1>
+        <h1 className="text-2xl font-semibold">Đối soát ví thợ</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Tổng hợp từ khi vận hành. Hoa hồng thực thu đã trừ hoàn phí, loại trừ dư nợ và tiền đang
           giữ.
@@ -38,12 +38,12 @@ export default function AdminWalletPage() {
           ).map(([label, value]) => (
             <div className="space-y-1 rounded-xl border bg-card p-4" key={label}>
               <p className="text-sm text-muted-foreground">{label}</p>
-              <p className="text-xl font-semibold tabular-nums">{formatVnd(value)}</p>
+              <p className="text-xl font-semibold tabular-nums wrap-anywhere">{formatVnd(value)}</p>
             </div>
           ))}
         </div>
       )}
-      <div className="grid items-start gap-4 xl:grid-cols-[280px_1fr]">
+      <div className="grid items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <section className="space-y-3 rounded-xl border bg-card p-4">
           <Input
             aria-label="Tìm Thợ hoặc mã đơn"
@@ -74,7 +74,7 @@ export default function AdminWalletPage() {
                 type="button"
                 aria-pressed={active?.id === p.id}
                 onClick={() => select(p.id)}
-                className="block w-full rounded-lg border border-transparent p-3 text-left text-sm hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5"
+                className="block w-full rounded-lg border border-transparent p-3 text-left text-sm hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-muted"
               >
                 <strong>{p.name}</strong>
                 <p className="mt-1 text-xs text-muted-foreground">

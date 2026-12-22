@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,6 @@ import {
   ArrowLeft,
   CalendarClock,
   Camera,
-  CheckCircle2,
   Loader2,
   MapPin,
   Plus,
@@ -72,7 +72,7 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
         <div className="rounded-2xl border border-destructive/30 bg-card p-8 text-center space-y-4">
           <AlertCircle className="mx-auto size-10 text-destructive" />
           <div className="space-y-1">
-            <h1 className="text-lg font-bold text-foreground">
+            <h1 className="text-lg font-semibold text-foreground">
               Không tải được thông tin đơn đặt lịch
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -107,13 +107,13 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
   if (booking.status !== "IN_PROGRESS") {
     return (
       <div className="max-w-3xl w-full mx-auto px-4 sm:px-8 py-12">
-        <div className="rounded-2xl border border-border bg-card p-8 text-center space-y-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
           <AlertCircle className="mx-auto size-10 text-warning" />
           <div className="space-y-1">
             <div className="flex justify-center">
               <BookingStatusBadge status={booking.status} />
             </div>
-            <h1 className="text-lg font-bold text-foreground">
+            <h1 className="text-lg font-semibold text-foreground">
               Đơn #{booking.bookingCode} hiện không ở trạng thái Đang thực hiện
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -352,7 +352,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
           Quay lại danh sách nghiệm thu
         </Link>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="font-display text-xl sm:text-3xl font-semibold text-foreground">
             Biên bản nghiệm thu #{booking.bookingCode}
           </h1>
           <BookingStatusBadge status={booking.status} />
@@ -360,7 +360,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </div>
 
       {/* Tóm tắt thông tin đơn & giá niêm yết */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <h2 className="text-lg font-semibold text-foreground">
@@ -387,13 +387,13 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             </p>
           </div>
 
-          <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left sm:text-right space-y-1">
+          <div className="text-left sm:text-right space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
               {extraMaterialsTotal > 0
                 ? "Tổng tiền đơn sau khi cộng vật tư"
                 : "Tổng tiền đơn hàng"}
             </p>
-            <p className="text-2xl font-bold text-primary tabular-nums">
+            <p className="text-2xl font-semibold text-foreground tabular-nums">
               {formatVnd(projectedTotal)}
             </p>
             {extraMaterialsTotal > 0 && (
@@ -409,7 +409,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
 
         {initialPhotos.length > 0 && (
           <div className="border-t border-border pt-4 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-semibold text-muted-foreground">
               Ảnh hiện trạng ban đầu khách hàng đã gửi
             </p>
             <div className="flex flex-wrap gap-3">
@@ -437,7 +437,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       {/* 2 vùng upload ảnh Before / After */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <PhotoUploadSideCard
-          title="Ảnh TRƯỚC KHI SỬA (Before)"
+          title="Ảnh trước khi sửa"
           subtitle="Chụp rõ tình trạng thiết bị/vị trí hỏng trước khi thao tác"
           badgeCount={beforePhotos.length}
           photos={beforePhotos}
@@ -450,7 +450,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         />
 
         <PhotoUploadSideCard
-          title="Ảnh SAU KHI SỬA (After)"
+          title="Ảnh sau khi sửa"
           subtitle="Chụp rõ kết quả đã hoàn thiện, sạch sẽ và vận hành ổn định"
           badgeCount={afterPhotos.length}
           photos={afterPhotos}
@@ -464,7 +464,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </div>
 
       {/* Thông số kiểm tra kỹ thuật */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-foreground">
@@ -556,7 +556,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </section>
 
       {/* Vật tư phát sinh */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-foreground">
@@ -584,7 +584,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
 
         <div
           role="note"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+          className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 p-3.5 text-xs text-foreground"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
@@ -750,7 +750,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
               <span className="font-medium text-muted-foreground">
                 Tổng vật tư phát sinh
               </span>
-              <span className="font-bold text-primary tabular-nums">
+              <span className="font-bold text-foreground tabular-nums">
                 +{formatVnd(extraMaterialsTotal)}
               </span>
             </div>
@@ -759,7 +759,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </section>
 
       {/* Ghi chú bàn giao & Nút gửi */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
         <div className="space-y-2">
           <Label htmlFor="inspection-field-note">
             Ghi chú bàn giao &amp; hướng dẫn bảo dưỡng (tùy chọn)
@@ -778,14 +778,13 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">
             {beforePhotos.length >= 1 && afterPhotos.length >= 1 ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                <CheckCircle2 className="size-4" />
-                Đã đủ ảnh Trước ({beforePhotos.length}) &amp; Sau ({afterPhotos.length}) để gửi nghiệm thu
-              </span>
+              <StatusLabel tone="success">
+                Đủ ảnh trước ({beforePhotos.length}) và sau ({afterPhotos.length})
+              </StatusLabel>
             ) : (
-              <span>
-                Bắt buộc tải ít nhất 1 ảnh TRƯỚC và 1 ảnh SAU khi sửa để gửi cho khách hàng.
-              </span>
+              <StatusLabel tone="attention">
+                Cần ít nhất một ảnh trước và một ảnh sau khi sửa.
+              </StatusLabel>
             )}
           </p>
 
@@ -803,7 +802,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             ) : (
               <>
                 <Send className="size-4" />
-                Gửi biên bản nghiệm thu cho Khách hàng
+                Gửi biên bản cho khách
               </>
             )}
           </Button>
@@ -833,16 +832,16 @@ function PhotoUploadSideCard({
   onRemove: (url: string) => void;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-foreground">{title}</h2>
+          <h2 className="text-base font-semibold text-foreground">{title}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
         </div>
         <span
           className={
             badgeCount >= 1
-              ? "rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary shrink-0"
+              ? "rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground shrink-0"
               : "rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 shrink-0"
           }
         >

@@ -48,7 +48,7 @@ export default function AdminLayout({
       exact: true,
     },
     {
-      label: "Duyệt nhà cung cấp",
+      label: "Duyệt hồ sơ thợ",
       href: "/admin/providers",
       icon: UserCheck,
       badge: pendingCount > 0 ? pendingCount : undefined,
@@ -74,7 +74,7 @@ export default function AdminLayout({
       badge: eligibleSettlements > 0 ? eligibleSettlements : undefined,
     },
     {
-      label: "Đối soát ví Thợ",
+      label: "Đối soát ví thợ",
       href: "/admin/wallets",
       icon: Wallet,
     },

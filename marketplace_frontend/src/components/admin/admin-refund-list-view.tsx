@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { PaymentModeBadge } from "@/components/booking/booking-payment-card";
 import { refundApprovedMessage } from "@/components/booking/refund-request-card";
@@ -56,9 +57,7 @@ const REFUND_STATUS_LABELS: Record<string, string> = {
 
 function LiveBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
-      PayOS thật
-    </span>
+    <StatusLabel tone="attention">PayOS thật</StatusLabel>
   );
 }
 
@@ -111,15 +110,7 @@ function ReviewDialog({
           </DialogDescription>
         </DialogHeader>
         {isApprove && refund && (
-          <p
-            className={cn(
-              "flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed",
-              refund.paymentMode === "DEMO"
-                ? "border-violet-300/70 bg-violet-50 text-violet-900 dark:border-violet-700/60 dark:bg-violet-950/30 dark:text-violet-200"
-                : "border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200",
-            )}
-          >
-            <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+          <p className="text-sm font-medium leading-relaxed">
             {refund.paymentMode === "DEMO"
               ? "Giao dịch DEMO: chấp thuận ghi nhận hoàn tiền mô phỏng, không có tiền thật."
               : "Giao dịch PayOS thật: chấp thuận chỉ là quyết định trong hệ thống. Không có tiền nào được chuyển qua ngân hàng hay PayOS; khoản thanh toán vẫn giữ trạng thái đã thu."}
@@ -178,7 +169,7 @@ function RefundCard({
   onReview: (decision: "approve" | "reject") => void;
 }) {
   return (
-    <li className="rounded-xl border border-border bg-card p-5 shadow-2xs space-y-3">
+    <li className="rounded-xl border border-border bg-card p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -195,7 +186,7 @@ function RefundCard({
             <LiveBadge />
           )}
         </div>
-        <span className="text-lg font-bold text-foreground">{formatVnd(refund.amount)}</span>
+        <span className="text-lg font-semibold text-foreground">{formatVnd(refund.amount)}</span>
       </div>
 
       <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
@@ -272,19 +263,10 @@ function RefundCard({
           </div>
         </div>
       ) : (
-        <div
-          className={cn(
-            "rounded-lg border p-3 text-xs leading-relaxed",
-            refund.status === "approved_simulated"
-              ? "border-emerald-300/70 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-              : "border-border bg-muted/50 text-foreground",
-          )}
-        >
-          <p className="font-semibold">
-            {refund.status === "approved_simulated"
-              ? refundApprovedMessage(refund)
-              : "Đã từ chối yêu cầu hoàn tiền."}
-          </p>
+        <div className="space-y-2 border-t border-border pt-3 text-sm wrap-anywhere">
+          <StatusLabel tone={refund.status === "approved_simulated" ? "success" : "neutral"}>
+            {refund.status === "approved_simulated" ? refundApprovedMessage(refund) : "Đã từ chối yêu cầu hoàn tiền"}
+          </StatusLabel>
           <p className="mt-1">
             {refund.reviewNote}
             {refund.reviewedByName ? ` — ${refund.reviewedByName}` : ""}
@@ -365,7 +347,7 @@ export function AdminRefundListView() {
   return (
     <main className="max-w-5xl w-full mx-auto px-4 sm:px-8 py-8">
       <div className="mb-6">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold text-foreground">
           Yêu cầu hoàn tiền
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -374,7 +356,7 @@ export function AdminRefundListView() {
         </p>
       </div>
 
-      <p className="mb-6 flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+      <p className="mb-6 flex items-start gap-2 rounded-xl border border-border bg-muted/50 p-4 text-sm leading-relaxed text-foreground">
         <ShieldAlert className="mt-0.5 size-5 shrink-0" />
         <span>
           Hoàn tiền là <strong>quy trình mô phỏng</strong>: hệ thống không gọi ngân hàng hay PayOS

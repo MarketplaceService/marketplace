@@ -1,5 +1,7 @@
 "use client";
 
+import { VerificationStatus } from "./verification-status";
+import { StatusLabel } from "@/components/ui/status-label";
 import { useCurrentUser } from "@/hooks/use-auth";
 import {
   useAdminApproveProvider,
@@ -9,11 +11,8 @@ import {
 import {
   AlertCircle,
   BadgeCheck,
-  Check,
-  CheckCircle2,
   FileCheck2,
   FileText,
-  Hourglass,
   Loader2,
   MapPin,
   RefreshCw,
@@ -79,7 +78,7 @@ export function PartnerApprovalDetailView({
       <div className="py-20 text-center text-muted-foreground space-y-3">
         <AlertCircle className="mx-auto h-10 w-10 text-amber-500" />
         <p className="text-sm font-semibold text-foreground">
-          Không tìm thấy hồ sơ nhà cung cấp
+          Không tìm thấy hồ sơ thợ
         </p>
         {isModal && onClose && (
           <button
@@ -176,14 +175,14 @@ export function PartnerApprovalDetailView({
   ];
 
   return (
-    <div className="w-full bg-card rounded-2xl flex flex-col overflow-hidden text-foreground">
+    <div className="w-full bg-card rounded-xl flex flex-col text-foreground wrap-anywhere">
       {/* ========================================================================= */}
       {/* 1. HEADER                                                                 */}
       {/* ========================================================================= */}
-      <div className="flex items-start justify-between border-b border-border bg-card px-6 py-5 gap-4">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary/20 bg-primary/10 text-primary font-bold text-lg shadow-2xs overflow-hidden">
+      <div className="flex items-start justify-between border-b border-border bg-card p-4 sm:px-6 sm:py-5 gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="relative shrink-0">
+            <div className="flex size-10 sm:size-14 items-center justify-center rounded-full bg-muted text-foreground font-semibold text-lg overflow-hidden">
               {profile.user?.image ? (
                 <img
                   src={profile.user.image}
@@ -194,56 +193,22 @@ export function PartnerApprovalDetailView({
                 profile.displayName ? profile.displayName[0].toUpperCase() : "P"
               )}
             </div>
-
-            {/* Status Pin Icon */}
-            <span
-              className={`absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full text-white ring-2 ring-card ${
-                isApproved
-                  ? "bg-emerald-600"
-                  : isRejected
-                  ? "bg-destructive"
-                  : "bg-amber-500"
-              }`}
-            >
-              {isApproved ? (
-                <Check className="h-3 w-3 stroke-[3]" />
-              ) : isRejected ? (
-                <X className="h-3 w-3 stroke-[3]" />
-              ) : (
-                <Hourglass className="h-2.5 w-2.5" />
-              )}
-            </span>
           </div>
 
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-xl font-bold text-foreground">
+              <h2 className="font-display text-xl font-semibold text-foreground">
                 {profile.displayName}
               </h2>
 
-              {/* Status Badge */}
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
-                  isApproved
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : isRejected
-                    ? "border-destructive/30 bg-destructive/10 text-destructive"
-                    : "border-amber-200 bg-amber-50 text-amber-800"
-                }`}
-              >
-                {isApproved
-                  ? "Đã duyệt"
-                  : isRejected
-                  ? "Đã từ chối"
-                  : "Chờ duyệt"}
-              </span>
+              <VerificationStatus status={profile.verificationStatus} />
             </div>
 
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>
                 Họ tên:{" "}
                 <strong className="text-foreground font-semibold">
-                  {profile.user?.name || "Kỹ thuật viên"}
+                  {profile.user?.name || "Thợ"}
                 </strong>
               </span>
               <span>•</span>
@@ -260,8 +225,8 @@ export function PartnerApprovalDetailView({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            title="Đóng modal"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            aria-label="Đóng hồ sơ"
           >
             <X className="h-5 w-5" />
           </button>
@@ -272,20 +237,20 @@ export function PartnerApprovalDetailView({
       {/* 2. BODY SCROLLABLE AREA                                                   */}
       {/* ========================================================================= */}
       <div
-        className={`p-6 space-y-6 bg-muted/20 ${
-          isModal ? "max-h-[calc(85vh-200px)] overflow-y-auto" : ""
+        className={`p-4 sm:p-6 space-y-4 bg-muted/20 ${
+          isModal ? "sm:max-h-[calc(92dvh-16rem)] sm:overflow-y-auto" : ""
         }`}
       >
         {/* PHẦN 1: THÔNG TIN HỒ SƠ & NGÀNH NGHỀ */}
-        <section className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            <User className="h-4 w-4 text-primary" />
+        <section className="rounded-xl border border-border bg-card p-5 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <User className="h-4 w-4 text-muted-foreground" />
             <span>Thông tin hồ sơ &amp; Ngành nghề đăng ký</span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-lg border border-border bg-muted/40 p-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 Số điện thoại nhận việc
               </span>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
@@ -293,7 +258,7 @@ export function PartnerApprovalDetailView({
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/40 p-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 Kinh nghiệm làm việc
               </span>
               <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -301,7 +266,7 @@ export function PartnerApprovalDetailView({
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/40 p-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 Ngành nghề chính
               </span>
               <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -311,8 +276,8 @@ export function PartnerApprovalDetailView({
           </div>
 
           {/* Các dịch vụ đăng ký */}
-          <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-sm">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+          <div className="rounded-lg border border-border bg-card p-3.5 text-sm">
+            <span className="text-xs font-semibold text-primary">
               Dịch vụ đăng ký ({registeredServices.length})
             </span>
             {registeredServices.length === 0 ? (
@@ -327,7 +292,7 @@ export function PartnerApprovalDetailView({
                     className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 py-2 first:pt-1 last:pb-0"
                   >
                     <p className="font-medium text-foreground">{item.title}</p>
-                    <p className="shrink-0 font-bold tabular-nums text-primary">
+                    <p className="shrink-0 font-semibold tabular-nums text-foreground">
                       {Number(item.basePrice).toLocaleString("vi-VN")} đ (
                       {PRICE_UNIT_LABELS[item.priceUnit] ?? item.priceUnit}) •{" "}
                       {item.durationMinutes} phút
@@ -340,7 +305,7 @@ export function PartnerApprovalDetailView({
 
           {/* Giới thiệu năng lực */}
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-semibold text-muted-foreground">
               Giới thiệu năng lực &amp; Kinh nghiệm
             </span>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground bg-muted/30 p-3 rounded-lg border border-border">
@@ -351,7 +316,7 @@ export function PartnerApprovalDetailView({
 
           {/* Banner Meta khi APPROVED */}
           {isApproved && (
-            <div className="p-3.5 rounded-lg text-xs bg-emerald-50 border border-emerald-200 text-emerald-950 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-lg text-xs bg-muted/50 border border-border text-foreground flex items-start gap-2.5">
               <BadgeCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <span>
@@ -365,8 +330,8 @@ export function PartnerApprovalDetailView({
                 </span>
                 <p className="mt-1 text-[11px] text-emerald-800">
                   Vai trò tài khoản:{" "}
-                  <code className="font-mono font-bold text-emerald-900 bg-emerald-100 px-1 py-0.5 rounded">
-                    Nhà cung cấp
+                  <code className="font-mono font-bold text-foreground bg-muted/50 px-1 py-0.5 rounded">
+                    Thợ
                   </code>
                   . Dịch vụ đăng ký đã được kích hoạt trên sàn.
                 </p>
@@ -396,13 +361,13 @@ export function PartnerApprovalDetailView({
         </section>
 
         {/* PHẦN 2: KHU VỰC PHỤC VỤ */}
-        <section className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-2xs">
+        <section className="rounded-xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              <MapPin className="h-4 w-4 text-primary" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <MapPin className="h-4 w-4 text-muted-foreground" />
               <span>Khu vực phục vụ đăng ký &amp; Bán kính hoạt động</span>
             </div>
-            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+            <span className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-semibold text-foreground">
               Bán kính: {serviceArea.radiusKm} km
             </span>
           </div>
@@ -417,7 +382,7 @@ export function PartnerApprovalDetailView({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
             <div className="rounded-lg border border-border bg-muted/40 p-2.5">
-              <span className="font-bold text-muted-foreground uppercase text-[10px]">
+              <span className="font-bold text-muted-foreground text-[10px]">
                 Ghi chú vùng
               </span>
               <p className="mt-0.5 font-semibold text-foreground">
@@ -425,7 +390,7 @@ export function PartnerApprovalDetailView({
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/40 p-2.5">
-              <span className="font-bold text-muted-foreground uppercase text-[10px]">
+              <span className="font-bold text-muted-foreground text-[10px]">
                 Tọa độ tâm
               </span>
               <p className="mt-0.5 font-mono text-foreground">
@@ -434,11 +399,11 @@ export function PartnerApprovalDetailView({
               </p>
             </div>
             <div className="rounded-lg border border-border bg-muted/40 p-2.5">
-              <span className="font-bold text-muted-foreground uppercase text-[10px]">
+              <span className="font-bold text-muted-foreground text-[10px]">
                 Trạng thái vùng
               </span>
               <p className="mt-0.5 font-semibold text-emerald-700 flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="h-2 w-2 rounded-full bg-success" />
                 <span>Đang hoạt động</span>
               </p>
             </div>
@@ -446,10 +411,10 @@ export function PartnerApprovalDetailView({
         </section>
 
         {/* PHẦN 3: 4 TÀI LIỆU XÁC MINH DANH TÍNH */}
-        <section className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-2xs">
+        <section className="rounded-xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              <FileCheck2 className="h-4 w-4 text-primary" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <FileCheck2 className="h-4 w-4 text-muted-foreground" />
               <span>Tài liệu xác minh danh tính (4 mục theo quy chuẩn)</span>
             </div>
             <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
@@ -471,35 +436,21 @@ export function PartnerApprovalDetailView({
               return (
                 <div
                   key={idx}
-                  className="rounded-xl border border-border bg-card p-3.5 space-y-3 hover:border-primary/50 transition-colors shadow-2xs flex flex-col justify-between"
+                  className="rounded-xl border border-border bg-card p-3.5 space-y-3 hover:border-primary/50 transition-colors flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-foreground truncate max-w-[200px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground wrap-anywhere">
                       {doc.title}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="rounded px-2 py-0.5 text-[10px] font-semibold bg-muted text-muted-foreground border border-border">
                         {doc.tag}
                       </span>
-                      <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold border ${
-                          !fileUrl
-                            ? "bg-muted text-muted-foreground border-border"
-                            : isApproved
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : isRejected
-                            ? "bg-destructive/10 text-destructive border-destructive/20"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                        }`}
-                      >
-                        {!fileUrl
-                          ? "Chưa nộp"
-                          : isApproved
-                          ? "Đã duyệt"
-                          : isRejected
-                          ? "Đã từ chối"
-                          : "Chờ duyệt"}
-                      </span>
+                      {fileUrl ? (
+                        <VerificationStatus status={profile.verificationStatus} />
+                      ) : (
+                        <StatusLabel tone="attention">Chưa nộp</StatusLabel>
+                      )}
                     </div>
                   </div>
 
@@ -557,7 +508,7 @@ export function PartnerApprovalDetailView({
           >
             <label
               htmlFor="reject-reason-input"
-              className="block text-xs font-bold text-destructive uppercase tracking-wider"
+              className="block text-xs font-semibold text-destructive"
             >
               Nhập lý do từ chối hồ sơ <span className="text-destructive">*</span>
             </label>
@@ -573,7 +524,7 @@ export function PartnerApprovalDetailView({
               <button
                 type="button"
                 onClick={() => handleToggleRejectBox(false)}
-                className="px-3.5 py-1.5 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-foreground bg-card transition shadow-2xs"
+                className="px-3.5 py-1.5 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-foreground bg-card transition"
               >
                 Hủy
               </button>
@@ -581,7 +532,7 @@ export function PartnerApprovalDetailView({
                 type="button"
                 disabled={rejectMutation.isPending || !rejectReason.trim()}
                 onClick={handleReject}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-destructive hover:bg-destructive/90 text-white text-xs font-bold transition shadow-xs disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-semibold transition disabled:opacity-50"
               >
                 {rejectMutation.isPending && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -596,40 +547,35 @@ export function PartnerApprovalDetailView({
       {/* ========================================================================= */}
       {/* 3. FOOTER ACTIONS                                                         */}
       {/* ========================================================================= */}
-      <div className="border-t border-border bg-card px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="border-t border-border bg-card p-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Left: Tên Admin */}
         <div className="text-xs text-muted-foreground">
-          <span>Thao tác bởi Quản trị viên: </span>
+          <span>Admin: </span>
           <strong className="text-foreground font-semibold">{adminName}</strong>
           <span className="text-muted-foreground"> ({adminCode})</span>
         </div>
 
         {/* Right: Actions Cluster */}
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
           {/* TRƯỜNG HỢP 1: PENDING (Chờ duyệt) */}
           {isPending && (
             <>
               <button
                 type="button"
                 onClick={() => handleToggleRejectBox(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-destructive/40 text-destructive hover:bg-destructive/10 text-xs font-bold transition shadow-2xs"
+                className="inline-flex min-h-11 shrink-0 justify-center items-center gap-1.5 px-3 py-2 rounded-lg border border-destructive/40 text-destructive hover:bg-destructive/10 text-xs font-semibold transition"
               >
-                <XCircle className="h-4 w-4" />
-                <span>Từ chối hồ sơ</span>
+                <span>Từ chối</span>
               </button>
 
               <button
                 type="button"
                 disabled={approveMutation.isPending}
                 onClick={handleApprove}
-                className="inline-flex items-center gap-2 px-6 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition shadow-sm disabled:opacity-50"
+                className="inline-flex min-h-11 flex-auto justify-center items-center gap-2 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition shadow-sm disabled:opacity-50"
               >
-                {approveMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
-                <span>Phê duyệt &amp; Cấp quyền Nhà cung cấp</span>
+                {approveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>Duyệt và cấp quyền thợ</span>
               </button>
             </>
           )}
@@ -641,7 +587,7 @@ export function PartnerApprovalDetailView({
                 type="button"
                 disabled={approveMutation.isPending}
                 onClick={handleApprove}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition shadow-sm disabled:opacity-50"
               >
                 {approveMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -655,7 +601,7 @@ export function PartnerApprovalDetailView({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground bg-card transition shadow-2xs"
+                  className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground bg-card transition"
                 >
                   Đóng
                 </button>
@@ -673,7 +619,7 @@ export function PartnerApprovalDetailView({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground bg-card transition shadow-2xs"
+                  className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground bg-card transition"
                 >
                   Đóng
                 </button>

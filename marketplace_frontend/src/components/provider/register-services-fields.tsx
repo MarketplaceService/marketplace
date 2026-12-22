@@ -78,8 +78,8 @@ export function RegisterServicesFields({
   return (
     <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
-          <Wrench className="h-4 w-4 text-primary" />
+        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <Wrench className="h-4 w-4 text-muted-foreground" />
           <span>Dịch vụ cung cấp khi được phê duyệt</span>
         </div>
         <span className="text-xs font-semibold tabular-nums text-muted-foreground">
@@ -99,7 +99,7 @@ export function RegisterServicesFields({
               className="rounded-lg border border-border bg-background/60 p-3"
             >
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-bold text-primary">Dịch vụ {number}</span>
+                <span className="text-xs font-semibold text-primary">Dịch vụ {number}</span>
                 {items.length > 1 && (
                   <button
                     type="button"
@@ -208,7 +208,7 @@ export function RegisterServicesFields({
           type="button"
           onClick={add}
           disabled={isFull}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/5 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:hover:bg-transparent"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3.5 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/5 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:hover:bg-transparent"
         >
           <Plus className="h-4 w-4" />
           Thêm dịch vụ

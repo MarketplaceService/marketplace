@@ -13,9 +13,9 @@ export function TravelFeeCard({ radiusKm }: { radiusKm: number }) {
   const feeAtRadius = calculateTravelFee(radiusKm);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-        <Truck className="size-5 text-primary" />
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+        <Truck className="size-5 text-muted-foreground" />
         Quy tắc tính phí di chuyển tự động
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -27,7 +27,7 @@ export function TravelFeeCard({ radiusKm }: { radiusKm: number }) {
       <ol className="mt-4 space-y-2 text-sm">
         <li className="rounded-lg border border-border p-3">
           <span className="flex items-center gap-2 text-foreground">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
               1
             </span>
             Khoảng cách từ {FREE_TRAVEL_KM}.0 km trở xuống
@@ -36,7 +36,7 @@ export function TravelFeeCard({ radiusKm }: { radiusKm: number }) {
         </li>
         <li className="rounded-lg border border-border p-3">
           <span className="flex items-center gap-2 text-foreground">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
               2
             </span>
             Từ km thứ {FREE_TRAVEL_KM + 1} trở đi (&gt; {FREE_TRAVEL_KM}.0 km)

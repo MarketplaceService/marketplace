@@ -6,11 +6,10 @@ import { DAY_NAMES } from "@/lib/vn-time";
 import {
   AlertCircle,
   BriefcaseBusiness,
-  CalendarRange,
   CheckCheck,
+  type LucideIcon,
   Sun,
   Sunset,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -59,39 +58,23 @@ interface WeeklyScheduleCardProps {
 }
 
 export function WeeklyScheduleCard({ rows, onChange, isEmpty }: WeeklyScheduleCardProps) {
-  const activeCount = rows.filter((row) => row.isActive).length;
-
   const updateRow = (dayOfWeek: number, patch: Partial<DayRow>) =>
     onChange(rows.map((row) => (row.dayOfWeek === dayOfWeek ? { ...row, ...patch } : row)));
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-            <CalendarRange className="size-5 text-primary" />
-            Lịch làm việc lặp lại hàng tuần
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Khung giờ mở nhận đặt lịch theo từng ngày trong tuần
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-          <span className="size-1.5 rounded-full bg-primary" />
-          {activeCount}/7 ngày đang nhận lịch
-        </span>
-      </div>
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <h2 className="text-lg font-semibold">Lịch hằng tuần</h2>
 
       {isEmpty && (
-        <p className="mt-4 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-sm text-muted-foreground">
+        <p className="mt-4 text-sm text-muted-foreground">
           Bạn chưa thiết lập lịch làm việc. Hãy chọn một mẫu ca hoặc bật từng ngày, rồi bấm lưu ở
           cuối trang.
         </p>
       )}
 
       <div className="mt-5">
-        <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Mẫu ca làm việc phổ biến
+        <p className="mb-2 text-xs font-semibold text-muted-foreground">
+          Mẫu ca làm việc
         </p>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((preset) => (

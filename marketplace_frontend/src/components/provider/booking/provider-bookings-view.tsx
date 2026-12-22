@@ -31,6 +31,7 @@ import {
   useRejectBooking,
   useStartBooking,
 } from "@/hooks/use-provider-bookings";
+import { formatBookingAddress } from "@/lib/booking-address";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -52,7 +53,6 @@ import {
   Play,
   RefreshCw,
   X,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -155,12 +155,7 @@ export function ProviderBookingsView() {
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-            Quản lý đơn đặt lịch
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Xác nhận đơn mới, bắt đầu thực hiện tại chỗ và theo dõi toàn bộ lịch hẹn của bạn.
-          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-foreground">Đơn đặt lịch</h1>
         </div>
 
         {!isReviewsTab && (
@@ -219,7 +214,7 @@ export function ProviderBookingsView() {
               className={cn(
                 "inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
                 isActive
-                  ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card text-foreground hover:bg-muted",
               )}
             >
@@ -250,7 +245,7 @@ export function ProviderBookingsView() {
           className={cn(
             "inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
             isReviewsTab
-              ? "border-primary bg-primary text-primary-foreground shadow-xs"
+              ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-card text-foreground hover:bg-muted",
           )}
         >
@@ -298,7 +293,7 @@ export function ProviderBookingsView() {
           {Array.from({ length: 3 }, (_, i) => (
             <div
               key={i}
-              className="h-44 animate-pulse rounded-2xl border border-border bg-card"
+              className="h-44 animate-pulse rounded-xl border border-border bg-card"
             />
           ))}
         </div>
@@ -340,11 +335,11 @@ export function ProviderBookingsView() {
             return (
               <article
                 key={booking.id}
-                className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4"
+                className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6 wrap-anywhere"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 grow basis-56 space-y-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <span className="font-mono text-xs font-semibold text-muted-foreground">
                         #{booking.bookingCode}
                       </span>
@@ -362,21 +357,21 @@ export function ProviderBookingsView() {
 
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-muted-foreground">Tổng tiền đơn</p>
-                    <p className="text-xl font-bold text-primary">
+                    <p className="text-xl font-semibold tabular-nums">
                       {formatVnd(booking.totalPrice)}
                     </p>
                     {booking.commissionBreakdown && (
-                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-0.5">
-                        Thu nhập dự kiến:{" "}
+                      <p className="mt-1 text-sm font-medium tabular-nums">
+                        Dự kiến nhận:{" "}
                         {formatVnd(booking.commissionBreakdown.estimatedNetIncome)}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <CodAvailability fee={booking.commissionBreakdown}/>
+                <CodAvailability fee={booking.commissionBreakdown} />
                 {booking.commissionBreakdown && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground tabular-nums">
                     <span>
                       Tiền công:{" "}
                       <strong className="text-foreground">
@@ -398,38 +393,31 @@ export function ProviderBookingsView() {
                         -{formatVnd(booking.commissionBreakdown.estimatedCommission)}
                       </strong>
                     </span>
-                    <span>
-                      Dự kiến nhận:{" "}
-                      <strong className="text-primary">
-                        {formatVnd(booking.commissionBreakdown.estimatedNetIncome)}
-                      </strong>
-                    </span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">Khách hàng</p>
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Khách</p>
                     <p className="font-semibold text-foreground">
                       {booking.customer.name}
                     </p>
-                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Phone className="size-3.5" />
                       {booking.addressSummary.phone}
                     </p>
                   </div>
 
-                  <div className="space-y-1 text-muted-foreground">
-                    <p className="flex items-center gap-2 font-medium text-foreground">
-                      <CalendarClock className="size-4 shrink-0 text-primary" />
+                  <div className="space-y-2 text-muted-foreground">
+                    <p className="flex items-center gap-2 font-medium text-foreground tabular-nums">
+                      <CalendarClock className="size-4 shrink-0 text-muted-foreground" />
                       {formatVnDateTime(booking.scheduledStartAt)}
                     </p>
-                    <p className="flex items-start gap-2 text-xs">
-                      <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                    <p className="flex items-start gap-2 leading-relaxed">
+                      <MapPin className="mt-1 size-4 shrink-0" />
                       <span>
-                        {booking.addressSummary.addressLine1},{" "}
-                        {booking.addressSummary.ward},{" "}
-                        {booking.addressSummary.city} ({booking.addressSummary.distanceKm} km)
+                        {formatBookingAddress(booking.addressSummary)}
+                        <span className="whitespace-nowrap"> · {booking.addressSummary.distanceKm} km</span>
                       </span>
                     </p>
                   </div>
@@ -452,7 +440,6 @@ export function ProviderBookingsView() {
                         onClick={() => openReasonModal("reject", booking)}
                         className="min-h-[44px]"
                       >
-                        <XCircle className="size-4" />
                         Từ chối
                       </Button>
                       <Button
@@ -480,7 +467,6 @@ export function ProviderBookingsView() {
                           onClick={() => openReasonModal("cancel", booking)}
                           className="min-h-[44px] text-destructive hover:text-destructive"
                         >
-                          <XCircle className="size-4" />
                           Hủy đơn
                         </Button>
                       )}

@@ -19,7 +19,6 @@ import {
   MessageSquare,
   Phone,
   Send,
-  ShieldCheck,
   ZoomIn,
 } from "lucide-react";
 import Link from "next/link";
@@ -235,10 +234,10 @@ export function ChatThreadPanel({
         )}
       >
         <div className="max-w-sm space-y-3">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-foreground">
             <MessageSquare className="size-7" />
           </div>
-          <h2 className="font-serif text-xl font-bold text-foreground">
+          <h2 className="font-serif text-xl font-semibold text-foreground">
             Trung tâm trao đổi Servigo
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -280,8 +279,8 @@ export function ChatThreadPanel({
       )}
     >
       {/* Header cuộc trò chuyện */}
-      <div className="z-20 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-4 shadow-xs sm:h-20 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="@container z-20 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-3 py-3 sm:px-6 sm:py-4">
+        <div className="flex min-w-0 grow basis-full items-center gap-2 @min-[38rem]:basis-0 @min-[38rem]:gap-3">
           <button
             type="button"
             onClick={onBackMobile}
@@ -292,7 +291,7 @@ export function ChatThreadPanel({
           </button>
 
           <div className="relative size-10 shrink-0 sm:size-12">
-            <Avatar className="size-10 rounded-xl ring-2 ring-primary/20 shadow-xs sm:size-12">
+            <Avatar className="size-10 rounded-xl ring-1 ring-border sm:size-12">
               {conversation.partner.avatarUrl && (
                 <AvatarImage
                   src={conversation.partner.avatarUrl}
@@ -300,7 +299,7 @@ export function ChatThreadPanel({
                   className="rounded-xl object-cover"
                 />
               )}
-              <AvatarFallback className="rounded-xl bg-primary/10 text-base font-bold text-primary">
+              <AvatarFallback className="rounded-xl bg-muted text-base font-semibold text-foreground">
                 {conversation.partner.displayName.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -317,28 +316,29 @@ export function ChatThreadPanel({
             />
           </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate font-serif text-base font-bold text-foreground sm:text-lg">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="truncate font-serif text-base font-semibold text-foreground sm:text-lg" title={conversation.partner.displayName}>
                 {conversation.partner.displayName}
               </h2>
               {conversation.partner.isVerified && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                  <BadgeCheck className="size-3.5" />
-                  <span>Đã xác minh</span>
+                <span title="Đã xác minh" className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <BadgeCheck className="size-4" />
+                  <span className="sr-only @min-[26rem]:not-sr-only">Đã xác minh</span>
                 </span>
               )}
             </div>
-            <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               {conversation.booking ? (
                 <>
                   <span className="font-mono font-medium text-foreground">
                     #{conversation.booking.bookingCode}
                   </span>
-                  <span>•</span>
-                  <span className="truncate">
-                    {conversation.booking.serviceTitle} (
-                    {formatVnd(conversation.booking.totalPrice)})
+                  <span className="flex min-w-0 flex-1 basis-full items-center gap-2 @min-[26rem]:basis-0">
+                    <span className="truncate" title={conversation.booking.serviceTitle}>
+                      {conversation.booking.serviceTitle}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{formatVnd(conversation.booking.totalPrice)}</span>
                   </span>
                 </>
               ) : (
@@ -351,12 +351,12 @@ export function ChatThreadPanel({
         </div>
 
         {/* Cụm thông tin liên hệ & chi tiết đơn đầu header */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 @min-[38rem]:w-auto">
           {partnerPhone ? (
             <button
               type="button"
               onClick={() => void handleCopyPartnerPhone()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition hover:border-primary/40 hover:bg-muted"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold transition-colors hover:bg-muted"
               title="Nhấn để sao chép số điện thoại"
             >
               <Phone className="size-3.5 shrink-0 text-primary" />
@@ -379,29 +379,12 @@ export function ChatThreadPanel({
           {orderDetailHref && (
             <Link
               href={orderDetailHref}
-              className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition hover:border-primary/40 hover:bg-muted"
+              className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold transition-colors hover:bg-muted"
             >
               <FileText className="size-4 text-muted-foreground" />
-              <span className="hidden sm:inline">Chi tiết đơn</span>
+              <span>Chi tiết đơn</span>
             </Link>
           )}
-        </div>
-      </div>
-
-      {/* Banner Bảo vệ giao dịch Servigo */}
-      <div className="flex shrink-0 items-center justify-between border-b border-primary/20 bg-primary/10 px-4 py-2 text-xs text-primary sm:px-6">
-        <div className="flex items-center gap-2 truncate">
-          <ShieldCheck className="size-4 shrink-0 text-primary" />
-          <span className="truncate">
-            <strong className="font-semibold">Bảo vệ giao dịch Servigo:</strong>{" "}
-            Đơn hàng thanh toán đảm bảo và lưu trữ tiến trình nghiệm thu tự động.
-          </span>
-        </div>
-        <div className="hidden shrink-0 items-center gap-2 text-[11px] text-muted-foreground sm:flex">
-          <span>Mã bảo mật:</span>
-          <span className="rounded border border-border bg-card px-2 py-0.5 font-mono font-semibold text-foreground">
-            #SV-SECURE
-          </span>
         </div>
       </div>
 
@@ -421,7 +404,7 @@ export function ChatThreadPanel({
               type="button"
               disabled={isFetchingMore}
               onClick={() => void handleLoadOlder()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-2xs transition hover:border-primary/40 hover:text-primary disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary disabled:opacity-60"
             >
               {isFetchingMore && <Loader2 className="size-3.5 animate-spin" />}
               <span>
@@ -467,7 +450,7 @@ export function ChatThreadPanel({
               <div key={msg.id} className="space-y-4">
                 {showDateDivider && currentDateKey && (
                   <div className="my-2 flex items-center justify-center">
-                    <div className="rounded-full border border-border bg-card px-3.5 py-1 text-xs font-medium text-muted-foreground shadow-2xs">
+                    <div className="rounded-full border border-border bg-card px-3.5 py-1 text-xs font-medium text-muted-foreground">
                       {formatDateSeparatorLabel(currentDateKey)}
                     </div>
                   </div>
@@ -475,15 +458,15 @@ export function ChatThreadPanel({
 
                 {msg.messageType === "SYSTEM" ? (
                   <div className="my-2 flex items-center justify-center">
-                    <div className="flex max-w-lg items-center gap-2 rounded-xl border border-border/80 bg-muted px-4 py-2 text-center text-xs font-medium text-muted-foreground shadow-2xs">
-                      <Info className="size-4 shrink-0 text-primary" />
+                    <div className="flex max-w-lg items-center gap-2 rounded-xl border border-border/80 bg-muted px-4 py-2 text-center text-xs font-medium text-muted-foreground">
+                      <Info className="size-4 shrink-0 text-muted-foreground" />
                       <span>{msg.content}</span>
                     </div>
                   </div>
                 ) : msg.messageType === "IMAGE" ? (
                   isMine ? (
                     <div className="flex flex-col items-end">
-                      <div className="max-w-md overflow-hidden rounded-2xl rounded-tr-xs border border-border bg-card p-2 shadow-xs">
+                      <div className="max-w-md overflow-hidden rounded-2xl rounded-tr-xs border border-border bg-card p-2">
                         <button
                           type="button"
                           onClick={() =>
@@ -522,7 +505,7 @@ export function ChatThreadPanel({
                     </div>
                   ) : (
                     <div className="flex max-w-2xl gap-3">
-                      <Avatar className="mt-1 size-8 shrink-0 shadow-2xs">
+                      <Avatar className="mt-1 size-8 shrink-0">
                         {(msg.senderAvatarUrl ||
                           conversation.partner.avatarUrl) && (
                           <AvatarImage
@@ -534,12 +517,12 @@ export function ChatThreadPanel({
                             alt={msg.senderName}
                           />
                         )}
-                        <AvatarFallback className="bg-primary/10 text-xs font-bold text-primary">
+                        <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
                           {msg.senderName.charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
-                        <div className="max-w-md overflow-hidden rounded-2xl rounded-tl-xs border border-border bg-card p-2 shadow-xs">
+                        <div className="max-w-md overflow-hidden rounded-2xl rounded-tl-xs border border-border bg-card p-2">
                           <div className="mb-1.5 px-1 text-xs font-semibold text-muted-foreground">
                             {msg.senderName}
                           </div>
@@ -573,7 +556,7 @@ export function ChatThreadPanel({
                   )
                 ) : isMine ? (
                   <div className="flex flex-col items-end">
-                    <div className="max-w-lg rounded-2xl rounded-tr-xs bg-primary p-3.5 text-sm leading-relaxed text-primary-foreground shadow-xs sm:p-4">
+                    <div className="max-w-lg rounded-2xl rounded-tr-xs bg-primary p-3.5 text-sm leading-relaxed text-primary-foreground sm:p-4">
                       <p className="whitespace-pre-wrap break-words">
                         {msg.content}
                       </p>
@@ -594,7 +577,7 @@ export function ChatThreadPanel({
                   </div>
                 ) : (
                   <div className="flex max-w-2xl gap-3">
-                    <Avatar className="mt-1 size-8 shrink-0 shadow-2xs">
+                    <Avatar className="mt-1 size-8 shrink-0">
                       {(msg.senderAvatarUrl ||
                         conversation.partner.avatarUrl) && (
                         <AvatarImage
@@ -606,12 +589,12 @@ export function ChatThreadPanel({
                           alt={msg.senderName}
                         />
                       )}
-                      <AvatarFallback className="bg-primary/10 text-xs font-bold text-primary">
+                      <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
                         {msg.senderName.charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <div className="rounded-2xl rounded-tl-xs border border-border bg-card p-3.5 text-sm leading-relaxed text-foreground shadow-xs sm:p-4">
+                      <div className="rounded-2xl rounded-tl-xs border border-border bg-card p-3.5 text-sm leading-relaxed text-foreground sm:p-4">
                         <div className="mb-1 text-xs font-semibold text-muted-foreground">
                           {msg.senderName}
                         </div>
@@ -635,7 +618,7 @@ export function ChatThreadPanel({
       <div className="z-20 flex shrink-0 flex-col gap-2 border-t border-border bg-card px-4 py-3 sm:px-6">
         {/* Gợi ý trả lời nhanh */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
             Gợi ý:
           </span>
           {quickReplies.map((reply) => (
@@ -701,7 +684,7 @@ export function ChatThreadPanel({
             disabled={!draft.trim() || isSending}
             onClick={handleSubmit}
             aria-label="Gửi tin nhắn"
-            className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs transition hover:bg-primary/90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:bg-primary/90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSending ? (
               <Loader2 className="size-4 animate-spin" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { WalletLedger } from "./wallet-ledger";
 import { PaymentStatusBadge } from "@/components/booking/booking-status-badge";
 import {
@@ -18,15 +19,7 @@ import { cn } from "@/lib/utils";
 import { formatVnDateTime, todayInVietnam } from "@/lib/vn-time";
 import { bookingServices } from "@/services/booking.services";
 import type { PaymentMethod } from "@/types/booking.types";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Download,
-  FileSpreadsheet,
-  Loader2,
-  RefreshCw,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Download, Loader2, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -68,8 +61,8 @@ export function ProviderWalletView() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          Ví &amp; Thu nhập
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">
+          Ví và thu nhập
         </h1>
         <Dialog>
           <DialogTrigger
@@ -82,13 +75,12 @@ export function ProviderWalletView() {
           >
             <Info /> Xem chính sách hoa hồng
             {policy?.upcomingPolicy && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                Sắp thay đổi · {policy.upcomingPolicy.rate}%
-              </span>
+              <StatusLabel tone="attention">Sắp thay đổi · {policy.upcomingPolicy.rate}%
+              </StatusLabel>
             )}
           </DialogTrigger>
           <DialogContent className="max-h-[85dvh] overflow-y-auto p-6 sm:max-w-md">
-            <DialogTitle className="pr-6 text-lg font-bold">Chính sách hoa hồng</DialogTitle>
+            <DialogTitle className="pr-6 text-lg font-semibold">Chính sách hoa hồng</DialogTitle>
             <DialogDescription>
               Tỷ lệ được chốt khi khách đặt đơn và áp dụng cho cả PayOS lẫn thanh toán trực tiếp
               trên đơn mới.
@@ -110,7 +102,7 @@ export function ProviderWalletView() {
                       >
                         <div className="flex items-center justify-between gap-3 font-semibold">
                           <h2>{item.isActive ? "Mức hiện hành" : "Mức sắp áp dụng"}</h2>
-                          <strong className="text-xl text-primary">{item.rate}%</strong>
+                          <strong className="text-xl tabular-nums">{item.rate}%</strong>
                         </div>
                         <p>Hiệu lực từ {formatVnDateTime(item.effectiveAt)}</p>
                         <p className="text-muted-foreground wrap-anywhere">
@@ -302,9 +294,9 @@ function IncomeStatistics() {
         </div>
       ) : (
         <>
-          <section className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+          <section className="space-y-2 rounded-xl border border-border bg-card p-5 sm:p-6">
             <h2 className="text-sm font-semibold">Thu nhập {label.toLowerCase()}</h2>
-            <p className="text-3xl font-bold tabular-nums text-primary">
+            <p className="text-3xl font-semibold tabular-nums wrap-anywhere">
               {formatVnd(data.summary.completedNetThisMonth)}
             </p>
             <p className="text-sm text-muted-foreground">
@@ -314,10 +306,10 @@ function IncomeStatistics() {
           </section>
 
           {/* Biểu đồ cột 6 tháng gần nhất (SVG/Tailwind thuần) */}
-          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xs space-y-4">
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold text-foreground">
+                <h2 className="text-lg font-semibold text-foreground">
                   Doanh thu trước hoa hồng trong 6 tháng gần nhất
                 </h2>
                 <p className="text-xs text-muted-foreground">
@@ -352,7 +344,7 @@ function IncomeStatistics() {
                         bar.revenue === 0
                           ? "bg-muted"
                           : isSelectedMonth
-                            ? "bg-primary shadow-xs"
+                            ? "bg-primary"
                             : "bg-primary/65 group-hover:bg-primary",
                       )}
                       style={{ height: `${heightPct}%` }}
@@ -388,10 +380,9 @@ function IncomeStatistics() {
           </section>
 
           {/* Bảng sao kê giao dịch */}
-          <section className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
+          <section className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-6">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="size-5 text-primary" />
                 <h2 className="text-base font-semibold text-foreground sm:text-lg">
                   Chi tiết thu nhập · {label}
                 </h2>
@@ -505,7 +496,7 @@ function IncomeStatistics() {
                             ? `-${formatVnd(tx.commissionAmount)} (${tx.commissionRate}%)`
                             : "0 đ"}
                         </td>
-                        <td className="@max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4 text-right font-bold text-primary whitespace-nowrap tabular-nums">
+                        <td className="@max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4 text-right font-semibold text-foreground whitespace-nowrap tabular-nums">
                           <span className="@min-[62rem]:hidden text-muted-foreground">
                             Thực nhận
                           </span>

@@ -15,7 +15,7 @@ export function AdminSecurityCard({ email }: { email: string }) {
   return (
     <section
       aria-labelledby="admin-security-heading"
-      className="rounded-xl border border-border bg-card p-6 shadow-2xs"
+      className="rounded-xl border border-border bg-card p-6"
     >
       <div className="mb-2 border-b border-border pb-4">
         <h2

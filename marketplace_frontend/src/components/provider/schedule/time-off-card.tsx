@@ -76,9 +76,9 @@ export function TimeOffCard() {
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-        <CalendarOff className="size-5 text-primary" />
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+        <CalendarOff className="size-5 text-muted-foreground" />
         Đăng ký lịch nghỉ đột xuất / Nghỉ phép
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">

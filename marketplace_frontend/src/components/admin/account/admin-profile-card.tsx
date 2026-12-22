@@ -10,7 +10,7 @@ export function AdminProfileCard({ profile }: { profile: UserProfile }) {
   return (
     <section
       aria-labelledby="admin-profile-heading"
-      className="min-w-0 rounded-xl border border-border bg-card p-6 shadow-2xs"
+      className="min-w-0 rounded-xl border border-border bg-card p-6"
     >
       <h2
         id="admin-profile-heading"
@@ -27,15 +27,15 @@ export function AdminProfileCard({ profile }: { profile: UserProfile }) {
               alt={profile.name}
             />
           )}
-          <AvatarFallback className="bg-primary text-3xl font-bold text-primary-foreground">
+          <AvatarFallback className="bg-primary text-3xl font-semibold text-primary-foreground">
             {profile.name.charAt(0).toUpperCase() || "A"}
           </AvatarFallback>
         </Avatar>
 
-        <p className="mt-4 max-w-full text-lg font-bold break-words text-foreground">
+        <p className="mt-4 max-w-full text-lg font-semibold break-words text-foreground">
           {profile.name}
         </p>
-        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
           <ShieldUser className="size-3.5" />
           {roleLabel(profile.role)}
         </span>
