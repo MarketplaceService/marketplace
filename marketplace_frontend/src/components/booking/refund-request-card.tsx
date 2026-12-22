@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +16,7 @@ import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingDetail, RefundRequest } from "@/types/booking.types";
-import { Clock, Loader2, ShieldAlert, Undo2, XCircle } from "lucide-react";
+import { Loader2, ShieldAlert, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 const REFUNDABLE_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
@@ -30,31 +31,28 @@ export function refundApprovedMessage(refund: Pick<RefundRequest, "paymentMode">
 function RefundStatusLine({ refund }: { refund: RefundRequest }) {
   if (refund.status === "requested") {
     return (
-      <p className="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-200">
-        <Clock className="mt-0.5 size-4 shrink-0" />
+      <StatusLabel tone="attention" className="text-sm wrap-anywhere">
         Đang chờ admin xét duyệt yêu cầu hoàn {formatVnd(refund.amount)}.
-      </p>
+      </StatusLabel>
     );
   }
   if (refund.status === "rejected") {
     return (
-      <p className="flex items-start gap-2 text-sm text-destructive">
-        <XCircle className="mt-0.5 size-4 shrink-0" />
+      <StatusLabel tone="neutral" className="text-sm wrap-anywhere">
         <span>
           Admin đã từ chối yêu cầu hoàn tiền
           {refund.reviewNote ? `: ${refund.reviewNote}` : "."}
         </span>
-      </p>
+      </StatusLabel>
     );
   }
   return (
-    <p className="flex items-start gap-2 text-sm text-emerald-900 dark:text-emerald-200">
-      <Undo2 className="mt-0.5 size-4 shrink-0" />
+    <StatusLabel tone="success" className="text-sm wrap-anywhere">
       <span>
         {refundApprovedMessage(refund)}
         {refund.reviewNote ? ` Ghi chú: ${refund.reviewNote}` : ""}
       </span>
-    </p>
+    </StatusLabel>
   );
 }
 
@@ -103,9 +101,9 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-3">
       <div className="flex items-center gap-2">
-        <Undo2 className="size-4 text-primary" />
+        <Undo2 className="size-4 text-muted-foreground" />
         <h2 className="text-base font-semibold text-foreground">Hoàn tiền</h2>
       </div>
 

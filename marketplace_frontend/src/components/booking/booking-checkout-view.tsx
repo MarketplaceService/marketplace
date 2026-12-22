@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { BookingPaymentMethodSlot } from "@/components/booking/booking-payment-method-slot";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,7 @@ export function BookingCheckoutView(props: BookingCheckoutViewProps) {
       <CheckoutNotice
         icon={<ShieldAlert className="mx-auto size-10 text-warning" />}
         title="Tài khoản quản trị không đặt lịch được"
-        description="Hãy dùng tài khoản khách hàng hoặc nhà cung cấp để đặt lịch dịch vụ."
+        description="Dùng tài khoản Khách hoặc Thợ để đặt lịch."
         href={`/providers/${props.providerId}`}
         actionLabel="Quay lại hồ sơ thợ"
       />
@@ -115,10 +116,10 @@ function CheckoutNotice({
 }) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-8">
-      <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-xs space-y-4">
+      <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
         {icon}
         <div className="space-y-1">
-          <h1 className="text-xl font-bold text-foreground">{title}</h1>
+          <h1 className="text-xl font-semibold text-foreground">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         <Link
@@ -204,14 +205,14 @@ function BookingCheckoutContent({
   if (!serviceId || !startAt) {
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-8">
-        <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-xs space-y-4">
+        <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
           <AlertCircle className="mx-auto size-10 text-warning" />
           <div className="space-y-1">
-            <h1 className="text-xl font-bold text-foreground">
+            <h1 className="text-xl font-semibold text-foreground">
               Thiếu thông tin dịch vụ hoặc khung giờ
             </h1>
             <p className="text-sm text-muted-foreground">
-              Vui lòng chọn lại dịch vụ và khung giờ trống trên hồ sơ của thợ trước khi đặt lịch.
+              Chọn lại dịch vụ và giờ trống trên hồ sơ thợ.
             </p>
           </div>
           <Link
@@ -320,8 +321,8 @@ function BookingCheckoutContent({
             <ArrowLeft className="size-4" />
             Đổi khung giờ hoặc dịch vụ
           </Link>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Xác nhận đặt lịch dịch vụ
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-foreground">
+            Xác nhận đặt lịch
           </h1>
         </div>
       </div>
@@ -330,7 +331,7 @@ function BookingCheckoutContent({
         {/* Cột trái: Thông tin đặt lịch, Địa chỉ & Ảnh hiện trạng */}
         <div className="space-y-6 lg:col-span-7">
           {/* 1. Thông tin Thợ & Khung giờ */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <h2 className="text-base font-semibold text-foreground">
               Thông tin lịch hẹn
             </h2>
@@ -343,9 +344,9 @@ function BookingCheckoutContent({
                   <Avatar className="size-12 border border-border shrink-0">
                     <AvatarImage
                       src={provider?.avatarUrl ?? undefined}
-                      alt={provider?.displayName ?? "Nhà cung cấp"}
+                      alt={provider?.displayName ?? "Thợ"}
                     />
-                    <AvatarFallback className="bg-primary/10 font-bold text-primary">
+                    <AvatarFallback className="bg-muted font-bold text-foreground">
                       {(provider?.displayName?.charAt(0) || "T").toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -375,7 +376,7 @@ function BookingCheckoutContent({
           </section>
 
           {/* 2. Địa chỉ phục vụ */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-foreground">
                 Địa chỉ thực hiện dịch vụ
@@ -455,7 +456,7 @@ function BookingCheckoutContent({
                               • {addr.phone}
                             </span>
                             {addr.isDefault && (
-                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                                 Mặc định
                               </span>
                             )}
@@ -478,37 +479,29 @@ function BookingCheckoutContent({
             )}
 
             {preview && effectiveAddressId && (
-              <div
-                className={cn(
-                  "rounded-xl border p-3.5 text-sm flex items-start gap-2.5",
-                  preview.inServiceArea
-                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
-                    : "border-destructive/40 bg-destructive/10 text-destructive",
-                )}
-              >
-                <MapPin className="mt-0.5 size-4 shrink-0" />
-                <div>
-                  <p className="font-semibold">
-                    Khoảng cách ước tính: {preview.pricing.distanceKm} km
-                    {preview.inServiceArea
-                      ? preview.pricing.isFreeShipping
-                        ? " — Miễn phí di chuyển"
-                        : ` — Phụ phí di chuyển ${formatVnd(preview.pricing.distanceFee)}`
-                      : " — Nằm ngoài vùng phục vụ của thợ"}
+              <div className="border-t border-border pt-4">
+                <StatusLabel
+                  tone={preview.inServiceArea ? "success" : "error"}
+                  className="text-sm font-semibold"
+                >
+                  Khoảng cách ước tính: {preview.pricing.distanceKm} km
+                  {preview.inServiceArea
+                    ? preview.pricing.isFreeShipping
+                      ? " — Miễn phí di chuyển"
+                      : ` — Phụ phí di chuyển ${formatVnd(preview.pricing.distanceFee)}`
+                    : " — Nằm ngoài vùng phục vụ của thợ"}
+                </StatusLabel>
+                {preview.provider.areaName && preview.provider.radiusKm && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Vùng phục vụ của thợ: {preview.provider.areaName} (bán kính {preview.provider.radiusKm} km)
                   </p>
-                  {preview.provider.areaName && preview.provider.radiusKm && (
-                    <p className="mt-0.5 text-xs opacity-80">
-                      Khu vực phục vụ của thợ: {preview.provider.areaName} (bán kính{" "}
-                      {preview.provider.radiusKm} km)
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
             )}
           </section>
 
           {/* 3. Ghi chú & Ảnh hiện trạng ban đầu */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <div>
               <h2 className="text-base font-semibold text-foreground">
                 Mô tả tình trạng &amp; ảnh hiện trạng ban đầu
@@ -596,14 +589,14 @@ function BookingCheckoutContent({
 
         {/* Cột phải: Bảng tính tổng tiền & Nút xác nhận */}
         <aside className="lg:col-span-5">
-          <div className="sticky top-20 rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
-            <h2 className="text-lg font-bold text-foreground">
+          <div className="sticky top-20 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-5">
+            <h2 className="text-lg font-semibold text-foreground">
               Tóm tắt chi phí dự kiến
             </h2>
 
             {!effectiveAddressId ? (
               <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                Hãy chọn hoặc thêm địa chỉ phục vụ ở cột bên trái để hệ thống tính tổng tiền chính xác.
+                Chọn hoặc thêm địa chỉ để tính tổng tiền.
               </p>
             ) : previewLoading ? (
               <div className="space-y-3">
@@ -634,7 +627,7 @@ function BookingCheckoutContent({
                 {!preview.canBook && preview.unavailableReason && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-sm text-destructive"
+                    className="flex items-start gap-2.5 border-t border-border pt-3 text-sm text-destructive"
                   >
                     <AlertCircle className="mt-0.5 size-4 shrink-0" />
                     <span>{preview.unavailableReason}</span>
@@ -688,10 +681,10 @@ function BookingCheckoutContent({
                   </div>
 
                   <div className="border-t border-border pt-3 flex items-baseline justify-between">
-                    <span className="text-base font-bold text-foreground">
+                    <span className="text-base font-semibold text-foreground">
                       Tổng tiền đơn
                     </span>
-                    <span className="text-2xl font-bold text-primary">
+                    <span className="text-2xl font-semibold text-foreground">
                       {formatVnd(preview.pricing.totalPrice)}
                     </span>
                   </div>
@@ -704,7 +697,7 @@ function BookingCheckoutContent({
                   </p>
                 )}
                 {preview.codAvailable === false && (
-                  <div role="status" className="space-y-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                  <div role="status" className="space-y-3 border-t border-border pt-4 text-sm text-foreground">
                     <p>
                       Thợ này hiện chưa hỗ trợ thanh toán trực tiếp cho đơn này.
                       Bạn có thể chọn PayOS hoặc đổi Thợ và chọn lại lịch.

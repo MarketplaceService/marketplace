@@ -40,6 +40,7 @@ import {
 } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
+import { formatBookingAddress } from "@/lib/booking-address";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingStatus } from "@/types/booking.types";
 import {
@@ -47,7 +48,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarClock,
-  CheckCircle2,
   ClipboardCheck,
   Clock,
   Flag,
@@ -57,8 +57,6 @@ import {
   Phone,
   Play,
   RefreshCw,
-  Wrench,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -110,6 +108,7 @@ export function BookingDetailView({
   const { mutate: startBooking, isPending: isStarting } = useStartBooking();
 
   const [confirmAcceptOpen, setConfirmAcceptOpen] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [pendingScrollToReview, setPendingScrollToReview] = useState(false);
   const [reasonDialogMode, setReasonDialogMode] = useState<
@@ -210,7 +209,7 @@ export function BookingDetailView({
         <div className="rounded-2xl border border-destructive/30 bg-card p-8 text-center space-y-4">
           <AlertCircle className="mx-auto size-10 text-destructive" />
           <div className="space-y-1">
-            <h1 className="text-lg font-bold text-foreground">
+            <h1 className="text-lg font-semibold text-foreground">
               Không tải được thông tin đơn đặt lịch
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -334,7 +333,7 @@ export function BookingDetailView({
     <Wrapper className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 space-y-6">
       {/* Header đơn hàng */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1 wrap-anywhere">
           <Link
             href={isProviderView ? "/provider/bookings" : "/bookings"}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
@@ -343,7 +342,7 @@ export function BookingDetailView({
             {isProviderView ? "Quay lại đơn của thợ" : "Đơn đặt lịch của tôi"}
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="font-display text-xl sm:text-3xl font-semibold wrap-anywhere text-foreground">
               Đơn #{booking.bookingCode}
             </h1>
             <BookingStatusBadge status={booking.status} />
@@ -362,10 +361,10 @@ export function BookingDetailView({
               type="button"
               variant="outline"
               onClick={() => setReportDialogOpen(true)}
-              className="min-h-[44px] rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="min-h-[44px] rounded-xl border-border text-foreground hover:bg-muted"
             >
               <Flag className="size-4" />
-              Báo cáo sự cố / Khiếu nại
+              Báo sự cố hoặc khiếu nại
             </Button>
           )}
           {isProviderOwner && booking.status === "IN_PROGRESS" && (
@@ -383,18 +382,17 @@ export function BookingDetailView({
       </div>
 
       {/* Stepper 4 bước hoặc Banner hủy/từ chối */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+      <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6">
         {isTerminalNegative ? (
-          <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive">
-            <XCircle className="mt-0.5 size-5 shrink-0" />
+          <div className="text-sm text-foreground wrap-anywhere">
             <div className="space-y-1">
               <p className="font-semibold">
                 {booking.status === "REJECTED"
-                  ? "Đơn đặt lịch đã bị nhà cung cấp từ chối"
-                  : "Đơn đặt lịch đã được hủy"}
+                  ? "Thợ đã từ chối đơn"
+                  : "Đơn đã hủy"}
               </p>
               {booking.cancelReason && (
-                <p className="text-sm opacity-90">
+                <p className="text-sm text-muted-foreground">
                   Lý do: {booking.cancelReason}
                 </p>
               )}
@@ -402,7 +400,7 @@ export function BookingDetailView({
                 booking.status === "REJECTED" &&
                 booking.statusHistories[booking.statusHistories.length - 1]
                   ?.reason && (
-                  <p className="text-sm opacity-90">
+                  <p className="text-sm text-muted-foreground">
                     Lý do:{" "}
                     {
                       booking.statusHistories[
@@ -414,38 +412,25 @@ export function BookingDetailView({
             </div>
           </div>
         ) : (
-          <ol className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {PROGRESS_STEPS.map((step, index) => {
               const isDone = index <= currentStepIdx;
               const isCurrent = index === currentStepIdx;
               return (
                 <li
                   key={step.status}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl border p-3 transition-colors",
-                    isCurrent
-                      ? "border-primary bg-primary/5"
-                      : isDone
-                        ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/20"
-                        : "border-border bg-muted/30 text-muted-foreground",
-                  )}
+                  aria-current={isCurrent ? "step" : undefined}
+                  className="flex items-center gap-2 text-xs sm:text-sm"
                 >
                   <span
                     className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                      isDone
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground",
+                      "flex size-6 shrink-0 items-center justify-center rounded-full tabular-nums",
+                      isCurrent ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
                     )}
                   >
-                    {isDone ? <CheckCircle2 className="size-4" /> : index + 1}
+                    {index + 1}
                   </span>
-                  <span
-                    className={cn(
-                      "text-xs sm:text-sm font-semibold",
-                      isDone ? "text-foreground" : "text-muted-foreground",
-                    )}
-                  >
+                  <span className={cn(isDone ? "text-foreground" : "text-muted-foreground", isCurrent && "font-semibold")}>
                     {step.label}
                   </span>
                 </li>
@@ -458,15 +443,10 @@ export function BookingDetailView({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Cột trái (8/12): Ảnh Trước/Sau, Khung đánh giá, Thông tin địa điểm & lịch hẹn */}
         <div className="min-w-0 space-y-6 lg:col-span-8">
-          {/* Khối đối chiếu ảnh Before / After */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
+          {/* Khối đối chiếu ảnh Trước và sau */}
+          <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Wrench className="size-5 text-primary" />
-                <h2 className="text-lg font-bold text-foreground">
-                  Nghiệm thu Before / After
-                </h2>
-              </div>
+              <h2 className="text-lg font-semibold">Ảnh nghiệm thu</h2>
               {inspection?.submittedAt && (
                 <span className="text-xs text-muted-foreground">
                   Cập nhật lúc {formatVnDateTime(inspection.submittedAt)}
@@ -484,7 +464,7 @@ export function BookingDetailView({
                     ? isProviderView
                       ? "Bạn chưa gửi biên bản nghiệm thu cho đơn này"
                       : "Thợ đang thực hiện công việc và chưa gửi biên bản nghiệm thu"
-                    : "Chưa có biên bản nghiệm thu Before/After"}
+                    : "Chưa có ảnh nghiệm thu"}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {isProviderView
@@ -512,7 +492,7 @@ export function BookingDetailView({
                           {spec.value}
                         </span>
                         {spec.status && (
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          <span className="text-xs font-medium text-foreground">
                             {spec.status}
                           </span>
                         )}
@@ -538,7 +518,7 @@ export function BookingDetailView({
             {/* Vật tư phát sinh */}
             {extraMaterials.length > 0 && (
               <div className="space-y-3 pt-2 border-t border-border">
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 p-3.5 text-xs text-foreground">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <span>
                     <strong>Vật tư phát sinh:</strong> Đã được cộng vào tổng giá trị đơn hàng (
@@ -595,7 +575,7 @@ export function BookingDetailView({
                         >
                           Tổng vật tư phát sinh
                         </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-primary tabular-nums">
+                        <td className="px-3 py-2.5 text-right font-semibold text-foreground tabular-nums">
                           +{formatVnd(extraMaterialsTotal)}
                         </td>
                         <td />
@@ -646,34 +626,26 @@ export function BookingDetailView({
           />
 
           {/* Địa chỉ & ghi chú đơn hàng */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
+          <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-3">
             <h2 className="text-base font-semibold text-foreground">
               Thông tin địa điểm &amp; lịch hẹn
             </h2>
             <div className="space-y-2 text-sm text-muted-foreground">
               <p className="flex items-center gap-2 text-foreground">
-                <CalendarClock className="size-4 shrink-0 text-primary" />
+                <CalendarClock className="size-4 shrink-0 text-muted-foreground" />
                 <span>
                   {formatVnDateTime(booking.scheduledStartAt)} –{" "}
                   {formatVnDateTime(booking.scheduledEndAt)}
                 </span>
               </p>
               <p className="flex items-start gap-2">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <span>
                   <strong className="text-foreground">
                     {booking.serviceAddressSnapshot.fullName}
                   </strong>{" "}
                   ({booking.serviceAddressSnapshot.phone}) —{" "}
-                  {booking.serviceAddressSnapshot.addressLine1}
-                  {booking.serviceAddressSnapshot.addressLine2
-                    ? `, ${booking.serviceAddressSnapshot.addressLine2}`
-                    : ""}
-                  , {booking.serviceAddressSnapshot.ward}
-                  {booking.serviceAddressSnapshot.district
-                    ? `, ${booking.serviceAddressSnapshot.district}`
-                    : ""}
-                  , {booking.serviceAddressSnapshot.city}
+                  {formatBookingAddress(booking.serviceAddressSnapshot)}
                 </span>
               </p>
               {booking.customerNote && (
@@ -691,9 +663,9 @@ export function BookingDetailView({
         {/* Cột phải (4/12): Thông tin Nhà cung cấp, Thanh toán, Thao tác & Nhật ký */}
         <aside className="min-w-0 space-y-6 lg:col-span-4">
           {/* Thẻ Nhà cung cấp / Khách hàng */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <h2 className="text-base font-semibold text-foreground">
-              {isProviderOwner ? "Thông tin khách hàng" : "Nhà cung cấp phụ trách"}
+              {isProviderOwner ? "Thông tin khách hàng" : "Thợ phụ trách"}
             </h2>
             <div className="flex items-center gap-3 min-w-0">
               <Avatar className="size-12 border border-border shrink-0">
@@ -709,7 +681,7 @@ export function BookingDetailView({
                       : (booking.provider?.displayName ?? "Thợ")
                   }
                 />
-                <AvatarFallback className="bg-primary/10 font-bold text-primary">
+                <AvatarFallback className="bg-muted font-semibold text-foreground">
                   {(isProviderOwner
                     ? booking.customer.name
                     : (booking.provider?.displayName ?? "T")
@@ -722,7 +694,7 @@ export function BookingDetailView({
                 <p className="truncate font-semibold text-foreground">
                   {isProviderOwner
                     ? booking.customer.name
-                    : (booking.provider?.displayName ?? "Nhà cung cấp")}
+                    : (booking.provider?.displayName ?? "Thợ")}
                 </p>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Phone className="size-3.5 shrink-0" />
@@ -779,18 +751,18 @@ export function BookingDetailView({
 
           {/* Phân tích thu nhập & hoa hồng (chỉ hiển thị cho Thợ/Admin, không hiển thị cho Khách) */}
           {(isProviderView || isAdmin) && booking.commissionBreakdown && (
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
+            <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-3">
               <h2 className="text-base font-semibold text-foreground">
                 Thu nhập dự kiến &amp; Khấu trừ hoa hồng
               </h2>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-2 tabular-nums">
                   <span className="text-muted-foreground">Tiền công dịch vụ</span>
                   <span className="font-medium text-foreground tabular-nums">
                     {formatVnd(booking.commissionBreakdown.serviceSubtotal)}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-2 tabular-nums">
                   <span className="text-muted-foreground">
                     Phí di chuyển &amp; Vật tư phát sinh
                   </span>
@@ -801,7 +773,7 @@ export function BookingDetailView({
                     )}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-2 tabular-nums">
                   <span className="text-muted-foreground">
                     Hoa hồng nền tảng ({booking.commissionBreakdown.commissionRate}%)
                   </span>
@@ -809,7 +781,7 @@ export function BookingDetailView({
                     -{formatVnd(booking.commissionBreakdown.estimatedCommission)}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-border pt-2 font-bold text-primary">
+                <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-2 font-semibold tabular-nums">
                   <span>Thu nhập dự kiến của bạn</span>
                   <span className="tabular-nums">
                     {formatVnd(booking.commissionBreakdown.estimatedNetIncome)}
@@ -821,7 +793,7 @@ export function BookingDetailView({
 
           {/* Thẻ Hành động chính */}
           {hasActions && (
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
+            <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-3">
               <h2 className="text-base font-semibold text-foreground">
                 Thao tác đơn hàng
               </h2>
@@ -836,11 +808,7 @@ export function BookingDetailView({
                     onClick={() => confirmBooking(booking.id)}
                     className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
                   >
-                    {isConfirming ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="size-4" />
-                    )}
+                    {isConfirming && <Loader2 className="size-4 animate-spin" />}
                     Nhận đơn
                   </Button>
                   <Button
@@ -851,7 +819,6 @@ export function BookingDetailView({
                     onClick={() => openReasonDialog("reject")}
                     className="w-full min-h-[44px] rounded-xl"
                   >
-                    <XCircle className="size-4" />
                     Từ chối đơn
                   </Button>
                 </>
@@ -891,8 +858,7 @@ export function BookingDetailView({
                     onClick={() => setConfirmAcceptOpen(true)}
                     className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
                   >
-                    <CheckCircle2 className="size-4" />
-                    Xác nhận nghiệm thu &amp; Hoàn tất đơn
+                    Xác nhận nghiệm thu và hoàn tất đơn
                   </Button>
                   {!isPaymentReady && (
                     <p className="text-xs leading-relaxed text-muted-foreground">
@@ -916,7 +882,6 @@ export function BookingDetailView({
                       "text-destructive hover:text-destructive",
                   )}
                 >
-                  <XCircle className="size-4" />
                   Hủy đơn đặt lịch
                 </Button>
               )}
@@ -924,31 +889,46 @@ export function BookingDetailView({
           )}
 
           {/* Nhật ký trạng thái */}
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+          <section className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4">
             <h2 className="text-base font-semibold text-foreground">
-              Nhật ký trạng thái đơn hàng
+              Lịch sử đơn
             </h2>
-            <ol className="space-y-3">
-              {booking.statusHistories.map((history) => (
-                <li
-                  key={history.id}
-                  className="relative pl-5 before:absolute before:top-2 before:left-1 before:size-2 before:rounded-full before:bg-primary"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <BookingStatusBadge status={history.newStatus} />
-                    <span className="text-xs text-muted-foreground">
-                      {formatVnDateTime(history.createdAt)}
-                    </span>
-                  </div>
-                  {history.reason && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {history.reason}
-                      {history.changedByName ? ` — ${history.changedByName}` : ""}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
+            {booking.statusHistories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Chưa có cập nhật</p>
+            ) : (
+              <ol id="booking-history" className="divide-y divide-border">
+                {(historyExpanded ? booking.statusHistories : booking.statusHistories.slice(-1)).map(
+                  (history) => (
+                    <li key={history.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <BookingStatusBadge status={history.newStatus} />
+                        <time dateTime={history.createdAt} className="text-xs text-muted-foreground tabular-nums">
+                          {formatVnDateTime(history.createdAt)}
+                        </time>
+                      </div>
+                      {history.reason && (
+                        <p className="text-sm text-muted-foreground wrap-anywhere">
+                          {history.reason}
+                          {history.changedByName ? ` — ${history.changedByName}` : ""}
+                        </p>
+                      )}
+                    </li>
+                  ),
+                )}
+              </ol>
+            )}
+            {booking.statusHistories.length > 1 && (
+              <Button
+                type="button"
+                variant="link"
+                aria-controls="booking-history"
+                aria-expanded={historyExpanded}
+                onClick={() => setHistoryExpanded((expanded) => !expanded)}
+                className="min-h-11 px-0"
+              >
+                {historyExpanded ? "Thu gọn" : "Xem toàn bộ lịch sử"}
+              </Button>
+            )}
           </section>
         </aside>
       </div>
@@ -962,9 +942,9 @@ export function BookingDetailView({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Xác nhận nghiệm thu &amp; Hoàn tất đơn</DialogTitle>
+            <DialogTitle>Xác nhận nghiệm thu và hoàn tất đơn</DialogTitle>
             <DialogDescription>
-              Bạn xác nhận đã kiểm tra đối chiếu ảnh Before/After và hài lòng với kết quả sửa chữa? Sau khi hoàn tất, đơn sẽ chốt tổng giá trị {formatVnd(booking.totalPrice)} cho nhà cung cấp.
+              Bạn đã đối chiếu ảnh trước và sau khi sửa và hài lòng với kết quả? Khi bạn xác nhận, tổng tiền của đơn sẽ được chốt ở mức {formatVnd(booking.totalPrice)}.
               {prepaidBalanceDue > 0
                 ? ` Phần phụ phí vật tư phát sinh (${formatVnd(prepaidBalanceDue)}) được thanh toán trực tiếp cho thợ khi bàn giao.`
                 : ""}
@@ -1032,7 +1012,7 @@ export function BookingDetailView({
             </DialogDescription>
           </DialogHeader>
           {reasonDialogMode === "cancel" && isCountedPaid(booking.latestPayment) && (
-            <p className="rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <p className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-foreground">
               Đơn đã được thanh toán online. Hủy đơn không tự hoàn tiền: sau khi hủy, khách gửi yêu
               cầu hoàn tiền ở trang đơn để admin xét duyệt.
             </p>

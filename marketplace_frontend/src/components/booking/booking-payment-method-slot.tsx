@@ -6,7 +6,7 @@ import type {
   PaymentMethod,
   PaymentMethodsResponse,
 } from "@/types/booking.types";
-import { Banknote, CheckCircle2, FlaskConical, QrCode, Wallet } from "lucide-react";
+import { Banknote, FlaskConical, QrCode, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export interface BookingPaymentMethodSlotProps {
@@ -71,7 +71,7 @@ export function BookingPaymentMethodSlot({
     <div className="space-y-3">
       <span
         id="booking-payment-method-label"
-        className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        className="block text-xs font-semibold tracking-wide text-muted-foreground"
       >
         Chọn phương thức thanh toán
       </span>
@@ -95,10 +95,10 @@ export function BookingPaymentMethodSlot({
               <label
                 key={method}
                 className={cn(
-                  "flex min-h-[56px] items-center gap-3 rounded-xl border p-3 transition-colors",
+                  "flex min-h-[56px] items-center gap-3 rounded-lg border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring",
                   enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60",
                   selected
-                    ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                    ? "border-primary bg-card"
                     : "border-border",
                   enabled && !selected && "hover:bg-muted/50",
                 )}
@@ -110,18 +110,9 @@ export function BookingPaymentMethodSlot({
                   checked={selected}
                   disabled={!enabled}
                   onChange={() => onChange(method)}
-                  className="sr-only"
+                  className="size-4 shrink-0 accent-primary"
                 />
-                <span
-                  className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-lg border",
-                    selected
-                      ? "border-primary/30 bg-primary/10 text-primary"
-                      : "border-border bg-muted/40 text-muted-foreground",
-                  )}
-                >
-                  <Icon className="size-4" />
-                </span>
+                <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-foreground">
                     {title}
@@ -130,9 +121,6 @@ export function BookingPaymentMethodSlot({
                     {enabled ? description : (option?.reason ?? "Chưa khả dụng")}
                   </span>
                 </span>
-                {selected && (
-                  <CheckCircle2 className="size-5 shrink-0 text-primary" />
-                )}
               </label>
             );
           })}
@@ -156,14 +144,13 @@ export function BookingPaymentMethodSlot({
       )}
 
       {!isLoading && options && (
-        <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           {value === "payos" ? (
             <>
-              Bạn <strong className="text-foreground">chưa phải trả tiền lúc này</strong>. Sau khi
-              thợ nhận đơn, trang đơn hiện nút thanh toán; thợ chỉ bắt đầu làm khi đơn đã được
-              thanh toán.{" "}
+              <strong className="text-foreground">Thanh toán sau khi thợ nhận đơn.</strong>{" "}
+              Thợ chỉ có thể bắt đầu khi bạn đã thanh toán.{" "}
               {isDemo
-                ? "Máy chủ đang chạy chế độ DEMO nên bước thanh toán chỉ là mô phỏng, không có tiền thật."
+                ? "Đây là giao dịch mô phỏng, không dùng tiền thật."
                 : "Đây là giao dịch chuyển khoản thật qua PayOS, link có hiệu lực 15 phút."}
             </>
           ) : (
@@ -172,7 +159,7 @@ export function BookingPaymentMethodSlot({
               <strong className="text-foreground">
                 {totalPrice !== undefined ? formatVnd(totalPrice) : "số tiền của đơn"}
               </strong>{" "}
-              tiền mặt cho thợ sau khi kiểm tra ảnh Before/After và xác nhận nghiệm thu.
+              tiền mặt cho thợ sau khi đối chiếu ảnh trước và sau khi sửa, rồi xác nhận nghiệm thu.
             </>
           )}
         </p>

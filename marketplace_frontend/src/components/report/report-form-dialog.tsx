@@ -106,8 +106,8 @@ export function ReportFormDialog({
           <DialogTitle className="flex items-center gap-2">
             <Flag className="size-4 text-destructive" />
             {isBookingReport
-              ? "Gửi báo cáo sự cố / Khiếu nại đơn hàng"
-              : "Báo cáo vi phạm nhà cung cấp"}
+              ? "Gửi khiếu nại đơn hàng"
+              : "Báo cáo vi phạm thợ"}
           </DialogTitle>
           <DialogDescription>
             {isBookingReport ? (
@@ -119,7 +119,7 @@ export function ReportFormDialog({
                 {providerName ? (
                   <>
                     {" "}
-                    và nhà cung cấp{" "}
+                    và thợ{" "}
                     <strong className="text-foreground">{providerName}</strong>
                   </>
                 ) : null}
@@ -127,7 +127,7 @@ export function ReportFormDialog({
               </>
             ) : (
               <>
-                Phản ánh trực tiếp hồ sơ nhà cung cấp{" "}
+                Phản ánh trực tiếp hồ sơ thợ{" "}
                 <strong className="text-foreground">
                   {providerName ?? "đã chọn"}
                 </strong>{" "}
@@ -200,6 +200,11 @@ export function ReportFormDialog({
             />
           </div>
 
+          {isBookingReport && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Ảnh hiện trạng và ảnh nghiệm thu của đơn sẽ được gửi kèm. Admin sẽ tiếp nhận và xác minh trong vòng 24 giờ làm việc.
+            </p>
+          )}
           {formError && (
             <p className="text-xs font-medium text-destructive">{formError}</p>
           )}
@@ -227,7 +232,7 @@ export function ReportFormDialog({
               ) : (
                 <>
                   <Send className="size-4" />
-                  Gửi báo cáo
+                  {isBookingReport ? "Gửi khiếu nại" : "Gửi báo cáo"}
                 </>
               )}
             </Button>

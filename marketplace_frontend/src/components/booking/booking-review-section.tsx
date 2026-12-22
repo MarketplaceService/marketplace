@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import {
   useCreateBookingReview,
@@ -8,17 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingDetail } from "@/types/booking.types";
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Loader2,
-  Pencil,
-  Send,
-  ShieldCheck,
-  Star,
-  X,
-} from "lucide-react";
+import { Loader2, Star } from "lucide-react";
 import { useRef, useState } from "react";
 
 const MAX_COMMENT_LENGTH = 2000;
@@ -158,36 +149,14 @@ export function BookingReviewSection({
     <section
       id="review-section"
       tabIndex={-1}
-      className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5 focus:outline-none"
+      className="scroll-mt-24 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6 focus-visible:outline-1 focus-visible:outline-border"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Star
-              className="size-5 shrink-0 fill-amber-500 text-amber-500"
-              aria-hidden="true"
-            />
-            <h2 className="font-serif text-xl font-semibold tracking-tight text-foreground">
-              {isEditing
-                ? "Chỉnh sửa đánh giá dịch vụ"
-                : "Đánh giá chất lượng dịch vụ"}
-            </h2>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Mỗi đơn hàng có một đánh giá khách quan; khách hàng có thể cập nhật
-            lại đánh giá nếu trải nghiệm thay đổi.
-          </p>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <h2 className="font-serif text-lg font-semibold sm:text-xl">
+          {isEditing ? "Chỉnh sửa đánh giá" : "Đánh giá dịch vụ"}
+        </h2>
         {canEdit && !isEditing && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleStartEdit}
-            className="h-9 shrink-0 gap-1.5 rounded-xl text-xs font-semibold"
-          >
-            <Pencil className="size-3.5" />
+          <Button type="button" variant="outline" onClick={handleStartEdit} className="min-h-10">
             Chỉnh sửa
           </Button>
         )}
@@ -195,70 +164,49 @@ export function BookingReviewSection({
 
       {!showForm && booking.review ? (
         <div className="space-y-3">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/30 dark:text-emerald-100 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>
-                  {isCustomerOwner
-                    ? "Bạn đã hoàn thành đánh giá cho đơn hàng này"
-                    : "Khách hàng đã hoàn thành đánh giá cho đơn hàng này"}
-                </span>
-              </div>
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                {formatVnDateTime(booking.review.createdAt)}
-                {isEdited && booking.review.updatedAt
-                  ? ` (Đã sửa ${formatVnDateTime(booking.review.updatedAt)})`
-                  : ""}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 py-0.5">
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className={cn(
-                      "size-4",
-                      star <= booking.review!.rating
-                        ? "fill-amber-500 text-amber-500"
-                        : "text-muted-foreground/30",
-                    )}
-                  />
-                ))}
-                <span className="ml-1.5 text-xs font-bold text-foreground">
-                  {booking.review.rating}/5 sao
-                </span>
-              </div>
-
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                  booking.review.priceMatched
-                    ? "border-emerald-300 bg-white/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                    : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
-                )}
-              >
-                <ShieldCheck className="size-3.5 shrink-0" />
-                {booking.review.priceMatched
-                  ? "Đúng giá niêm yết"
-                  : "Có chênh lệch chi phí"}
-              </span>
-            </div>
-
-            {booking.review.comment && (
-              <p className="rounded-lg border border-emerald-200/80 bg-white/85 p-3 text-sm leading-relaxed text-foreground italic whitespace-pre-wrap break-words [overflow-wrap:anywhere] dark:border-emerald-800/60 dark:bg-background/60">
-                “{booking.review.comment}”
-              </p>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <StatusLabel tone="success">
+              {isCustomerOwner ? "Đã đánh giá" : "Khách đã đánh giá"}
+            </StatusLabel>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatVnDateTime(booking.review.createdAt)}
+              {isEdited && booking.review.updatedAt
+                ? ` · Đã sửa ${formatVnDateTime(booking.review.updatedAt)}`
+                : ""}
+            </span>
           </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Star
+                  key={star}
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4",
+                    star <= booking.review!.rating
+                      ? "fill-amber-500 text-amber-500"
+                      : "text-muted-foreground/50",
+                  )}
+                />
+              ))}
+              <span className="ml-1 font-semibold">{booking.review.rating}/5</span>
+            </div>
+            <span className="text-muted-foreground">
+              {booking.review.priceMatched ? "Đúng giá niêm yết" : "Có chênh lệch chi phí"}
+            </span>
+          </div>
+          {booking.review.comment && (
+            <p className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
+              {booking.review.comment}
+            </p>
+          )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* 1–5 ngôi sao & nhãn mức độ hài lòng */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Mức độ hài lòng của bạn
+            <label className="block text-sm font-medium text-foreground">
+              Mức độ hài lòng
             </label>
             <div
               className="flex flex-wrap items-center gap-1.5"
@@ -275,7 +223,7 @@ export function BookingReviewSection({
                     onMouseEnter={() => setHoverRating(value)}
                     aria-label={`${value} sao`}
                     aria-pressed={value === rating}
-                    className="cursor-pointer rounded-lg p-1 transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                    className="cursor-pointer rounded-lg p-2 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Star
                       className={cn(
@@ -296,8 +244,8 @@ export function BookingReviewSection({
 
           {/* Minh bạch giá niêm yết (priceMatched) */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Chi phí thực tế có đúng với giá niêm yết không? *
+            <label className="block text-sm font-medium text-foreground">
+              Chi phí thực tế so với giá niêm yết *
             </label>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
@@ -309,13 +257,12 @@ export function BookingReviewSection({
                 }}
                 aria-pressed={priceMatched === true}
                 className={cn(
-                  "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all",
+                  "flex min-h-11 items-center rounded-lg border p-3 text-left text-sm font-medium transition-colors",
                   priceMatched === true
-                    ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20"
+                    ? "border-primary bg-card text-primary ring-1 ring-primary"
                     : "border-border bg-background text-foreground hover:bg-muted/60",
                 )}
               >
-                <CheckCircle2 className="size-4 shrink-0" />
                 <span>Đúng giá niêm yết</span>
               </button>
               <button
@@ -327,25 +274,24 @@ export function BookingReviewSection({
                 }}
                 aria-pressed={priceMatched === false}
                 className={cn(
-                  "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all",
+                  "flex min-h-11 items-center rounded-lg border p-3 text-left text-sm font-medium transition-colors",
                   priceMatched === false
-                    ? "border-amber-500 bg-amber-50 text-amber-900 ring-2 ring-amber-500/20 dark:bg-amber-950/40 dark:text-amber-200"
+                    ? "border-primary bg-card text-primary ring-1 ring-primary"
                     : "border-border bg-background text-foreground hover:bg-muted/60",
                 )}
               >
-                <AlertCircle className="size-4 shrink-0" />
                 <span>Có chênh lệch / phát sinh</span>
               </button>
             </div>
             {formError && (
-              <p className="text-xs font-medium text-destructive">{formError}</p>
+              <p role="alert" className="text-xs font-medium text-destructive">{formError}</p>
             )}
           </div>
 
           {/* Gợi ý nhận xét nhanh */}
           <div className="space-y-1.5">
             <span className="block text-xs text-muted-foreground">
-              Gợi ý nhận xét nhanh:
+              Gợi ý nhận xét
             </span>
             <div className="flex flex-wrap gap-2">
               {QUICK_COMMENTS.map((snippet) => {
@@ -358,17 +304,12 @@ export function BookingReviewSection({
                     aria-pressed={selected}
                     onClick={() => handleAddQuickComment(snippet)}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60",
+                      "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-3 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60",
                       selected
-                        ? "border-primary/40 bg-primary/10 text-primary"
-                        : "border-border bg-muted/60 text-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
+                        ? "border-primary bg-card text-primary font-semibold"
+                        : "border-border bg-card text-foreground hover:bg-muted",
                     )}
                   >
-                    {selected ? (
-                      <Check className="size-3 shrink-0" />
-                    ) : (
-                      <span>+</span>
-                    )}
                     <span>{snippet}</span>
                   </button>
                 );
@@ -385,7 +326,8 @@ export function BookingReviewSection({
               disabled={isPending}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder={`Chia sẻ thêm cảm nhận của bạn về chất lượng phục vụ của ${providerDisplayName || "nhà cung cấp"}...`}
+              aria-label="Nhận xét"
+              placeholder={`Nhận xét về ${providerDisplayName || "thợ"}`}
               className="w-full min-w-0 resize-y rounded-xl border border-input bg-muted/40 p-3 text-sm leading-relaxed text-foreground transition placeholder:text-muted-foreground focus:border-primary focus:bg-background focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -406,7 +348,6 @@ export function BookingReviewSection({
                 onClick={handleCancelEdit}
                 className="min-h-[44px] rounded-xl px-4 font-semibold"
               >
-                <X className="size-4" />
                 Hủy
               </Button>
             )}
@@ -422,7 +363,6 @@ export function BookingReviewSection({
                 </>
               ) : (
                 <>
-                  <Send className="size-4" />
                   {isEditing ? "Lưu thay đổi" : "Gửi đánh giá"}
                 </>
               )}

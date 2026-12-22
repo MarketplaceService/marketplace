@@ -163,12 +163,12 @@ export function BeforeAfterSlider({
         {/* Nhãn góc */}
         {percent > 12 && (
           <span className="pointer-events-none absolute top-3 left-3 rounded-lg bg-slate-900/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
-            TRƯỚC KHI SỬA
+            Trước khi sửa
           </span>
         )}
         {percent < 88 && (
-          <span className="pointer-events-none absolute top-3 right-3 rounded-lg bg-primary/90 px-2.5 py-1 text-xs font-semibold text-primary-foreground backdrop-blur-xs">
-            SAU KHI SỬA
+          <span className="pointer-events-none absolute top-3 right-3 rounded-lg bg-slate-900/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+            Sau khi sửa
           </span>
         )}
 
