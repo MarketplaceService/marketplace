@@ -95,14 +95,14 @@ Tiền chỉ được thu **sau khi thợ nhận đơn** (CONFIRMED) và **trư�
    - `PAYOS_LIVE`: backend tạo link PayOS hạn 15 phút, trang đơn hiện mã VietQR kèm cảnh báo đây là chuyển khoản thật. Tiền về thì webhook (hoặc lệnh sync) chốt giao dịch `completed`.
    - `DEMO`: backend mở phiên mô phỏng 15 phút. Khách bấm thành công hoặc thất bại, không có QR ngân hàng.
 4. **Thợ bắt đầu làm:** đơn trả online phải có khoản đã thu, nếu không API trả 409 và nút "Bắt đầu làm" bị khóa. Đơn tiền mặt không bị chặn.
-5. **Nghiệm thu:** khách nghiệm thu thì đơn COMPLETED. Giao dịch tiền mặt chuyển `completed` lúc này.
+5. **Nghiệm thu:** khách nghiệm thu thì đơn COMPLETED. Giao dịch tiền mặt vẫn `pending` cho tới khi thợ xác nhận đã thu đủ tiền; hệ thống không tự ghi khách đã trả.
 6. **Sau khi hoàn tất hoặc hủy:** khách có thể gửi yêu cầu hoàn tiền, admin ghi nhận quyết toán cho thợ. Cả hai đều mô phỏng, xem mục 5.
 
 Các quy tắc khác:
 - **Chưa trả** (bấm hủy trên PayOS, link hết hạn, mô phỏng thất bại): đơn vẫn giữ, không tự hủy. Khách tạo lần thanh toán mới hoặc đổi sang tiền mặt.
 - **Thanh toán lại an toàn:** trước khi tạo link mới, backend hỏi PayOS link cũ đã được trả chưa và hủy nó. Nếu chưa hỏi hoặc chưa hủy được, API trả 409 và không tạo link thứ hai.
 - **Tạo link bị gián đoạn** (timeout, mất mạng): backend không kết luận thất bại mà tra cứu `orderCode` trên PayOS trước. Chưa có thì đánh dấu thất bại, có rồi thì hủy để khách tạo link mới.
-- **Hủy hoặc từ chối đơn:** giao dịch đang chờ thành `cancelled` và link PayOS bị hủy. Hủy link không phải hoàn tiền: giao dịch đã trả **giữ nguyên `completed`**, khách gửi yêu cầu hoàn tiền nếu cần.
+- **Hủy hoặc từ chối đơn:** giao dịch đang chờ thành `cancelled` và link PayOS bị hủy. Hủy link không phải hoàn tiền: giao dịch đã trả **giữ nguyên `completed`**, khách gửi yêu cầu hoàn tiền nếu cần. Đơn do hệ thống đóng vì quá hạn thì tự mở yêu cầu hoàn, quá 48 giờ tự duyệt mô phỏng nếu đủ điều kiện.
 - **Tiền về ngoài luồng** (sau khi đơn đã đóng, hoặc trả trùng): vẫn ghi `completed` vì tiền thật đã về, nhưng gắn cờ `manual_review_required`, không mở lại đơn và không tính là tiền của đơn. Admin thấy các khoản này ở trang Yêu cầu hoàn tiền.
 - **Mỗi đơn tối đa một khoản đã thu** được tính là tiền của đơn (unique index `uq_payment_booking_completed`).
 

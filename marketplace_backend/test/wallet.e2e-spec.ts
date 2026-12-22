@@ -80,8 +80,8 @@ describe('#162 Provider wallet (PostgreSQL, DEMO)', () => {
   const dispute = async (id: string) => {
     const reportId = uuid();
     await query(
-      `INSERT INTO report(id,booking_id,reporter_id,reported_provider_id,reason,description,status)
-      VALUES ($1,$2,$3,$4,'Test','Wallet dispute','OPEN')`,
+      `INSERT INTO report(id,booking_id,reporter_id,reported_provider_id,reason,description,status,due_at)
+      VALUES ($1,$2,$3,$4,'Test','Wallet dispute','OPEN',now()+interval '48 hours')`,
       [reportId, id, customer.id, provider],
     );
     return (refund: boolean) =>

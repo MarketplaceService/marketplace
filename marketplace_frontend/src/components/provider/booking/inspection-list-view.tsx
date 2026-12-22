@@ -1,5 +1,6 @@
 "use client";
 
+import { LifecycleLine } from "@/components/booking/booking-lifecycle";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
 import { useProviderBookings } from "@/hooks/use-provider-bookings";
@@ -111,6 +112,7 @@ export function InspectionListView() {
                 <h2 className="text-lg font-semibold text-foreground truncate">
                   {booking.serviceTitleSnapshot}
                 </h2>
+                <LifecycleLine lifecycle={booking.lifecycle} />
 
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span>

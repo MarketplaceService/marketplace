@@ -22,6 +22,7 @@ import {
   useResolveAdminReport,
   useReviewAdminReport,
 } from "@/hooks/use-reports";
+import { isCashUnconfirmed } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -387,6 +388,17 @@ export function AdminDisputesAuditView({
                     <h3 className="line-clamp-1 text-sm font-semibold text-foreground">
                       {item.reason}
                     </h3>
+                    {(item.status === "OPEN" || item.status === "REVIEWING") && (
+                      <p
+                        className={cn(
+                          "mt-1 text-xs",
+                          item.overdue ? "font-semibold text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {item.overdue ? "Quá hạn cần xử lý từ" : "Hạn xử lý"}{" "}
+                        {formatVnDateTime(item.dueAt)}
+                      </p>
+                    )}
                     {item.booking && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         Đơn hàng:{" "}
@@ -492,6 +504,7 @@ export function AdminDisputesAuditView({
                       {bookingDetail?.latestPayment && (
                         <PaymentStatusBadge
                           status={bookingDetail.latestPayment.status}
+                          cashUnconfirmed={isCashUnconfirmed(bookingDetail)}
                         />
                       )}
                     </div>

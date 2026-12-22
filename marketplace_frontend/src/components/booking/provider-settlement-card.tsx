@@ -34,9 +34,15 @@ export function ProviderSettlementCard({ booking }: { booking: BookingDetail }) 
           )}
         >
           <p>{data.message}</p>
+          {data.dueAt && !recorded && (
+            <p className="text-xs">
+              Hệ thống tự ghi nhận lúc {formatVnDateTime(data.dueAt)} nếu đơn vẫn đủ điều kiện.
+            </p>
+          )}
           {recorded && (
             <p className="text-xs">
-              Số tiền ghi nhận {formatVnd(recorded.amount)} · lúc {formatVnDateTime(recorded.recordedAt)}
+              Số tiền ghi nhận {formatVnd(recorded.amount)} · lúc {formatVnDateTime(recorded.recordedAt)} ·{" "}
+              {recorded.recordedBy === "SYSTEM" ? "Hệ thống tự ghi nhận" : "Quản trị viên ghi nhận"}
             </p>
           )}
         </div>

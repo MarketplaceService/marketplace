@@ -17,7 +17,7 @@ import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime, todayInVietnam } from "@/lib/vn-time";
 import { bookingServices } from "@/services/booking.services";
-import type { PaymentMethod } from "@/types/booking.types";
+import type { PaymentMethod, ProviderWalletTransaction } from "@/types/booking.types";
 import {
   ChevronLeft,
   ChevronRight,
@@ -54,6 +54,20 @@ const PAYMENT_FILTERS: { value: PaymentMethod | null; label: string }[] = [
   { value: "cod", label: "Tiền mặt" },
   { value: "payos", label: "PayOS" },
 ];
+
+/** Trạng thái quyết toán của đơn PayOS; đơn tiền mặt không có quyết toán */
+function SettlementNote({ tx }: { tx: ProviderWalletTransaction }) {
+  if (tx.settlementStatus === "CASH_DIRECT") return null;
+  const text = {
+    RECORDED_SIMULATED: "Đã quyết toán (mô phỏng)",
+    REFUND_BLOCKED: "Tạm dừng quyết toán vì hoàn tiền",
+    UNDER_REVIEW: "Tạm dừng quyết toán để xác minh",
+    PENDING: tx.settlementDueAt
+      ? `Chờ quyết toán, chậm nhất ${formatVnDateTime(tx.settlementDueAt)}`
+      : "Chờ quyết toán",
+  }[tx.settlementStatus];
+  return <span className="basis-full text-xs text-muted-foreground">{text}</span>;
+}
 
 function escapeCsvCell(value: string | number): string {
   const str = String(value);
@@ -195,6 +209,7 @@ function IncomeStatistics() {
         "Hoa hồng nền tảng (VND)",
         "Thu nhập sau khấu trừ (VND)",
         "Thanh toán",
+        "Tiền mặt",
       ];
 
       const csvLines = [
@@ -216,6 +231,11 @@ function IncomeStatistics() {
             tx.paymentMethod
               ? getPaymentMethodLabel(tx.paymentMethod, tx.latestPayment?.mode)
               : "Hoàn tất nghiệm thu",
+            tx.cashStatus === "UNCONFIRMED"
+              ? "Chưa được xác nhận"
+              : tx.cashStatus === "CONFIRMED"
+                ? "Thợ đã xác nhận"
+                : "",
           ]
             .map(escapeCsvCell)
             .join(","),
@@ -311,6 +331,12 @@ function IncomeStatistics() {
               {data.summary.completedCountThisMonth} đơn hoàn thành · Đã trừ{" "}
               {formatVnd(data.summary.completedCommissionThisMonth)} hoa hồng
             </p>
+            {data.summary.unconfirmedCashThisMonth > 0 && (
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                Chưa tính {formatVnd(data.summary.unconfirmedCashThisMonth)} tiền mặt chưa được xác nhận.
+                Mở đơn và bấm &quot;Đã thu đủ tiền&quot; nếu bạn đã nhận.
+              </p>
+            )}
           </section>
 
           {/* Biểu đồ cột 6 tháng gần nhất (SVG/Tailwind thuần) */}
@@ -483,7 +509,11 @@ function IncomeStatistics() {
                                   tx.latestPayment.mode,
                                 )}
                               </span>
-                              <PaymentStatusBadge status={tx.latestPayment.status} />
+                              <PaymentStatusBadge
+                                status={tx.latestPayment.status}
+                                cashUnconfirmed={tx.cashStatus === "UNCONFIRMED"}
+                              />
+                              <SettlementNote tx={tx} />
                             </div>
                           ) : (
                             <span className="text-xs text-muted-foreground">

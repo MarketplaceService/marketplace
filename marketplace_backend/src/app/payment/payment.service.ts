@@ -1,5 +1,7 @@
 import { WalletService, DEBT_ORDER_BASE } from './wallet/wallet.service';
 import { LostCod, WalletLedger } from './wallet/wallet-ledger';
+import { LifecycleSignal } from './lifecycle-signal';
+import { directCash } from 'src/app/booking/lifecycle/lifecycle-rules';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
@@ -108,7 +110,13 @@ type PaymentDetails = Record<string, unknown>;
 
 type AccessBooking = Pick<
   Booking,
-  'id' | 'bookingCode' | 'status' | 'customerId' | 'totalPrice'
+  | 'id'
+  | 'bookingCode'
+  | 'status'
+  | 'customerId'
+  | 'totalPrice'
+  | 'startDeadlineAt'
+  | 'workReportedAt'
 > & { provider?: { userId: string } | null };
 
 /**
@@ -245,6 +253,7 @@ export class PaymentService {
     private readonly logger: PinoLogger,
     private readonly wallets: WalletService,
     @Optional() private readonly realtimePublisher?: RealtimePublisher,
+    @Optional() private readonly signal?: LifecycleSignal,
   ) {
     this.logger.setContext(PaymentService.name);
   }
@@ -408,10 +417,104 @@ export class PaymentService {
       apiConflict('errors.payment.unpaid');
     }
 
-    cod.status = PaymentStatus.COMPLETED;
-    cod.paidAt = cod.paidAt ?? new Date();
-    await repo.save(cod);
+    // Nghiệm thu không phải bằng chứng đã thu tiền: khoản COD chờ thợ xác nhận (confirmDirectCash)
     return toPaymentSummary(cod);
+  }
+
+  async confirmDirectCash(
+    manager: EntityManager,
+    input: { bookingId: string; totalPrice: number; amount: number },
+  ): Promise<void> {
+    const repo = manager.getRepository(Payment);
+    const payments = await repo.find({
+      where: { bookingId: input.bookingId },
+      order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const cash = directCash(
+      { totalPrice: input.totalPrice, cashConfirmedAt: null },
+      payments,
+    );
+    if (cash.status !== 'UNCONFIRMED') {
+      apiConflict('errors.booking.noCashDue');
+    }
+    if (cash.amount !== input.amount) {
+      apiConflict('errors.booking.amountChanged');
+    }
+    const cod = payments.find(
+      (p) =>
+        p.paymentMethod === PaymentMethod.COD &&
+        p.status === PaymentStatus.PENDING,
+    );
+    if (cod) {
+      cod.status = PaymentStatus.COMPLETED;
+      cod.paidAt = new Date();
+      await repo.save(cod);
+    }
+  }
+
+  async switchToCash(
+    manager: EntityManager,
+    bookingId: string,
+    amount: number,
+  ): Promise<void> {
+    const repo = manager.getRepository(Payment);
+    const payments = await repo.find({
+      where: { bookingId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    this.assertNotPaid(payments);
+    const open = payments.filter((p) => p.status === PaymentStatus.PENDING);
+    for (const payment of open) {
+      this.markCancelled(
+        payment,
+        'Quản trị viên chuyển đơn sang trả trực tiếp cho thợ',
+      );
+    }
+    if (open.length > 0) await repo.save(open);
+    await this.insertPayment(manager, bookingId, PaymentMethod.COD, amount);
+  }
+
+  async reconcile(bookingId: string): Promise<boolean> {
+    const payments = await this.paymentRepo.find({
+      where: { bookingId, paymentMethod: PaymentMethod.PAYOS },
+    });
+    let known = true;
+    for (const payment of payments) {
+      await this.expireDemoIfNeeded(payment);
+      if (
+        !hasLiveFootprint(payment) ||
+        payment.status === PaymentStatus.COMPLETED ||
+        payment.status === PaymentStatus.REFUNDED
+      ) {
+        continue;
+      }
+      if (!this.gateways.payosGateway.isReady()) {
+        known = false;
+        continue;
+      }
+      if (
+        isCreateUncertain(payment) &&
+        payment.status === PaymentStatus.PENDING
+      ) {
+        await this.settleUncertainCreate(payment.id);
+        const after = await this.paymentRepo.findOne({
+          where: { id: payment.id },
+        });
+        if (after?.status === PaymentStatus.PENDING) known = false;
+        continue;
+      }
+      try {
+        const state = await this.gateways.payosGateway.fetchState(
+          payment.payosOrderCode,
+        );
+        await this.applyGatewayState(payment.id, state);
+      } catch (error) {
+        if (!(error instanceof PaymentGatewayError)) throw error;
+        known = false;
+      }
+    }
+    return known;
   }
 
   /**
@@ -480,7 +583,19 @@ export class PaymentService {
     if (payments.length === 0) return null;
 
     const paid = payments.find((p) => isCountedPaid(p));
-    if (paid) return toPaymentSummary(paid);
+    if (paid) {
+      // Thợ đã xác nhận thu tiền mặt theo số cũ: xác nhận đó hết hiệu lực
+      if (
+        paid.paymentMethod === PaymentMethod.COD &&
+        Math.round(Number(paid.amount)) !== normalized
+      ) {
+        paid.amount = normalized;
+        paid.status = PaymentStatus.PENDING;
+        paid.paidAt = null;
+        await repo.save(paid);
+      }
+      return toPaymentSummary(paid);
+    }
 
     const pendingPayments = payments.filter(
       (p) => p.status === PaymentStatus.PENDING,
@@ -746,11 +861,14 @@ export class PaymentService {
 
     await this.applyGatewayState(payment.id, state);
     await this.releaseGatewayLinks(payment.bookingId);
-    const next = await this.getStatusById(payment.id);
-    if (next.payment.status !== previousStatus) {
+    // Phát trước khi đơn đi tiếp theo khoản tiền vừa đối soát
+    if (
+      (await this.getStatusById(payment.id)).payment.status !== previousStatus
+    ) {
       await this.emitPaymentRealtime(payment.id, 'synced');
     }
-    return next;
+    await this.signal?.emit(payment.bookingId);
+    return this.getStatusById(payment.id);
   }
 
   /**
@@ -839,6 +957,7 @@ export class PaymentService {
         includeWallet: true,
       });
     }
+    await this.signal?.emit(payment.bookingId);
     return { success: true };
   }
 
@@ -899,7 +1018,7 @@ export class PaymentService {
       await this.emitPaymentRealtime(id, 'method_changed');
       return this.getStatusById(id);
     }
-    this.assertPayableBooking(booking.status);
+    this.assertPayableBooking(booking);
 
     const payments = await this.paymentRepo.find({
       where: { bookingId },
@@ -940,7 +1059,7 @@ export class PaymentService {
       if (locked.customerId !== actor.id) {
         apiForbidden('errors.payment.forbidden');
       }
-      this.assertPayableBooking(locked.status);
+      this.assertPayableBooking(locked);
 
       const repo = manager.getRepository(Payment);
       const current = await repo.find({
@@ -1008,6 +1127,7 @@ export class PaymentService {
       includeWallet: method === PaymentMethod.COD,
       affectedCustomerIds: affected.map((row) => row.customerId),
     });
+    await this.signal?.emit(bookingId);
     return this.getStatusById(result.paymentId);
   }
 
@@ -1076,6 +1196,7 @@ export class PaymentService {
       outcome === 'success' ? 'demo_completed' : 'demo_failed',
       { includeWallet: outcome === 'success' },
     );
+    await this.signal?.emit(payment.bookingId);
     return this.getStatusById(paymentId);
   }
 
@@ -1094,12 +1215,24 @@ export class PaymentService {
     return method;
   }
 
-  private assertPayableBooking(status: BookingStatus): void {
+  private assertPayableBooking(
+    booking: Pick<Booking, 'status' | 'startDeadlineAt' | 'workReportedAt'>,
+  ): void {
+    const { status } = booking;
     if (status === BookingStatus.PENDING) {
       apiConflict('errors.payment.bookingNotConfirmed');
     }
     if (!PAYABLE_BOOKING_STATUSES.has(status)) {
       apiConflict('errors.payment.bookingClosed');
+    }
+    // Link mới không kéo dài hạn bắt đầu. Đơn đang xác minh vì khách báo thợ đang làm thì vẫn trả được
+    if (
+      status === BookingStatus.CONFIRMED &&
+      booking.startDeadlineAt &&
+      new Date() >= booking.startDeadlineAt &&
+      !booking.workReportedAt
+    ) {
+      apiConflict('errors.booking.deadlinePassed');
     }
   }
 
@@ -1712,6 +1845,8 @@ export class PaymentService {
         status: true,
         customerId: true,
         totalPrice: true,
+        startDeadlineAt: true,
+        workReportedAt: true,
         provider: { id: true, userId: true },
       },
     });

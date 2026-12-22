@@ -18,6 +18,11 @@ import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
 import { BookingStatusHistory } from './entities/booking-status-history.entity';
 import { Booking } from './entities/booking.entity';
+import { AdminCaseController } from './lifecycle/admin-case.controller';
+import { AdminCaseService } from './lifecycle/admin-case.service';
+import { BookingLifecycleService } from './lifecycle/booking-lifecycle.service';
+import { LifecycleNoticeService } from './lifecycle/lifecycle-notice.service';
+import { LifecycleRealtime } from './lifecycle/lifecycle-realtime';
 import { ProviderBookingController } from './provider-booking.controller';
 
 @Module({
@@ -44,8 +49,16 @@ import { ProviderBookingController } from './provider-booking.controller';
     BookingController,
     ProviderBookingController,
     BookingSyncController,
+    AdminCaseController,
   ],
-  providers: [BookingService, BookingSyncService],
-  exports: [BookingService],
+  providers: [
+    BookingService,
+    BookingSyncService,
+    BookingLifecycleService,
+    LifecycleNoticeService,
+    LifecycleRealtime,
+    AdminCaseService,
+  ],
+  exports: [BookingService, LifecycleRealtime],
 })
 export class BookingModule {}

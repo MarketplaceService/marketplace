@@ -1,3 +1,7 @@
+import {
+  blockingRefundSql,
+  openHoldSql,
+} from 'src/app/booking/lifecycle/booking-case';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Booking } from 'src/app/booking/entities/booking.entity';
@@ -23,7 +27,7 @@ import {
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { AdminKpiQueryDto } from './dto/admin-dashboard.dto';
 
-const COMPLETED_AT_EXPR = `COALESCE((SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
+const COMPLETED_AT_EXPR = `COALESCE(booking.completed_at, (SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
 
 export interface ResolvedPeriod {
   key: string;
@@ -64,6 +68,7 @@ export class AdminDashboardService {
       openProviderReports,
       pendingRefunds,
       eligibleSettlements,
+      [{ count: openCases }],
     ] = await Promise.all([
       this.providerRepo.count({
         where: { verificationStatus: VerificationStatus.PENDING },
@@ -100,16 +105,12 @@ export class AdminDashboardService {
         .andWhere(
           'NOT EXISTS (SELECT 1 FROM provider_settlement s WHERE s.booking_id = booking.id)',
         )
-        .andWhere(
-          'NOT EXISTS (SELECT 1 FROM payment_refund r WHERE r.booking_id = booking.id AND r.status IN (:...blocking))',
-          {
-            blocking: [
-              RefundRequestStatus.REQUESTED,
-              RefundRequestStatus.APPROVED_SIMULATED,
-            ],
-          },
-        )
+        .andWhere(`NOT ${blockingRefundSql('booking.id', 'payment.id')}`)
+        .andWhere(`NOT ${openHoldSql('booking.id')}`)
         .getCount(),
+      this.dataSource.query<{ count: number }[]>(
+        "SELECT count(*)::int AS count FROM booking_case WHERE status='OPEN'",
+      ),
     ]);
 
     return {
@@ -119,8 +120,13 @@ export class AdminDashboardService {
       openProviderReports,
       pendingRefunds,
       eligibleSettlements,
+      openCases,
       totalPendingTasks:
-        pendingProviders + openReports + pendingRefunds + eligibleSettlements,
+        pendingProviders +
+        openReports +
+        pendingRefunds +
+        eligibleSettlements +
+        openCases,
     };
   }
 
@@ -403,8 +409,8 @@ export class AdminDashboardService {
         .andWhere(`${COMPLETED_AT_EXPR} >= :start`, { start })
         .andWhere(`${COMPLETED_AT_EXPR} < :end`, { end })
         .andWhere(
-          'NOT EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id AND p.status = :paidStatus AND p.manual_review_required = false)',
-          { paidStatus: PaymentStatus.COMPLETED },
+          // Chỉ đơn cũ chưa có giao dịch. Khoản COD chưa được xác nhận không tính là đã thu
+          'NOT EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id)',
         )
         .getRawOne<{ total: string }>(),
     ]);

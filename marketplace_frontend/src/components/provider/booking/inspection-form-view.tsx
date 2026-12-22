@@ -1,5 +1,6 @@
 "use client";
 
+import { LifecycleLine } from "@/components/booking/booking-lifecycle";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -416,6 +417,14 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
           </h1>
           <BookingStatusBadge status={booking.status} />
         </div>
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <LifecycleLine lifecycle={booking.lifecycle} className="text-sm" />
+        <p className="mt-1 text-sm text-muted-foreground">
+          Nộp đủ ảnh Trước/Sau thì khách có 24 giờ để nghiệm thu. Nội dung hoặc số tiền thay đổi mới
+          tính lại 24 giờ, tối đa 3 lần sửa; sửa thêm sẽ chuyển quản trị viên xác minh.
+        </p>
       </div>
 
       {/* Tóm tắt thông tin đơn & giá niêm yết */}

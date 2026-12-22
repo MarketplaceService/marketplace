@@ -18,6 +18,7 @@ import {
   isCountedPaid,
   isPaymentLinkExpired,
   isPaymentPending,
+  isCashUnconfirmed,
 } from "@/lib/payment";
 import { FREE_TRAVEL_KM, formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
@@ -275,6 +276,13 @@ export function BookingPaymentCard({
       ? Math.round(booking.totalPrice - paidOnlineAmount)
       : 0;
   const payable = isBookingPayable(booking.status);
+  const { directCash } = booking;
+  const cashText =
+    directCash.status === "CONFIRMED"
+      ? `Thợ đã xác nhận thu ${formatVnd(directCash.amount)}${directCash.confirmedAt ? ` lúc ${formatVnDateTime(directCash.confirmedAt)}` : ""}.`
+      : isCashUnconfirmed(booking)
+        ? `Tiền mặt chưa được xác nhận: thợ chưa xác nhận đã thu ${formatVnd(directCash.amount)}.`
+        : null;
   const canAct = canManagePayment && payable;
   const { data: methodsData } = usePaymentMethods({
     enabled: canAct || (canManagePayment && booking.codAvailable === false),
@@ -287,6 +295,7 @@ export function BookingPaymentCard({
 
   const renderCustomerState = (current: BookingPaymentSummary) => {
     if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
+    if (current.paymentMethod === "cod" && booking.status === "COMPLETED" && cashText) return null;
     if (isCountedPaid(current)) return <PaidNote payment={current} />;
     if (current.status === "refunded") return <RefundedPaymentNote payment={current} />;
 
@@ -452,6 +461,7 @@ export function BookingPaymentCard({
   // Thợ và admin chỉ thấy trạng thái, không thấy QR hay nút thanh toán
   const renderObserverState = (current: BookingPaymentSummary) => {
     if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
+    if (current.paymentMethod === "cod" && booking.status === "COMPLETED" && cashText) return null;
     if (isCountedPaid(current)) return <PaidNote payment={current} />;
     if (current.status === "refunded") return <RefundedPaymentNote payment={current} />;
 
@@ -497,7 +507,10 @@ export function BookingPaymentCard({
         {payment ? (
           <span className="flex flex-wrap items-center gap-1.5">
             <PaymentModeBadge mode={payment.mode} />
-            <PaymentStatusBadge status={payment.status} />
+            <PaymentStatusBadge
+              status={payment.status}
+              cashUnconfirmed={payment.paymentMethod === "cod" && isCashUnconfirmed(booking)}
+            />
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
@@ -566,6 +579,8 @@ export function BookingPaymentCard({
           </div>
         )}
       </div>
+
+      {cashText && <p className={cn(NOTE_BOX, "border-border bg-muted/40 text-foreground")}>{cashText}</p>}
 
       {payment &&
         (canManagePayment

@@ -117,6 +117,9 @@ describe('BookingService', () => {
       syncAmountOnBookingUpdate: syncAmountOnBookingUpdateMock,
       cancelOrRefund: cancelOrRefundMock,
       releaseGatewayLinks: releaseGatewayLinksMock,
+      reconcile: jest.fn().mockResolvedValue(true),
+      confirmDirectCash: jest.fn().mockResolvedValue(undefined),
+      switchToCash: jest.fn().mockResolvedValue(undefined),
       findByBookingId: jest.fn().mockResolvedValue([]),
       findLatestByBookingIds: jest.fn().mockResolvedValue(new Map()),
     };

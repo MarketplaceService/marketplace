@@ -6,7 +6,10 @@ import {
   walletFunds,
 } from '../payment/wallet/wallet-ledger';
 import { WalletService } from '../payment/wallet/wallet.service';
-import { Injectable, Optional } from '@nestjs/common';
+import { LifecycleSignal } from '../payment/lifecycle-signal';
+import { Payment } from '../payment/entities/payment.entity';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { Address } from 'src/app/address/entities/address.entity';
@@ -49,6 +52,7 @@ import {
   dayOfWeekOf,
   isValidDateOnly,
   todayInVietnam,
+  toVnDisplay,
   toVnIsoString,
   vnDateTime,
 } from 'src/shared/utils/vn-time';
@@ -84,6 +88,7 @@ import {
   BookingInspectionData,
   InspectionPhoto,
 } from './booking.types';
+import { CompleteBookingDto } from './dto/booking-action.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { PreviewBookingDto } from './dto/preview-booking.dto';
 import {
@@ -92,6 +97,32 @@ import {
   GetProviderWalletQueryDto,
 } from './dto/query-bookings.dto';
 import { SubmitInspectionDto } from './dto/submit-inspection.dto';
+import { loadAcceptDeadline } from './lifecycle/accept-deadline';
+import {
+  bookingParties,
+  enqueueNotice,
+  hasOpenHold,
+  loadLifecycleFacts,
+  openCase,
+  openHoldSql,
+  recordHistory,
+} from './lifecycle/booking-case';
+import { LifecycleRealtime } from './lifecycle/lifecycle-realtime';
+import {
+  ACCEPTANCE_MS,
+  currentDeadline,
+  describeLifecycle,
+  directCash,
+  isMoneyClear,
+  LifecycleFacts,
+  LifecycleViewer,
+  markCompleted,
+  markStarted,
+  MAX_INSPECTION_EDITS,
+  moneyState,
+  NO_FACTS,
+  START_GRACE_MS,
+} from './lifecycle/lifecycle-rules';
 import { BookingStatusHistory } from './entities/booking-status-history.entity';
 import { Booking } from './entities/booking.entity';
 
@@ -102,7 +133,21 @@ const ACTIVE_BOOKING_STATUSES = [
 ];
 
 // Mốc hoàn tất bất biến từ nhật ký trạng thái, tránh lệch tháng doanh thu khi booking.updated_at thay đổi sau này
-const COMPLETED_AT_EXPR = `COALESCE((SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
+const COMPLETED_AT_EXPR = `COALESCE(booking.completed_at, (SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
+
+type ProviderSettlementLabel =
+  | 'RECORDED_SIMULATED'
+  | 'PENDING'
+  | 'CASH_DIRECT'
+  | 'REFUND_BLOCKED'
+  | 'UNDER_REVIEW';
+
+/** Thao tác tới khi bước đã hết hạn. Kết quả do bộ xử lý thời hạn quyết định, không theo ai bấm trước */
+class DeadlinePassedError extends ConflictException {
+  constructor() {
+    super(translateApiMessage('errors.booking.deadlinePassed'));
+  }
+}
 
 interface AreaEvaluation {
   inServiceArea: boolean;
@@ -170,6 +215,8 @@ export class BookingService {
     @Optional() private readonly notificationService?: NotificationService,
     @Optional() private readonly commissionService?: CommissionService,
     @Optional() private readonly realtimePublisher?: RealtimePublisher,
+    @Optional() private readonly signal?: LifecycleSignal,
+    @Optional() private readonly realtime?: LifecycleRealtime,
   ) {}
 
   async previewBooking(userId: string, dto: PreviewBookingDto) {
@@ -263,7 +310,21 @@ export class BookingService {
       startAt.getTime() + service.durationMinutes * 60_000,
     );
 
+    const acceptDeadlineAt =
+      startAt > now
+        ? await loadAcceptDeadline(
+            this.dataSource.manager,
+            service.provider.id,
+            now,
+            startAt,
+          )
+        : null;
+
     return {
+      /** Thợ phải nhận trước mốc này, nếu đặt ngay bây giờ */
+      acceptDeadlineAt: acceptDeadlineAt
+        ? toVnIsoString(acceptDeadlineAt)
+        : null,
       codAvailable:
         capacity(
           await walletFunds(this.dataSource.manager, service.provider.id),
@@ -357,6 +418,7 @@ export class BookingService {
       scheduledStartAt: Date;
       scheduledEndAt: Date;
       updatedAt: Date;
+      acceptDeadlineAt: Date;
     } | null = null;
 
     try {
@@ -508,6 +570,13 @@ export class BookingService {
         ) {
           apiConflict('errors.wallet.codUnavailable');
         }
+        // Chốt hạn lúc đặt: thợ đổi lịch làm việc sau đó không kéo dài đơn
+        const acceptDeadlineAt = await loadAcceptDeadline(
+          manager,
+          service.provider.id,
+          now,
+          startAt,
+        );
         const bookingRepository = manager.getRepository(Booking);
         const savedBooking = await bookingRepository.save(
           bookingRepository.create({
@@ -528,6 +597,8 @@ export class BookingService {
             status: BookingStatus.PENDING,
             cancelledBy: null,
             cancelReason: null,
+            acceptDeadlineAt,
+            startDeadlineAt: new Date(startAt.getTime() + START_GRACE_MS),
           }),
         );
 
@@ -539,6 +610,7 @@ export class BookingService {
             newStatus: BookingStatus.PENDING,
             changedBy: userId,
             reason: 'Khách hàng tạo đơn đặt lịch',
+            deadlineAt: acceptDeadlineAt,
           }),
         );
 
@@ -561,6 +633,7 @@ export class BookingService {
             scheduledStartAt: savedBooking.scheduledStartAt,
             scheduledEndAt: savedBooking.scheduledEndAt,
             updatedAt: savedBooking.updatedAt ?? new Date(),
+            acceptDeadlineAt,
           };
         }
       });
@@ -606,7 +679,7 @@ export class BookingService {
       await this.notificationService.createNotification({
         userId: ev.providerUserId,
         title: 'Bạn có đơn đặt lịch mới',
-        body: `Đơn #${ev.bookingCode} (${ev.serviceTitle}) đang chờ bạn xác nhận.`,
+        body: `Đơn #${ev.bookingCode} (${ev.serviceTitle}) đang chờ bạn xác nhận, chậm nhất ${toVnDisplay(ev.acceptDeadlineAt)}. Bạn nhận được cả ngoài giờ làm việc.`,
         type: NotificationType.BOOKING,
         referenceType: 'BOOKING',
         referenceId: ev.bookingId,
@@ -704,6 +777,8 @@ export class BookingService {
       // Đơn trả trước phải được thanh toán xong mới bắt đầu làm (BR05)
       onBeforeTransition: (manager, booking) =>
         this.bookingPaymentPort.assertReadyToStart(manager, booking.id),
+      onBeforeSave: (booking) =>
+        markStarted(booking, booking.workReportedAt ?? new Date()),
     });
 
     return this.getBookingDetail(
@@ -766,106 +841,183 @@ export class BookingService {
       providerUserId: string;
       status: BookingStatus;
       updatedAt: Date;
+      revised: boolean;
+      deadlineAt: Date;
     } | null = null;
 
-    await this.dataSource.transaction(async (manager) => {
-      const booking = await manager.getRepository(Booking).findOne({
-        where: { id: bookingId },
-        lock: { mode: 'pessimistic_write' },
-      });
+    await this.dataSource
+      .transaction(async (manager) => {
+        const booking = await manager.getRepository(Booking).findOne({
+          where: { id: bookingId },
+          lock: { mode: 'pessimistic_write' },
+        });
 
-      if (!booking) {
-        apiNotFound('errors.booking.notFound');
-      }
+        if (!booking) {
+          apiNotFound('errors.booking.notFound');
+        }
 
-      const provider = await manager.getRepository(ProviderProfile).findOne({
-        where: { id: booking.providerId },
-        select: { id: true, userId: true },
-      });
+        const provider = await manager.getRepository(ProviderProfile).findOne({
+          where: { id: booking.providerId },
+          select: { id: true, userId: true },
+        });
 
-      if (!provider || provider.userId !== providerUserId) {
-        apiForbidden('errors.booking.forbidden');
-      }
+        if (!provider || provider.userId !== providerUserId) {
+          apiForbidden('errors.booking.forbidden');
+        }
 
-      if (booking.status !== BookingStatus.IN_PROGRESS) {
-        apiConflict('errors.booking.invalidTransition');
-      }
+        if (booking.status !== BookingStatus.IN_PROGRESS) {
+          apiConflict('errors.booking.invalidTransition');
+        }
 
-      if (!dto.before?.length || !dto.after?.length) {
-        apiBadRequest('errors.booking.missingInspectionImages');
-      }
+        const now = new Date();
+        await this.assertBeforeDeadline(manager, booking, now);
+        const priorRevision = booking.inspectionRevision ?? 0;
 
-      const nextInspection: BookingInspectionData = {
-        ...(booking.inspectionImages?.initial?.length
-          ? { initial: booking.inspectionImages.initial }
-          : {}),
-        before: dto.before.map((item) => ({
-          url: this.toManagedImagePath(
-            item.url,
-            `bookings/inspections/${bookingId}/before/`,
-          ),
-          ...(item.caption ? { caption: item.caption } : {}),
-          capturedAt: item.capturedAt,
-        })),
-        after: dto.after.map((item) => ({
-          url: this.toManagedImagePath(
-            item.url,
-            `bookings/inspections/${bookingId}/after/`,
-          ),
-          ...(item.caption ? { caption: item.caption } : {}),
-          capturedAt: item.capturedAt,
-        })),
-        ...(dto.technicalSpecs?.length
-          ? {
-              technicalSpecs: dto.technicalSpecs.map((spec) => ({
-                label: spec.label,
-                value: spec.value,
-                ...(spec.status ? { status: spec.status } : {}),
-              })),
-            }
-          : {}),
-        ...(dto.extraMaterials?.length
-          ? {
-              extraMaterials: dto.extraMaterials.map((item) => ({
-                name: item.name,
-                quantity: Number(item.quantity),
-                unitPrice: Number(item.unitPrice),
-                reason: item.reason,
-              })),
-            }
-          : {}),
-        ...(dto.fieldNote ? { fieldNote: dto.fieldNote } : {}),
-        submittedAt: new Date().toISOString(),
-      };
+        if (!dto.before?.length || !dto.after?.length) {
+          apiBadRequest('errors.booking.missingInspectionImages');
+        }
 
-      const baseTotal = calculateBaseTotalFromSnapshot(
-        booking.serviceAddressSnapshot,
-        Number(booking.totalPrice),
-        booking.inspectionImages?.extraMaterials,
-      );
-      const extraMaterialsTotal = calculateExtraMaterialsTotal(
-        nextInspection.extraMaterials,
-      );
-      const nextTotalPrice = baseTotal + extraMaterialsTotal;
+        const nextInspection: BookingInspectionData = {
+          ...(booking.inspectionImages?.initial?.length
+            ? { initial: booking.inspectionImages.initial }
+            : {}),
+          before: dto.before.map((item) => ({
+            url: this.toManagedImagePath(
+              item.url,
+              `bookings/inspections/${bookingId}/before/`,
+            ),
+            ...(item.caption ? { caption: item.caption } : {}),
+            capturedAt: item.capturedAt,
+          })),
+          after: dto.after.map((item) => ({
+            url: this.toManagedImagePath(
+              item.url,
+              `bookings/inspections/${bookingId}/after/`,
+            ),
+            ...(item.caption ? { caption: item.caption } : {}),
+            capturedAt: item.capturedAt,
+          })),
+          ...(dto.technicalSpecs?.length
+            ? {
+                technicalSpecs: dto.technicalSpecs.map((spec) => ({
+                  label: spec.label,
+                  value: spec.value,
+                  ...(spec.status ? { status: spec.status } : {}),
+                })),
+              }
+            : {}),
+          ...(dto.extraMaterials?.length
+            ? {
+                extraMaterials: dto.extraMaterials.map((item) => ({
+                  name: item.name,
+                  quantity: Number(item.quantity),
+                  unitPrice: Number(item.unitPrice),
+                  reason: item.reason,
+                })),
+              }
+            : {}),
+          ...(dto.fieldNote ? { fieldNote: dto.fieldNote } : {}),
+          submittedAt: now.toISOString(),
+        };
 
-      booking.inspectionImages = nextInspection;
-      booking.totalPrice = nextTotalPrice;
-      await manager.getRepository(Booking).save(booking);
-      await this.bookingPaymentPort.syncAmountOnBookingUpdate(
-        manager,
-        booking.id,
-        nextTotalPrice,
-      );
-      inspectionEvent = {
-        bookingId: booking.id,
-        bookingCode: booking.bookingCode,
-        customerId: booking.customerId,
-        providerId: booking.providerId,
-        providerUserId,
-        status: booking.status,
-        updatedAt: booking.updatedAt ?? new Date(),
-      };
-    });
+        // Gửi lại cùng nội dung không tạo lần sửa và không gia hạn
+        if (
+          hasRequiredInspectionPhotos(booking.inspectionImages) &&
+          isDeepStrictEqual(
+            { ...booking.inspectionImages, submittedAt: null },
+            // jsonb bỏ các trường undefined nên phải chuẩn hóa trước khi so sánh
+            JSON.parse(
+              JSON.stringify({ ...nextInspection, submittedAt: null }),
+            ),
+          )
+        ) {
+          return;
+        }
+        if (priorRevision > MAX_INSPECTION_EDITS + 1) {
+          apiConflict('errors.booking.inspectionLocked');
+        }
+        const stalling = priorRevision > MAX_INSPECTION_EDITS;
+
+        const baseTotal = calculateBaseTotalFromSnapshot(
+          booking.serviceAddressSnapshot,
+          Number(booking.totalPrice),
+          booking.inspectionImages?.extraMaterials,
+        );
+        const extraMaterialsTotal = calculateExtraMaterialsTotal(
+          nextInspection.extraMaterials,
+        );
+        const nextTotalPrice = baseTotal + extraMaterialsTotal;
+
+        const cashInvalidated =
+          booking.cashConfirmedAt != null &&
+          Math.round(Number(booking.totalPrice)) !== nextTotalPrice;
+        if (cashInvalidated) {
+          booking.cashConfirmedAt = null;
+          booking.cashConfirmedBy = null;
+          booking.cashConfirmedAmount = null;
+        }
+        booking.inspectionImages = nextInspection;
+        booking.totalPrice = nextTotalPrice;
+        booking.inspectionRevision = priorRevision + 1;
+        if (!stalling || !booking.acceptanceDeadlineAt) {
+          booking.acceptanceDeadlineAt = new Date(
+            now.getTime() + ACCEPTANCE_MS,
+          );
+        }
+        await manager.getRepository(Booking).save(booking);
+        await manager.query(
+          `INSERT INTO booking_inspection_revision(booking_id,revision,content,total_price,submitted_by,submitted_at,deadline_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [
+            booking.id,
+            booking.inspectionRevision,
+            nextInspection,
+            nextTotalPrice,
+            providerUserId,
+            now,
+            booking.acceptanceDeadlineAt,
+          ],
+        );
+        await recordHistory(manager, {
+          bookingId: booking.id,
+          oldStatus: booking.status,
+          newStatus: booking.status,
+          userId: providerUserId,
+          event: priorRevision ? 'INSPECTION_UPDATED' : 'INSPECTION_SUBMITTED',
+          reason:
+            (priorRevision
+              ? `Thợ sửa biên bản nghiệm thu (lần ${priorRevision})`
+              : 'Thợ nộp biên bản nghiệm thu đủ ảnh Trước/Sau') +
+            (cashInvalidated
+              ? '. Số tiền thay đổi nên xác nhận đã thu trước đó hết hiệu lực'
+              : ''),
+          deadlineAt: booking.acceptanceDeadlineAt,
+        });
+        if (stalling) {
+          await openCase(manager, {
+            bookingId: booking.id,
+            code: 'INSPECTION_STALLING',
+            now,
+          });
+        }
+        await this.bookingPaymentPort.syncAmountOnBookingUpdate(
+          manager,
+          booking.id,
+          nextTotalPrice,
+        );
+        inspectionEvent = {
+          bookingId: booking.id,
+          bookingCode: booking.bookingCode,
+          customerId: booking.customerId,
+          providerId: booking.providerId,
+          providerUserId,
+          status: booking.status,
+          updatedAt: booking.updatedAt ?? new Date(),
+          revised: priorRevision > 0,
+          deadlineAt: booking.acceptanceDeadlineAt,
+        };
+      })
+      .catch((error: unknown) => this.rethrowAfterSync(bookingId, error));
 
     await this.bookingPaymentPort.releaseGatewayLinks(bookingId);
 
@@ -894,8 +1046,10 @@ export class BookingService {
       const ev = inspectionEvent;
       await this.notificationService.createNotification({
         userId: ev.customerId,
-        title: `Đơn #${ev.bookingCode} đã có ảnh nghiệm thu`,
-        body: 'Thợ đã tải ảnh Trước/Sau khi sửa. Vui lòng kiểm tra và xác nhận hoàn tất đơn.',
+        title: ev.revised
+          ? `Biên bản đơn #${ev.bookingCode} đã được sửa`
+          : `Đơn #${ev.bookingCode} đã có ảnh nghiệm thu`,
+        body: `Vui lòng kiểm tra rồi xác nhận hoàn tất hoặc gửi khiếu nại trước ${toVnDisplay(ev.deadlineAt)}. Quá hạn, đơn tự hoàn tất.`,
         type: NotificationType.BOOKING,
         referenceType: 'BOOKING',
         referenceId: ev.bookingId,
@@ -908,7 +1062,11 @@ export class BookingService {
     );
   }
 
-  async completeBooking(customerUserId: string, bookingId: string) {
+  async completeBooking(
+    customerUserId: string,
+    bookingId: string,
+    options: CompleteBookingDto = {},
+  ) {
     let completedWalletTarget: {
       providerId: string;
       providerUserId: string;
@@ -920,6 +1078,26 @@ export class BookingService {
       actorUser: { id: customerUserId, role: UserRole.CUSTOMER },
       forcedActorRole: 'CUSTOMER',
       historyReason: 'Khách hàng xác nhận nghiệm thu và hoàn tất đơn',
+      photosWaived: options.acknowledgeMissingPhotos === true,
+      historyDetail: (booking) => {
+        const total = Math.round(Number(booking.totalPrice));
+        const missing = !hasRequiredInspectionPhotos(booking.inspectionImages);
+        if (
+          (missing || options.expectedTotal !== undefined) &&
+          options.expectedTotal !== total
+        ) {
+          apiConflict('errors.booking.amountChanged');
+        }
+        if (!missing) return undefined;
+        if (!booking.workDueAt || new Date() < booking.workDueAt) {
+          apiConflict('errors.booking.photosNotDue');
+        }
+        return {
+          event: 'COMPLETED_WITHOUT_PHOTOS',
+          reason: `Khách xác nhận đã làm xong dù thiếu ảnh nghiệm thu, tổng tiền ${total.toLocaleString('vi-VN')}đ`,
+        };
+      },
+      onBeforeSave: (booking) => markCompleted(booking, new Date()),
       onAfterStatusUpdate: async (manager, booking) => {
         const paid = await this.bookingPaymentPort.markCompletedOnAcceptance(
           manager,
@@ -1137,6 +1315,10 @@ export class BookingService {
       items.map((item) => item.id),
     );
 
+    const facts = await loadLifecycleFacts(
+      this.dataSource.manager,
+      items.map((item) => item.id),
+    );
     const [statusCountsRaw, unreviewedCount] = await Promise.all([
       this.bookingRepo
         .createQueryBuilder('booking')
@@ -1180,7 +1362,10 @@ export class BookingService {
         unreviewed: unreviewedCount,
       },
       items: items.map((item) =>
-        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null),
+        this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null, {
+          viewer: 'CUSTOMER',
+          facts: facts.get(item.id),
+        }),
       ),
       total,
       page,
@@ -1212,6 +1397,7 @@ export class BookingService {
       order: {
         statusHistories: {
           createdAt: 'ASC',
+          id: 'ASC',
         },
       },
     });
@@ -1230,6 +1416,9 @@ export class BookingService {
 
     const payments = await this.bookingPaymentPort.findByBookingId(booking.id);
     const latestPayment = payments[0] ?? null;
+    const facts = await loadLifecycleFacts(this.dataSource.manager, [
+      booking.id,
+    ]);
     const funds =
       booking.status === BookingStatus.PENDING &&
       latestPayment?.paymentMethod === String(PaymentMethod.COD)
@@ -1245,6 +1434,9 @@ export class BookingService {
       ...this.serializeBookingSummary(booking, latestPayment, {
         includeCommission: isProvider || isAdmin,
         funds: isProvider ? funds : undefined,
+        viewer: isCustomer ? 'CUSTOMER' : isProvider ? 'PROVIDER' : 'ADMIN',
+        facts: facts.get(booking.id),
+        payments,
       }),
       ...(isCustomer && funds
         ? { codAvailable: capacity(funds) >= (booking.codFee ?? 0) }
@@ -1286,7 +1478,15 @@ export class BookingService {
         oldStatus: history.oldStatus,
         newStatus: history.newStatus,
         changedBy: history.changedBy,
-        changedByName: history.changedByUser?.name ?? null,
+        changedByName:
+          history.actor === 'SYSTEM'
+            ? 'Hệ thống'
+            : (history.changedByUser?.name ?? null),
+        actor: history.actor ?? 'USER',
+        event: history.event ?? null,
+        deadlineAt: history.deadlineAt
+          ? toVnIsoString(history.deadlineAt)
+          : null,
         reason: history.reason,
         createdAt: toVnIsoString(history.createdAt),
       })),
@@ -1385,6 +1585,10 @@ export class BookingService {
     const funds = items.some((b) => b.status === BookingStatus.PENDING)
       ? await walletFunds(this.dataSource.manager, profile.id)
       : undefined;
+    const facts = await loadLifecycleFacts(
+      this.dataSource.manager,
+      items.map((item) => item.id),
+    );
     const [statusCountsRaw, todayCount] = await Promise.all([
       this.bookingRepo
         .createQueryBuilder('booking')
@@ -1432,6 +1636,8 @@ export class BookingService {
         this.serializeBookingSummary(item, paymentMap.get(item.id) ?? null, {
           includeCommission: true,
           funds,
+          viewer: 'PROVIDER',
+          facts: facts.get(item.id),
         }),
       ),
       total,
@@ -1469,7 +1675,7 @@ export class BookingService {
     const txQuery = this.bookingRepo
       .createQueryBuilder('booking')
       .leftJoinAndSelect('booking.customer', 'customer')
-      .addSelect(COMPLETED_AT_EXPR, 'booking_completed_at')
+      .addSelect(COMPLETED_AT_EXPR, 'wallet_completed_at')
       .where('booking.providerId = :providerId', {
         providerId: profile.id,
       })
@@ -1481,7 +1687,7 @@ export class BookingService {
     if (query.paymentMethod) {
       txQuery.andWhere(
         // Chỉ tính khoản thu của đơn, bỏ khoản cần admin xử lý (trả trùng, trả sau khi đơn đóng)
-        `EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id AND p.payment_method = :walletPaymentMethod AND p.status = :walletPaidStatus AND p.manual_review_required = false)`,
+        `EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = booking.id AND p.payment_method = :walletPaymentMethod AND (p.status = :walletPaidStatus OR (p.payment_method = 'cod' AND p.status = 'pending')) AND p.manual_review_required = false)`,
         {
           walletPaymentMethod: query.paymentMethod,
           walletPaidStatus: PaymentStatus.COMPLETED,
@@ -1558,10 +1764,10 @@ export class BookingService {
 
       txQuery
         .clone()
-        .orderBy('booking_completed_at', 'DESC')
+        .orderBy('wallet_completed_at', 'DESC')
         .offset(skip)
         .limit(limit)
-        .getRawAndEntities<{ booking_completed_at: Date | string }>(),
+        .getRawAndEntities<{ wallet_completed_at: Date | string }>(),
 
       query.paymentMethod ? txQuery.clone().getCount() : null,
     ]);
@@ -1613,8 +1819,12 @@ export class BookingService {
         completedCommissionThisMonth: walletCommission.monthCommission,
         completedNetThisMonth: Math.max(
           0,
-          monthGross - walletCommission.monthCommission,
+          monthGross -
+            walletCommission.monthCommission -
+            walletCommission.monthUnconfirmedCash,
         ),
+        /** Khoản thu trực tiếp thợ chưa xác nhận, không tính vào thực thu */
+        unconfirmedCashThisMonth: walletCommission.monthUnconfirmedCash,
         completedCountThisMonth,
         inProgressRevenue: Math.round(Number(inProgressAgg?.revenue) || 0),
         inProgressCount: Number(inProgressAgg?.count) || 0,
@@ -1622,7 +1832,9 @@ export class BookingService {
         totalLifetimeCommission: walletCommission.lifetimeCommission,
         totalLifetimeNetRevenue: Math.max(
           0,
-          lifetimeGross - walletCommission.lifetimeCommission,
+          lifetimeGross -
+            walletCommission.lifetimeCommission -
+            walletCommission.lifetimeUnconfirmedCash,
         ),
         totalCompletedCount: Number(lifetimeAgg?.count) || 0,
       },
@@ -1630,7 +1842,7 @@ export class BookingService {
       transactions: {
         items: txItems.map((item, idx) => {
           const payment = paymentMap.get(item.id) ?? null;
-          const rawCompletedAt = txRawRows[idx]?.booking_completed_at;
+          const rawCompletedAt = txRawRows[idx]?.wallet_completed_at;
           const completedAtDate = rawCompletedAt
             ? new Date(rawCompletedAt)
             : item.updatedAt;
@@ -1654,6 +1866,13 @@ export class BookingService {
             commissionAmount,
             netAmount: Math.max(0, totalPrice - commissionAmount),
             settlementStatus: txFinance?.settlementStatus ?? 'PENDING',
+            settlementDueAt: item.settlementDueAt
+              ? toVnIsoString(item.settlementDueAt)
+              : null,
+            cashStatus: directCash(
+              item,
+              (payment ? [payment] : []) as unknown as Payment[],
+            ).status,
             paymentMethod: payment?.paymentMethod ?? null,
             paymentStatus: payment?.status ?? null,
             latestPayment: payment,
@@ -1828,16 +2047,244 @@ export class BookingService {
     return matched ? matched.status : 'UNAVAILABLE';
   }
 
+  /** Chặn thao tác sau hạn. Đơn đang xác minh hoặc khiếu nại thì hạn tạm dừng */
+  private async assertBeforeDeadline(
+    manager: EntityManager,
+    booking: Booking,
+    now: Date,
+  ): Promise<void> {
+    const deadline = currentDeadline(booking);
+    if (!deadline || now < deadline) return;
+    // Khách đã báo thợ đang làm: đơn sẽ bắt đầu hoặc chuyển xác minh, không bị hủy vì quá giờ
+    if (booking.status === BookingStatus.CONFIRMED && booking.workReportedAt) {
+      return;
+    }
+    if (await hasOpenHold(manager, booking.id)) return;
+    throw new DeadlinePassedError();
+  }
+
+  /** Bước đã quá hạn thì xử lý ngay để người dùng tải lại là thấy kết quả */
+  private async rethrowAfterSync(
+    bookingId: string,
+    error: unknown,
+  ): Promise<never> {
+    if (error instanceof DeadlinePassedError) {
+      await this.signal?.emit(bookingId);
+    }
+    throw error;
+  }
+
+  /**
+   * Khách báo "Thợ đang làm" khi thợ quên bấm, hoặc một bên phủ nhận lời báo của bên kia.
+   * Báo đang làm giữ đơn khỏi bị hủy nhầm; lời phủ nhận mở hồ sơ xác minh có hạn.
+   */
+  async reportWork(userId: string, bookingId: string, working: boolean) {
+    const watch = await this.realtime?.watch(bookingId);
+    const role = await this.dataSource
+      .transaction(async (manager) => {
+        const booking = await this.lockForUpdate(manager, bookingId);
+        const party = await bookingParties(manager, bookingId);
+        const isCustomer = booking.customerId === userId;
+        const isProvider = party.provider_user_id === userId;
+        if (!isCustomer && !isProvider) {
+          apiForbidden('errors.booking.forbidden');
+        }
+        const now = new Date();
+        await this.assertBeforeDeadline(manager, booking, now);
+
+        if (working) {
+          if (booking.workReportedAt) return isCustomer;
+          if (
+            !isCustomer ||
+            booking.status !== BookingStatus.CONFIRMED ||
+            now < booking.scheduledStartAt
+          ) {
+            apiConflict('errors.booking.workReportNotAllowed');
+          }
+          booking.workReportedAt = now;
+          booking.workReportedBy = userId;
+          await manager.getRepository(Booking).save(booking);
+          await recordHistory(manager, {
+            bookingId,
+            oldStatus: booking.status,
+            newStatus: booking.status,
+            userId,
+            event: 'WORK_REPORTED',
+            reason: 'Khách báo thợ đang làm',
+            deadlineAt: booking.startDeadlineAt,
+          });
+          const payments = await manager
+            .getRepository(Payment)
+            .find({ where: { bookingId } });
+          if (!isMoneyClear(moneyState(payments))) {
+            await enqueueNotice(manager, {
+              key: `reported:${bookingId}`,
+              to: [booking.customerId, party.provider_user_id],
+              bookingId,
+              title: `Đơn #${booking.bookingCode}: khách báo thợ đang làm`,
+              body: 'Khách chưa thanh toán đủ online. Nếu tới hạn bắt đầu tiền vẫn chưa rõ, đơn chuyển sang xác minh.',
+            });
+          }
+          return isCustomer;
+        }
+
+        // Chỉ phủ nhận lời của bên kia: thợ phủ nhận khách báo, khách phủ nhận thợ bấm bắt đầu
+        const claimedByCustomer = booking.workReportedAt !== null;
+        const openWork =
+          (booking.status === BookingStatus.IN_PROGRESS &&
+            !hasRequiredInspectionPhotos(booking.inspectionImages)) ||
+          (booking.status === BookingStatus.CONFIRMED && claimedByCustomer);
+        if (!openWork || isCustomer === claimedByCustomer) {
+          apiConflict('errors.booking.workReportNotAllowed');
+        }
+        await recordHistory(manager, {
+          bookingId,
+          oldStatus: booking.status,
+          newStatus: booking.status,
+          userId,
+          event: 'WORK_REFUTED',
+          reason: isCustomer
+            ? 'Khách báo thợ chưa đến hoặc không làm'
+            : 'Thợ báo không thực hiện công việc như khách đã báo',
+        });
+        await openCase(manager, { bookingId, code: 'WORK_CONFLICT', now });
+        return isCustomer;
+      })
+      .catch((error: unknown) => this.rethrowAfterSync(bookingId, error));
+    await watch?.flush(working ? 'work_reported' : 'work_refuted');
+    await this.signal?.emit(bookingId);
+    return this.getBookingDetail(
+      { id: userId, role: role ? UserRole.CUSTOMER : UserRole.PROVIDER },
+      bookingId,
+    );
+  }
+
+  /** Thợ xác nhận đã thu đủ khoản khách trả trực tiếp */
+  async confirmCash(providerUserId: string, bookingId: string, amount: number) {
+    const watch = await this.realtime?.watch(bookingId);
+    await this.dataSource.transaction(async (manager) => {
+      const booking = await this.lockForUpdate(manager, bookingId);
+      const party = await bookingParties(manager, bookingId);
+      if (party.provider_user_id !== providerUserId) {
+        apiForbidden('errors.booking.forbidden');
+      }
+      if (
+        booking.status !== BookingStatus.COMPLETED &&
+        !(
+          booking.status === BookingStatus.IN_PROGRESS &&
+          hasRequiredInspectionPhotos(booking.inspectionImages)
+        )
+      ) {
+        apiConflict('errors.booking.noCashDue');
+      }
+      if (booking.cashConfirmedAt) {
+        // Bấm lặp với cùng số tiền không ghi thêm
+        if (Number(booking.cashConfirmedAmount) === amount) return;
+        apiConflict('errors.booking.amountChanged');
+      }
+      await this.bookingPaymentPort.confirmDirectCash(manager, {
+        bookingId,
+        totalPrice: Number(booking.totalPrice),
+        amount,
+      });
+      booking.cashConfirmedAt = new Date();
+      booking.cashConfirmedBy = providerUserId;
+      booking.cashConfirmedAmount = amount;
+      await manager.getRepository(Booking).save(booking);
+      await recordHistory(manager, {
+        bookingId,
+        oldStatus: booking.status,
+        newStatus: booking.status,
+        userId: providerUserId,
+        event: 'CASH_CONFIRMED',
+        reason: `Thợ xác nhận đã thu đủ ${amount.toLocaleString('vi-VN')}đ`,
+      });
+    });
+    await watch?.flush('cash_confirmed');
+    return this.getBookingDetail(
+      { id: providerUserId, role: UserRole.PROVIDER },
+      bookingId,
+    );
+  }
+
+  /**
+   * Admin giữ đơn cho thợ khi khiếu nại đơn đang làm đã quá hạn bổ sung ảnh: kết luận đó là căn cứ
+   * hoàn tất, nếu không đơn sẽ bị đóng vì thiếu bằng chứng, trái với phân xử.
+   * Người gọi đã khóa đơn và đóng khiếu nại trong cùng transaction.
+   */
+  async completeAfterVerdict(
+    manager: EntityManager,
+    bookingId: string,
+    adminId: string,
+  ): Promise<void> {
+    const booking = await this.lockForUpdate(manager, bookingId);
+    const now = new Date();
+    if (
+      booking.status !== BookingStatus.IN_PROGRESS ||
+      hasRequiredInspectionPhotos(booking.inspectionImages) ||
+      !booking.evidenceDeadlineAt ||
+      now < booking.evidenceDeadlineAt ||
+      (await hasOpenHold(manager, bookingId))
+    ) {
+      return;
+    }
+    const payments = await manager
+      .getRepository(Payment)
+      .find({ where: { bookingId } });
+    if (!isMoneyClear(moneyState(payments))) return;
+
+    booking.status = BookingStatus.COMPLETED;
+    markCompleted(booking, now);
+    await manager.getRepository(Booking).save(booking);
+    await recordHistory(manager, {
+      bookingId,
+      oldStatus: BookingStatus.IN_PROGRESS,
+      newStatus: BookingStatus.COMPLETED,
+      userId: adminId,
+      event: 'COMPLETED_BY_VERDICT',
+      reason: 'Quản trị viên phân xử giữ đơn cho thợ',
+    });
+    const paid = await this.bookingPaymentPort.markCompletedOnAcceptance(
+      manager,
+      bookingId,
+    );
+    if (paid?.paymentMethod === String(PaymentMethod.COD)) {
+      await WalletLedger.finish(manager, booking, 'accept');
+    }
+    const party = await bookingParties(manager, bookingId);
+    await enqueueNotice(manager, {
+      key: `completed:${bookingId}`,
+      to: [party.customer_id, party.provider_user_id],
+      bookingId,
+      title: `Đơn #${party.code} đã hoàn tất theo phân xử`,
+      body: 'Quản trị viên kết luận giữ đơn cho thợ sau khi xem xét khiếu nại.',
+    });
+  }
+
+  private async lockForUpdate(manager: EntityManager, bookingId: string) {
+    const booking = await manager.getRepository(Booking).findOne({
+      where: { id: bookingId },
+      lock: { mode: 'for_no_key_update' },
+    });
+    if (!booking) apiNotFound('errors.booking.notFound');
+    return booking;
+  }
+
   private async transitionBooking(input: {
     bookingId: string;
     targetStatus: BookingStatus;
     actorUser: { id: string; role: UserRole };
     forcedActorRole?: BookingActorRole;
     historyReason: string;
+    photosWaived?: boolean;
     onBeforeTransition?: (
       manager: EntityManager,
       booking: Booking,
     ) => Promise<void>;
+    /** Sự kiện và lý do cụ thể hơn để ghi lịch sử. Ném lỗi thì không chuyển trạng thái */
+    historyDetail?: (
+      booking: Booking,
+    ) => { event: string; reason: string } | undefined;
     onBeforeSave?: (booking: Booking) => void;
     onAfterStatusUpdate?: (
       manager: EntityManager,
@@ -1857,105 +2304,116 @@ export class BookingService {
       releasedWalletHold: boolean;
     } | null = null;
 
-    await this.dataSource.transaction(async (manager) => {
-      const bookingRepo = manager.getRepository(Booking);
-      const booking = await bookingRepo.findOne({
-        where: { id: input.bookingId },
-        lock: {
-          mode:
-            input.targetStatus === BookingStatus.CANCELLED
-              ? 'for_no_key_update'
-              : 'pessimistic_write',
-        },
-      });
+    await this.dataSource
+      .transaction(async (manager) => {
+        const bookingRepo = manager.getRepository(Booking);
+        const booking = await bookingRepo.findOne({
+          where: { id: input.bookingId },
+          lock: {
+            mode:
+              input.targetStatus === BookingStatus.CANCELLED
+                ? 'for_no_key_update'
+                : 'pessimistic_write',
+          },
+        });
 
-      if (!booking) {
-        apiNotFound('errors.booking.notFound');
-      }
+        if (!booking) {
+          apiNotFound('errors.booking.notFound');
+        }
 
-      const provider = await manager.getRepository(ProviderProfile).findOne({
-        where: { id: booking.providerId },
-        select: { id: true, userId: true, displayName: true },
-      });
+        const provider = await manager.getRepository(ProviderProfile).findOne({
+          where: { id: booking.providerId },
+          select: { id: true, userId: true, displayName: true },
+        });
 
-      const isCustomerOwner = booking.customerId === input.actorUser.id;
-      const isProviderOwner = provider?.userId === input.actorUser.id;
-      const isAdmin = input.actorUser.role === UserRole.ADMIN;
+        const isCustomerOwner = booking.customerId === input.actorUser.id;
+        const isProviderOwner = provider?.userId === input.actorUser.id;
+        const isAdmin = input.actorUser.role === UserRole.ADMIN;
 
-      let actorRole: BookingActorRole;
-      if (input.forcedActorRole === 'CUSTOMER') {
-        if (!isCustomerOwner) apiForbidden('errors.booking.forbidden');
-        actorRole = 'CUSTOMER';
-      } else if (input.forcedActorRole === 'PROVIDER') {
-        if (!isProviderOwner) apiForbidden('errors.booking.forbidden');
-        actorRole = 'PROVIDER';
-      } else if (isCustomerOwner) {
-        actorRole = 'CUSTOMER';
-      } else if (isProviderOwner) {
-        actorRole = 'PROVIDER';
-      } else if (isAdmin) {
-        actorRole = 'ADMIN';
-      } else {
-        apiForbidden('errors.booking.forbidden');
-      }
+        let actorRole: BookingActorRole;
+        if (input.forcedActorRole === 'CUSTOMER') {
+          if (!isCustomerOwner) apiForbidden('errors.booking.forbidden');
+          actorRole = 'CUSTOMER';
+        } else if (input.forcedActorRole === 'PROVIDER') {
+          if (!isProviderOwner) apiForbidden('errors.booking.forbidden');
+          actorRole = 'PROVIDER';
+        } else if (isCustomerOwner) {
+          actorRole = 'CUSTOMER';
+        } else if (isProviderOwner) {
+          actorRole = 'PROVIDER';
+        } else if (isAdmin) {
+          actorRole = 'ADMIN';
+        } else {
+          apiForbidden('errors.booking.forbidden');
+        }
 
-      const oldStatus = booking.status;
+        const oldStatus = booking.status;
 
-      assertBookingTransition({
-        currentStatus: oldStatus,
-        targetStatus: input.targetStatus,
-        actor: actorRole,
-        hasInspectionImages: hasRequiredInspectionPhotos(
-          booking.inspectionImages,
-        ),
-      });
+        assertBookingTransition({
+          currentStatus: oldStatus,
+          targetStatus: input.targetStatus,
+          actor: actorRole,
+          hasInspectionImages: hasRequiredInspectionPhotos(
+            booking.inspectionImages,
+          ),
+          photosWaived: input.photosWaived,
+        });
+        // Khách nghiệm thu biên bản đủ ảnh sau hạn vẫn cho cùng kết quả với tự hoàn tất
+        if (
+          input.targetStatus !== BookingStatus.COMPLETED ||
+          !hasRequiredInspectionPhotos(booking.inspectionImages)
+        ) {
+          await this.assertBeforeDeadline(manager, booking, new Date());
+        }
 
-      if (input.onBeforeTransition) {
-        await input.onBeforeTransition(manager, booking);
-      }
+        await input.onBeforeTransition?.(manager, booking);
+        const detail = input.historyDetail?.(booking);
 
-      booking.status = input.targetStatus;
-      input.onBeforeSave?.(booking);
-      const savedBooking = await bookingRepo.save(booking);
+        booking.status = input.targetStatus;
+        input.onBeforeSave?.(booking);
+        const savedBooking = await bookingRepo.save(booking);
 
-      const historyRepo = manager.getRepository(BookingStatusHistory);
-      await historyRepo.save(
-        historyRepo.create({
-          bookingId: savedBooking.id,
-          oldStatus,
-          newStatus: input.targetStatus,
-          changedBy: input.actorUser.id,
-          reason: input.historyReason,
-        }),
-      );
+        const historyRepo = manager.getRepository(BookingStatusHistory);
+        await historyRepo.save(
+          historyRepo.create({
+            bookingId: savedBooking.id,
+            oldStatus,
+            newStatus: input.targetStatus,
+            changedBy: input.actorUser.id,
+            event: detail?.event ?? null,
+            reason: detail?.reason ?? input.historyReason,
+            deadlineAt: currentDeadline(savedBooking),
+          }),
+        );
 
-      if (input.onAfterStatusUpdate) {
-        await input.onAfterStatusUpdate(manager, savedBooking);
-      }
+        if (input.onAfterStatusUpdate) {
+          await input.onAfterStatusUpdate(manager, savedBooking);
+        }
 
-      let releasedWalletHold = false;
-      if (
-        input.targetStatus === BookingStatus.CANCELLED ||
-        input.targetStatus === BookingStatus.REJECTED
-      ) {
-        await WalletLedger.finish(manager, savedBooking, 'cancel');
-        releasedWalletHold = Boolean(savedBooking.codFee);
-      }
-      if (provider?.userId) {
-        chatEvent = {
-          bookingId: savedBooking.id,
-          bookingCode: savedBooking.bookingCode,
-          customerId: savedBooking.customerId,
-          providerId: savedBooking.providerId,
-          providerUserId: provider.userId,
-          providerDisplayName: provider.displayName ?? 'Nhà cung cấp',
-          scheduledStartAt: savedBooking.scheduledStartAt,
-          scheduledEndAt: savedBooking.scheduledEndAt,
-          updatedAt: savedBooking.updatedAt ?? new Date(),
-          releasedWalletHold,
-        };
-      }
-    });
+        let releasedWalletHold = false;
+        if (
+          input.targetStatus === BookingStatus.CANCELLED ||
+          input.targetStatus === BookingStatus.REJECTED
+        ) {
+          await WalletLedger.finish(manager, savedBooking, 'cancel');
+          releasedWalletHold = Boolean(savedBooking.codFee);
+        }
+        if (provider?.userId) {
+          chatEvent = {
+            bookingId: savedBooking.id,
+            bookingCode: savedBooking.bookingCode,
+            customerId: savedBooking.customerId,
+            providerId: savedBooking.providerId,
+            providerUserId: provider.userId,
+            providerDisplayName: provider.displayName ?? 'Nhà cung cấp',
+            scheduledStartAt: savedBooking.scheduledStartAt,
+            scheduledEndAt: savedBooking.scheduledEndAt,
+            updatedAt: savedBooking.updatedAt ?? new Date(),
+            releasedWalletHold,
+          };
+        }
+      })
+      .catch((error: unknown) => this.rethrowAfterSync(input.bookingId, error));
 
     if (chatEvent) {
       const ev = chatEvent as {
@@ -1998,6 +2456,7 @@ export class BookingService {
         });
       }
     }
+    await this.signal?.emit(input.bookingId);
 
     if (chatEvent && this.chatService) {
       const ev = chatEvent;
@@ -2164,6 +2623,10 @@ export class BookingService {
       settlement_commission_amount: string | null;
       has_payos_paid: boolean;
       has_cod_paid: boolean;
+      cod_confirmed: boolean;
+      online_paid: string;
+      cash_confirmed_at: Date | null;
+      under_review: boolean;
       has_blocking_refund: boolean;
     };
 
@@ -2172,13 +2635,18 @@ export class BookingService {
       {
         commissionRate: number;
         commissionAmount: number;
-        settlementStatus:
-          'RECORDED_SIMULATED' | 'PENDING' | 'CASH_DIRECT' | 'REFUND_BLOCKED';
+        settlementStatus: ProviderSettlementLabel;
       }
     >();
 
     if (typeof this.dataSource?.query !== 'function') {
-      return { monthCommission: 0, lifetimeCommission: 0, txByBookingId };
+      return {
+        monthCommission: 0,
+        lifetimeCommission: 0,
+        monthUnconfirmedCash: 0,
+        lifetimeUnconfirmedCash: 0,
+        txByBookingId,
+      };
     }
 
     const rows = await this.dataSource.query<RawCompletedFinanceRow[]>(
@@ -2203,10 +2671,21 @@ export class BookingService {
         EXISTS (
           SELECT 1 FROM payment p
           WHERE p.booking_id = booking.id
-            AND p.status = $2
+            AND (p.status = $2 OR p.status = 'pending')
             AND p.payment_method = $4
             AND p.manual_review_required = false
         ) AS has_cod_paid,
+        EXISTS (
+          SELECT 1 FROM payment p
+          WHERE p.booking_id = booking.id AND p.status = $2 AND p.payment_method = $4
+        ) AS cod_confirmed,
+        COALESCE((
+          SELECT SUM(p.amount) FROM payment p
+          WHERE p.booking_id = booking.id AND p.status = $2 AND p.payment_method = $3
+            AND p.manual_review_required = false
+        ), 0) AS online_paid,
+        booking.cash_confirmed_at,
+        ${openHoldSql('booking.id')} AS under_review,
         EXISTS (
           SELECT 1 FROM payment_refund r
           WHERE r.booking_id = booking.id
@@ -2229,14 +2708,14 @@ export class BookingService {
 
     let monthCommission = 0;
     let lifetimeCommission = 0;
+    let monthUnconfirmedCash = 0;
+    let lifetimeUnconfirmedCash = 0;
 
     for (const row of rows) {
       const hasSettlement = row.settlement_commission_amount !== null;
       let commissionRate = 0;
       let commissionAmount = 0;
-      let settlementStatus:
-        'RECORDED_SIMULATED' | 'PENDING' | 'CASH_DIRECT' | 'REFUND_BLOCKED' =
-        'PENDING';
+      let settlementStatus: ProviderSettlementLabel = 'PENDING';
 
       if (hasSettlement) {
         commissionRate = Number(row.settlement_commission_rate ?? 0);
@@ -2261,15 +2740,25 @@ export class BookingService {
           parts.serviceSubtotal,
           commissionRate,
         );
-        settlementStatus = 'PENDING';
+        settlementStatus = row.under_review ? 'UNDER_REVIEW' : 'PENDING';
       } else {
         settlementStatus = 'CASH_DIRECT';
       }
 
+      const directDue = row.has_payos_paid
+        ? Math.max(0, Number(row.total_price) - Number(row.online_paid))
+        : row.has_cod_paid
+          ? Number(row.total_price)
+          : 0;
+      const unconfirmedCash =
+        row.cash_confirmed_at || row.cod_confirmed ? 0 : directDue;
+
       lifetimeCommission += commissionAmount;
+      lifetimeUnconfirmedCash += unconfirmedCash;
       const completedAt = new Date(row.completed_at);
       if (completedAt >= monthStart && completedAt < monthEnd) {
         monthCommission += commissionAmount;
+        monthUnconfirmedCash += unconfirmedCash;
       }
       txByBookingId.set(row.id, {
         commissionRate,
@@ -2299,7 +2788,13 @@ export class BookingService {
       }
     }
 
-    return { monthCommission, lifetimeCommission, txByBookingId };
+    return {
+      monthCommission,
+      lifetimeCommission,
+      monthUnconfirmedCash,
+      lifetimeUnconfirmedCash,
+      txByBookingId,
+    };
   }
 
   private serializeBookingSummary(
@@ -2308,8 +2803,15 @@ export class BookingService {
     options?: {
       includeCommission?: boolean;
       funds?: Awaited<ReturnType<typeof walletFunds>>;
+      viewer?: LifecycleViewer;
+      facts?: LifecycleFacts;
+      payments?: BookingPaymentSummary[];
     },
   ) {
+    // Danh sách chỉ có giao dịch chính của đơn, đủ để biết tiền đã rõ hay chưa
+    const payments = (options?.payments ??
+      (latestPayment ? [latestPayment] : [])) as unknown as Payment[];
+    const cash = directCash(booking, payments);
     const commissionBreakdown = options?.includeCommission
       ? (() => {
           const parts = extractBookingFeeParts(booking);
@@ -2363,6 +2865,21 @@ export class BookingService {
       scheduledEndAt: toVnIsoString(booking.scheduledEndAt),
       totalPrice: Number(booking.totalPrice),
       ...(commissionBreakdown ? { commissionBreakdown } : {}),
+      lifecycle: describeLifecycle(
+        booking,
+        payments,
+        options?.facts ?? NO_FACTS,
+        options?.viewer ?? 'CUSTOMER',
+        new Date(),
+      ),
+      closeCode: booking.closeCode ?? null,
+      startedAt: booking.startedAt ? toVnIsoString(booking.startedAt) : null,
+      directCash: {
+        ...cash,
+        confirmedAt: booking.cashConfirmedAt
+          ? toVnIsoString(booking.cashConfirmedAt)
+          : null,
+      },
       serviceTitleSnapshot: booking.serviceTitleSnapshot,
       addressSummary: {
         fullName: booking.serviceAddressSnapshot.fullName,

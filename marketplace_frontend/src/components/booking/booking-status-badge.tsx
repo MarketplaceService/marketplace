@@ -95,13 +95,18 @@ export function BookingStatusBadge({
 
 export function PaymentStatusBadge({
   status,
+  cashUnconfirmed = false,
   className,
 }: {
   status: string;
+  /** Khoản trả trực tiếp chưa được thợ xác nhận: không hiện là khách đã trả hay còn nợ */
+  cashUnconfirmed?: boolean;
   className?: string;
 }) {
   const normalized = status.toLowerCase();
-  const meta = PAYMENT_STATUS_META[normalized] ?? {
+  const meta = cashUnconfirmed
+    ? { ...PAYMENT_STATUS_META.pending, label: "Tiền mặt chưa được xác nhận" }
+    : PAYMENT_STATUS_META[normalized] ?? {
     label: status,
     className: "border-border bg-muted text-muted-foreground",
   };

@@ -677,10 +677,10 @@ describe('PaymentService', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('nghiệm thu chốt tiền mặt, chặn đơn online chưa trả', async () => {
+    it('nghiệm thu không tự nhận tiền mặt, chặn đơn online chưa trả', async () => {
       const cod = paymentRepo.seed({ paymentMethod: PaymentMethod.COD });
       await service.markCompletedOnAcceptance(manager as never, BOOKING_ID);
-      expect(paymentRepo.get(cod.id).status).toBe(PaymentStatus.COMPLETED);
+      expect(paymentRepo.get(cod.id).status).toBe(PaymentStatus.PENDING);
 
       paymentRepo.rows = [];
       liveLink();

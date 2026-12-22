@@ -1,5 +1,6 @@
 "use client";
 
+import { LifecycleLine } from "@/components/booking/booking-lifecycle";
 import {
   BookingStatusBadge,
   PaymentStatusBadge,
@@ -21,6 +22,7 @@ import { useCurrentUser } from "@/hooks/use-auth";
 import { useCancelBooking, useMyBookings } from "@/hooks/use-bookings";
 import { useCreateConversation } from "@/hooks/use-chat";
 import { useCreateReport, useMyReports } from "@/hooks/use-reports";
+import { isCashUnconfirmed } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -392,6 +394,7 @@ export function MyBookingsView() {
                         {booking.latestPayment && (
                           <PaymentStatusBadge
                             status={booking.latestPayment.status}
+                            cashUnconfirmed={isCashUnconfirmed(booking)}
                           />
                         )}
                       </div>
@@ -421,6 +424,8 @@ export function MyBookingsView() {
                           {formatVnd(booking.totalPrice)}
                         </span>
                       </div>
+
+                      <LifecycleLine lifecycle={booking.lifecycle} />
 
                       {(readyForAcceptance || needsReview) && (
                         <div className="flex flex-wrap gap-1.5 pt-1">
@@ -516,6 +521,7 @@ export function MyBookingsView() {
                   {selectedBooking.latestPayment && (
                     <PaymentStatusBadge
                       status={selectedBooking.latestPayment.status}
+                      cashUnconfirmed={isCashUnconfirmed(selectedBooking)}
                     />
                   )}
                 </div>

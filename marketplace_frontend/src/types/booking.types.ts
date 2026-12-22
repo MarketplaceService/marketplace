@@ -150,6 +150,8 @@ export interface BookingPreviewPayload {
 }
 
 export interface BookingPreviewResponse {
+  /** Thợ phải nhận trước mốc này nếu đặt ngay bây giờ */
+  acceptDeadlineAt: string | null;
   codAvailable: boolean;
   canBook: boolean;
   unavailableReason: string | null;
@@ -207,7 +209,47 @@ export interface BookingCommissionBreakdown {
   estimatedNetIncome: number;
 }
 
+export interface BookingLifecycle {
+  step: string;
+  /** Bên cần phản hồi; null khi đơn không còn chờ ai */
+  waitingFor: "CUSTOMER" | "PROVIDER" | "BOTH" | "ADMIN" | "SYSTEM" | null;
+  title: string;
+  deadlineAt: string | null;
+  overdue: boolean;
+  /** Điều hệ thống sẽ làm khi hết hạn */
+  onExpiry: string | null;
+  /** Thao tác người xem được phép làm lúc này */
+  actions: (
+    | "CONFIRM"
+    | "REJECT"
+    | "CANCEL"
+    | "PAY"
+    | "START"
+    | "REPORT_WORKING"
+    | "REFUTE_WORKING"
+    | "SUBMIT_INSPECTION"
+    | "COMPLETE"
+    | "COMPLETE_WITHOUT_PHOTOS"
+    | "CONFIRM_CASH"
+    | "SETTLE"
+    | "REVIEW"
+  )[];
+}
+
+export type CashStatus = "NOT_REQUIRED" | "CONFIRMED" | "UNCONFIRMED";
+
+/** Khoản khách trả thẳng cho thợ: đơn tiền mặt hoặc phụ phí sau khi đã trả PayOS */
+export interface DirectCash {
+  amount: number;
+  status: CashStatus;
+  confirmedAt: string | null;
+}
+
 export interface BookingSummaryItem {
+  lifecycle: BookingLifecycle;
+  directCash: DirectCash;
+  /** Mã lý do hệ thống hoặc quản trị viên đóng đơn; null nếu do các bên tự hủy */
+  closeCode: string | null;
   id: string;
   bookingCode: string;
   status: BookingStatus;
@@ -262,6 +304,9 @@ export interface BookingStatusHistoryItem {
   newStatus: BookingStatus;
   changedBy: string | null;
   changedByName: string | null;
+  actor?: "USER" | "SYSTEM";
+  event?: string | null;
+  deadlineAt?: string | null;
   reason: string | null;
   createdAt: string;
 }
@@ -379,7 +424,10 @@ export interface ProviderWalletTransaction {
     | "RECORDED_SIMULATED"
     | "PENDING"
     | "CASH_DIRECT"
-    | "REFUND_BLOCKED";
+    | "REFUND_BLOCKED"
+    | "UNDER_REVIEW";
+  settlementDueAt: string | null;
+  cashStatus: CashStatus;
   paymentMethod: PaymentMethod | null;
   paymentStatus: PaymentStatus | null;
   latestPayment: BookingPaymentSummary | null;
@@ -391,6 +439,8 @@ export interface ProviderWalletResponse {
     completedThisMonth: number;
     completedCommissionThisMonth: number;
     completedNetThisMonth: number;
+    /** Tiền mặt thợ chưa xác nhận đã thu, không nằm trong thực nhận */
+    unconfirmedCashThisMonth: number;
     completedCountThisMonth: number;
     inProgressRevenue: number;
     inProgressCount: number;
@@ -424,6 +474,11 @@ export interface RefundRequest {
   amount: number;
   reason: string;
   status: RefundRequestStatus;
+  dueAt: string;
+  overdue: boolean;
+  /** Hệ thống tự mở vì đơn đã đóng mà có tiền online */
+  requestedBySystem: boolean;
+  autoApproved: boolean;
   reviewNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
@@ -489,6 +544,8 @@ export interface EligibleSettlement {
   customerName: string | null;
   serviceTitle: string;
   completedAt: string;
+  /** Quá mốc này hệ thống tự ghi nhận */
+  settlementDueAt: string | null;
   paymentId: string;
   /** Tiền quyết toán cho Thợ sau khi trừ hoa hồng sàn */
   amount: number;
@@ -525,6 +582,7 @@ export interface ProviderSettlement {
   status: "recorded_simulated";
   /** Luôn true: chỉ là ghi nhận, không có tiền nào được chuyển cho thợ */
   isSimulated: true;
+  recordedBy: "ADMIN" | "SYSTEM";
   recordedByName: string | null;
   recordedAt: string;
 }
@@ -533,12 +591,14 @@ export type ProviderSettlementState =
   | "recorded_simulated"
   | "awaiting_admin"
   | "refund_blocked"
+  | "under_review"
   | "not_completed"
   | "cash_direct"
   | "not_applicable";
 
 export interface ProviderSettlementInfo {
   state: ProviderSettlementState;
+  dueAt: string | null;
   settlement: ProviderSettlement | null;
   message: string;
 }

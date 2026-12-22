@@ -77,6 +77,8 @@ export function assertBookingTransition(input: {
   actor: BookingActorRole;
   hasInspectionImages?: boolean;
   disputeRefund?: boolean;
+  /** Khách tự xác nhận đã làm xong dù thiếu ảnh, hoặc Admin kết luận giữ đơn cho thợ */
+  photosWaived?: boolean;
 }): void {
   const { currentStatus, targetStatus, actor, hasInspectionImages } = input;
 
@@ -88,6 +90,7 @@ export function assertBookingTransition(input: {
     currentStatus === BookingStatus.IN_PROGRESS &&
     targetStatus === BookingStatus.CANCELLED
   ) {
+    // Bước hết hạn do tác vụ tự động thực hiện, không đi qua hàm này
     if (actor === 'ADMIN' && input.disputeRefund) return;
     apiConflict('errors.booking.cannotCancelInProgress');
   }
@@ -104,7 +107,11 @@ export function assertBookingTransition(input: {
     apiForbidden('errors.booking.forbidden');
   }
 
-  if (rule.requireInspectionImages && !hasInspectionImages) {
+  if (
+    rule.requireInspectionImages &&
+    !hasInspectionImages &&
+    !input.photosWaived
+  ) {
     apiBadRequest('errors.booking.missingInspectionImages');
   }
 }

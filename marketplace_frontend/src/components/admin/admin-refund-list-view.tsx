@@ -238,7 +238,14 @@ function RefundCard({
       <blockquote className="rounded-lg border-l-4 border-primary/40 bg-muted/50 px-3 py-2 text-sm text-foreground">
         {refund.reason}
         <span className="mt-1 block text-xs text-muted-foreground">
-          Gửi lúc {formatVnDateTime(refund.createdAt)}
+          {refund.requestedBySystem ? "Hệ thống mở" : "Khách gửi"} lúc{" "}
+          {formatVnDateTime(refund.createdAt)}
+          {refund.status === "requested" && (
+            <span className={cn(refund.overdue && "font-semibold text-destructive")}>
+              {" "}· {refund.overdue ? "Quá hạn cần xử lý từ" : "Hạn xử lý"}{" "}
+              {formatVnDateTime(refund.dueAt)}
+            </span>
+          )}
         </span>
       </blockquote>
 

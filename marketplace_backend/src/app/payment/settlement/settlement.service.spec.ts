@@ -1,4 +1,5 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BookingStatusHistory } from 'src/app/booking/entities/booking-status-history.entity';
 import { Booking } from 'src/app/booking/entities/booking.entity';
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { PaymentMethod } from 'src/shared/types/payment-method.enum';
@@ -21,7 +22,8 @@ const BOOKING_ID = 'booking-1';
 type Row = Record<string, unknown> & { id: string };
 type Where = Record<string, unknown>;
 
-function matches(row: Row, where: Where = {}): boolean {
+function matches(row: Row, where: Where | Where[] = {}): boolean {
+  if (Array.isArray(where)) return where.some((w) => matches(row, w));
   return Object.entries(where).every(([key, condition]) => {
     if (condition instanceof FindOperator && condition.type === 'in') {
       return (condition.value as unknown[]).includes(row[key]);
@@ -62,7 +64,7 @@ class FakeRepo {
     return first ?? null;
   }
 
-  exists(options: { where?: Where } = {}): Promise<boolean> {
+  exists(options: { where?: Where | Where[] } = {}): Promise<boolean> {
     return Promise.resolve(
       this.rows.some((row) => matches(row, options.where)),
     );
@@ -93,6 +95,8 @@ describe('SettlementService', () => {
   let refunds: FakeRepo;
   let settlements: FakeRepo;
   let service: SettlementService;
+  let held: boolean;
+  let histories: Row[];
 
   const paid = (values: Partial<Row> = {}) =>
     payments.rows.push({
@@ -132,19 +136,34 @@ describe('SettlementService', () => {
         Promise.resolve(where.id === booking.id ? { ...booking } : null),
       ),
     };
+    held = false;
+    histories = [];
+    const query = jest.fn((sql: string) =>
+      Promise.resolve([
+        sql.includes('AS held')
+          ? { held }
+          : { balance: 0, held: 0, debt: 0, reserved: 0 },
+      ]),
+    );
     const manager = {
-      query: jest
-        .fn()
-        .mockResolvedValue([{ balance: 0, held: 0, debt: 0, reserved: 0 }]),
+      query,
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Booking) return bookingRepo;
         if (entity === Payment) return payments;
         if (entity === PaymentRefund) return refunds;
         if (entity === ProviderSettlement) return settlements;
+        if (entity === BookingStatusHistory) {
+          return {
+            insert: (row: Row) => Promise.resolve(histories.push(row)),
+            save: (row: Row) => Promise.resolve(histories.push(row)),
+            create: (row: Row) => row,
+          };
+        }
         throw new Error('Entity không có trong test');
       }),
     };
     const dataSource = {
+      manager,
       transaction: jest.fn((cb: (m: typeof manager) => Promise<unknown>) =>
         cb(manager),
       ),
@@ -235,10 +254,33 @@ describe('SettlementService', () => {
     expect(settlements.rows).toHaveLength(0);
   });
 
+  it('đang có khiếu nại hoặc hồ sơ xác minh thì không quyết toán, gỡ xong thì hệ thống ghi nhận được', async () => {
+    paid();
+    held = true;
+    await expect(service.recordSimulated(BOOKING_ID, ADMIN)).rejects.toThrow(
+      ConflictException,
+    );
+    held = false;
+    Object.assign(booking, { settlementDueAt: new Date(Date.now() - 1000) });
+    await service.recordSimulated(BOOKING_ID, null);
+    expect(settlements.rows[0]).toMatchObject({ recordedBy: null });
+    expect(histories[0]).toMatchObject({ actor: 'SYSTEM', changedBy: null });
+  });
+
+  it('hệ thống không quyết toán trước hạn 72 giờ', async () => {
+    paid();
+    Object.assign(booking, { settlementDueAt: new Date(Date.now() + 60_000) });
+    await expect(service.recordSimulated(BOOKING_ID, null)).rejects.toThrow(
+      ConflictException,
+    );
+    expect(settlements.rows).toHaveLength(0);
+  });
+
   it('T14: có yêu cầu hoàn tiền đang mở hoặc đã chấp thuận thì không quyết toán (BR11)', async () => {
     paid();
     refunds.rows.push({
       id: 'r1',
+      paymentId: 'pay-1',
       bookingId: BOOKING_ID,
       status: RefundRequestStatus.REQUESTED,
     });

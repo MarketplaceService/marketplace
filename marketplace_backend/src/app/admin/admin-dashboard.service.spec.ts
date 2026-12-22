@@ -87,7 +87,11 @@ describe('AdminDashboardService', () => {
     };
 
     const service = new AdminDashboardService(
-      { query: jest.fn().mockResolvedValue([]) } as never,
+      {
+        query: jest.fn((sql: string) =>
+          Promise.resolve(sql.includes('booking_case') ? [{ count: 4 }] : []),
+        ),
+      } as never,
       providerRepo as never,
       reportRepo as never,
       refundRepo as never,
@@ -101,6 +105,7 @@ describe('AdminDashboardService', () => {
     expect(pending.pendingProviders).toBe(3);
     expect(pending.openReports).toBe(2);
     expect(pending.pendingRefunds).toBe(1);
+    expect(pending.openCases).toBe(4);
 
     const kpi = await service.getKpi({
       period: '7d',

@@ -75,6 +75,25 @@ export class TypeOrmPaymentPort extends BookingPaymentPort {
     return this.payments.releaseGatewayLinks(bookingId);
   }
 
+  reconcile(bookingId: string): Promise<boolean> {
+    return this.payments.reconcile(bookingId);
+  }
+
+  confirmDirectCash(
+    manager: EntityManager,
+    input: { bookingId: string; totalPrice: number; amount: number },
+  ): Promise<void> {
+    return this.payments.confirmDirectCash(manager, input);
+  }
+
+  switchToCash(
+    manager: EntityManager,
+    bookingId: string,
+    amount: number,
+  ): Promise<void> {
+    return this.payments.switchToCash(manager, bookingId, amount);
+  }
+
   findByBookingId(bookingId: string): Promise<BookingPaymentSummary[]> {
     return this.payments.findByBookingId(bookingId);
   }

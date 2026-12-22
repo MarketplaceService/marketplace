@@ -77,6 +77,26 @@ const messages: Record<string, string> = {
     'Không tìm thấy địa chỉ hoặc địa chỉ không thuộc tài khoản của bạn',
   'errors.booking.invalidScheduleTime':
     'Thời gian hẹn đặt lịch không hợp lệ hoặc đã qua',
+  'errors.booking.deadlinePassed':
+    'Đã quá thời hạn của bước này. Hệ thống đang cập nhật kết quả của đơn',
+  'errors.booking.photosNotDue':
+    'Chỉ xác nhận hoàn tất khi thiếu ảnh sau hạn làm dự kiến. Hãy chờ thợ nộp biên bản',
+  'errors.booking.amountChanged':
+    'Số tiền của đơn vừa thay đổi. Hãy tải lại và kiểm tra trước khi xác nhận',
+  'errors.booking.noCashDue': 'Đơn không có khoản thu trực tiếp cần xác nhận',
+  'errors.booking.workReportNotAllowed':
+    'Chỉ báo hoặc phản hồi việc thợ đang làm từ giờ hẹn tới khi có biên bản nghiệm thu',
+  'errors.booking.inspectionLocked':
+    'Biên bản đã bị khóa vì sửa quá số lần cho phép. Quản trị viên đang xác minh hoặc đã xác minh xong',
+  'errors.case.notFound': 'Không tìm thấy hồ sơ xác minh',
+  'errors.case.closed': 'Hồ sơ xác minh này đã được xử lý',
+  'errors.case.stillBlocked':
+    'Tiền của đơn vẫn chưa rõ nên chưa thể tiếp tục. Hãy đối chiếu tiền, chuyển sang trả trực tiếp hoặc đóng đơn',
+  'errors.case.actionNotAllowed':
+    'Cách xử lý này không áp dụng cho trạng thái hiện tại của đơn',
+  'errors.settlement.notDue': 'Đơn chưa tới hạn tự quyết toán',
+  'errors.settlement.underReview':
+    'Đơn đang có khiếu nại hoặc hồ sơ xác minh nên chưa thể quyết toán',
   'errors.payment.notFound': 'Không tìm thấy giao dịch thanh toán',
   'errors.payment.forbidden':
     'Bạn không có quyền thực hiện thao tác này trên giao dịch thanh toán',

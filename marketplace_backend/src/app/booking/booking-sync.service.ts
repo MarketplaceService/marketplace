@@ -32,7 +32,11 @@ const REVISION_SQL = `
     (SELECT count(*) || ':' || coalesce(sum(extract(epoch FROM r.updated_at)), 0)
        FROM payment_refund r WHERE r.booking_id IN (SELECT id FROM mine)),
     (SELECT count(*) || ':' || coalesce(sum(extract(epoch FROM s.updated_at)), 0)
-       FROM provider_settlement s WHERE s.booking_id IN (SELECT id FROM mine))
+       FROM provider_settlement s WHERE s.booking_id IN (SELECT id FROM mine)),
+    (SELECT count(*) || ':' || coalesce(sum(extract(epoch FROM t.updated_at)), 0)
+       FROM report t WHERE t.booking_id IN (SELECT id FROM mine)),
+    (SELECT count(*) || ':' || count(c.resolved_at)
+       FROM booking_case c WHERE c.booking_id IN (SELECT id FROM mine))
   ) AS state
 `;
 

@@ -1,4 +1,11 @@
 import { WalletLedger } from '../wallet/wallet-ledger';
+import {
+  blockingRefundSql,
+  enqueueNotice,
+  hasOpenHold,
+  openHoldSql,
+  recordHistory,
+} from 'src/app/booking/lifecycle/booking-case';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -31,14 +38,18 @@ import { Payment } from '../entities/payment.entity';
 import { ProviderSettlement } from '../entities/provider-settlement.entity';
 import type { PaymentActor } from '../payment.service';
 
-// Yêu cầu hoàn tiền đang mở hoặc đã chấp thuận thì không quyết toán (BR11)
-const BLOCKING_REFUND_STATUSES = [
-  RefundRequestStatus.REQUESTED,
-  RefundRequestStatus.APPROVED_SIMULATED,
+// Yêu cầu hoàn đang mở của đơn, hoặc khoản thu này đã được duyệt hoàn, thì không quyết toán (BR11).
+// Khoản trả trùng đã duyệt hoàn không chặn khoản thu chính
+const blockingRefunds = (bookingId: string, paymentId: string) => [
+  { bookingId, status: RefundRequestStatus.REQUESTED },
+  { paymentId, status: RefundRequestStatus.APPROVED_SIMULATED },
 ];
 
+/** Quyết toán được thực hiện bởi ai. Bản ghi không có người ghi nhận là của hệ thống */
+export type SettlementActor = 'ADMIN' | 'SYSTEM';
+
 // Thời điểm đơn hoàn tất, giống cách ví thợ tính
-const COMPLETED_AT_EXPR = `COALESCE((SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
+const COMPLETED_AT_EXPR = `COALESCE(booking.completed_at, (SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
 
 export interface EligibleSettlementView {
   bookingId: string;
@@ -48,6 +59,8 @@ export interface EligibleSettlementView {
   customerName: string | null;
   serviceTitle: string;
   completedAt: string;
+  /** Quá mốc này hệ thống tự ghi nhận nếu đơn vẫn đủ điều kiện */
+  settlementDueAt: string | null;
   paymentId: string;
   /** Tiền quyết toán cho Thợ sau khi trừ hoa hồng sàn */
   amount: number;
@@ -84,6 +97,7 @@ export interface SettlementView {
   status: ProviderSettlementStatus;
   /** Luôn true: chỉ là ghi nhận, không có tiền nào được chuyển cho thợ */
   isSimulated: true;
+  recordedBy: SettlementActor;
   recordedByName: string | null;
   recordedAt: string;
 }
@@ -100,6 +114,7 @@ export type ProviderSettlementState =
   | 'recorded_simulated'
   | 'awaiting_admin'
   | 'refund_blocked'
+  | 'under_review'
   | 'not_completed'
   | 'cash_direct'
   | 'not_applicable';
@@ -108,13 +123,17 @@ export interface ProviderSettlementInfo {
   state: ProviderSettlementState;
   settlement: SettlementView | null;
   message: string;
+  /** Hạn chót quyết toán, chỉ có khi đang chờ */
+  dueAt: string | null;
 }
 
 const PROVIDER_STATE_MESSAGES: Record<ProviderSettlementState, string> = {
   recorded_simulated:
-    'Admin đã ghi nhận quyết toán (mô phỏng). Chưa có khoản chuyển khoản thật nào tới bạn.',
+    'Đã ghi nhận quyết toán (mô phỏng). Chưa có khoản chuyển khoản thật nào tới bạn.',
   awaiting_admin:
-    'Đơn đủ điều kiện, đang chờ admin ghi nhận quyết toán (mô phỏng).',
+    'Đơn đủ điều kiện, đang chờ admin ghi nhận quyết toán (mô phỏng). Quá hạn, hệ thống tự ghi nhận.',
+  under_review:
+    'Đơn đang có khiếu nại hoặc hồ sơ xác minh nên tạm dừng quyết toán tới khi có kết quả.',
   refund_blocked:
     'Khách có yêu cầu hoàn tiền đang xét hoặc đã được chấp thuận nên đơn chưa được quyết toán.',
   not_completed: 'Đơn chưa hoàn tất nên chưa quyết toán.',
@@ -131,8 +150,8 @@ function pageOf(query: { page?: number; limit?: number }) {
 
 /**
  * Quyết toán cho thợ (S34.7), chỉ là ghi nhận mô phỏng: không gọi PayOS Payout, không chuyển khoản.
- * Ở app này chỉ khách mới chuyển được đơn sang COMPLETED (nghiệm thu), nên COMPLETED đã bao gồm
- * "khách xác nhận hoàn thành" và đơn đủ điều kiện ngay, không cần chờ 24 giờ.
+ * Đơn COMPLETED đủ điều kiện được Admin quyết toán ngay. Sau 72 giờ mà chưa ghi nhận thì tác vụ thời hạn
+ * gọi cùng hàm recordSimulated với admin = null, nên hai bên luôn kiểm tra cùng một bộ điều kiện.
  */
 @Injectable()
 export class SettlementService {
@@ -178,10 +197,8 @@ export class SettlementService {
       .andWhere(
         'NOT EXISTS (SELECT 1 FROM provider_settlement s WHERE s.booking_id = booking.id)',
       )
-      .andWhere(
-        'NOT EXISTS (SELECT 1 FROM payment_refund r WHERE r.booking_id = booking.id AND r.status IN (:...blocking))',
-        { blocking: BLOCKING_REFUND_STATUSES },
-      );
+      .andWhere(`NOT ${blockingRefundSql('booking.id', 'payment.id')}`)
+      .andWhere(`NOT ${openHoldSql('booking.id')}`);
 
     const total = await qb.clone().getCount();
     const rows = await qb
@@ -194,6 +211,7 @@ export class SettlementService {
         'booking.service_address_snapshot AS service_address_snapshot',
         'booking.inspection_images AS inspection_images',
         'booking.service_title_snapshot AS service_title',
+        'booking.settlement_due_at AS settlement_due_at',
         'provider.display_name AS provider_name',
         'customer.name AS customer_name',
         'payment.id AS payment_id',
@@ -221,6 +239,7 @@ export class SettlementService {
         payment_mode: PaymentMode;
         paid_at: Date | null;
         completed_at: Date;
+        settlement_due_at: Date | null;
       }>();
 
     return {
@@ -242,6 +261,9 @@ export class SettlementService {
           customerName: row.customer_name,
           serviceTitle: row.service_title,
           completedAt: toVnIsoString(new Date(row.completed_at)),
+          settlementDueAt: row.settlement_due_at
+            ? toVnIsoString(new Date(row.settlement_due_at))
+            : null,
           paymentId: row.payment_id,
           amount: breakdown.netAmount,
           grossAmount: breakdown.grossAmount,
@@ -290,12 +312,12 @@ export class SettlementService {
   }
 
   /**
-   * Admin ghi nhận quyết toán mô phỏng. Khóa đơn trước (giống duyệt hoàn tiền) để quyết toán và hoàn
+   * Ghi nhận quyết toán mô phỏng, `admin` null khi hệ thống tự làm vì quá hạn. Khóa đơn trước (giống duyệt hoàn tiền) để quyết toán và hoàn
    * tiền không cùng được chốt (T14); unique trên booking_id chặn ghi hai lần (T15).
    */
   async recordSimulated(
     bookingId: string,
-    admin: PaymentActor,
+    admin: PaymentActor | null,
   ): Promise<SettlementView> {
     let createdId: string;
     try {
@@ -306,6 +328,15 @@ export class SettlementService {
         }
         if (booking.status !== BookingStatus.COMPLETED) {
           apiConflict('errors.settlement.bookingNotCompleted');
+        }
+        if (
+          !admin &&
+          (!booking.settlementDueAt || new Date() < booking.settlementDueAt)
+        ) {
+          apiConflict('errors.settlement.notDue');
+        }
+        if (await hasOpenHold(manager, bookingId)) {
+          apiConflict('errors.settlement.underReview');
         }
 
         const payment = await manager.getRepository(Payment).findOne({
@@ -323,9 +354,7 @@ export class SettlementService {
 
         const blockingRefund = await manager
           .getRepository(PaymentRefund)
-          .exists({
-            where: { bookingId, status: In(BLOCKING_REFUND_STATUSES) },
-          });
+          .exists({ where: blockingRefunds(bookingId, payment.id) });
         if (blockingRefund) {
           apiConflict('errors.settlement.refundOpen');
         }
@@ -356,12 +385,38 @@ export class SettlementService {
             commissionAmount: breakdown.commissionAmount,
             netAmount: breakdown.netAmount,
             status: ProviderSettlementStatus.RECORDED_SIMULATED,
-            recordedBy: admin.id,
+            recordedBy: admin?.id ?? null,
             isSimulated: true,
           }),
         );
         const ledger = await WalletLedger.lock(manager, booking.providerId);
         await ledger.settle(booking.id, breakdown.netAmount);
+
+        const net = breakdown.netAmount.toLocaleString('vi-VN');
+        await recordHistory(manager, {
+          bookingId,
+          oldStatus: booking.status,
+          newStatus: booking.status,
+          userId: admin?.id ?? null,
+          event: 'SETTLED',
+          reason: admin
+            ? 'Quản trị viên ghi nhận quyết toán (mô phỏng)'
+            : 'Hệ thống tự ghi nhận quyết toán (mô phỏng) vì quá 72 giờ',
+          deadlineAt: booking.settlementDueAt,
+        });
+        const [owner] = await manager.query<{ user_id: string }[]>(
+          'SELECT user_id FROM provider_profile WHERE id=$1',
+          [booking.providerId],
+        );
+        if (owner?.user_id) {
+          await enqueueNotice(manager, {
+            key: `settled:${bookingId}`,
+            to: [owner.user_id],
+            bookingId,
+            title: `Đơn #${booking.bookingCode} đã được quyết toán`,
+            body: `Ví của bạn được ghi có ${net}đ (mô phỏng, chưa trừ phần bù nợ nếu có). Người thực hiện: ${admin ? 'Quản trị viên' : 'Hệ thống'}.`,
+          });
+        }
         return saved.id;
       });
     } catch (error) {
@@ -417,6 +472,7 @@ export class SettlementService {
       select: {
         id: true,
         status: true,
+        settlementDueAt: true,
         provider: { id: true, userId: true },
       },
     });
@@ -446,29 +502,46 @@ export class SettlementService {
     const payments = await this.paymentRepo.find({
       where: {
         bookingId,
-        status: PaymentStatus.COMPLETED,
+        // Khoản COD còn pending khi thợ chưa xác nhận đã thu
+        status: In([PaymentStatus.COMPLETED, PaymentStatus.PENDING]),
         manualReviewRequired: false,
       },
-      select: { id: true, paymentMethod: true },
+      select: { id: true, paymentMethod: true, status: true },
     });
-    if (payments.some((p) => p.paymentMethod === PaymentMethod.COD)) {
-      return this.providerInfo('cash_direct');
-    }
-    if (!payments.some((p) => p.paymentMethod === PaymentMethod.PAYOS)) {
-      return this.providerInfo('not_applicable');
+    const online = payments.find(
+      (p) =>
+        p.paymentMethod === PaymentMethod.PAYOS &&
+        p.status === PaymentStatus.COMPLETED,
+    );
+    if (!online) {
+      return this.providerInfo(
+        payments.some((p) => p.paymentMethod === PaymentMethod.COD)
+          ? 'cash_direct'
+          : 'not_applicable',
+      );
     }
 
     const blocked = await this.refundRepo.exists({
-      where: { bookingId, status: In(BLOCKING_REFUND_STATUSES) },
+      where: blockingRefunds(bookingId, online.id),
     });
-    return this.providerInfo(blocked ? 'refund_blocked' : 'awaiting_admin');
+    if (blocked) return this.providerInfo('refund_blocked');
+    if (await hasOpenHold(this.dataSource.manager, bookingId)) {
+      return this.providerInfo('under_review');
+    }
+    return this.providerInfo('awaiting_admin', null, booking.settlementDueAt);
   }
 
   private providerInfo(
     state: ProviderSettlementState,
     settlement: SettlementView | null = null,
+    dueAt: Date | null = null,
   ): ProviderSettlementInfo {
-    return { state, settlement, message: PROVIDER_STATE_MESSAGES[state] };
+    return {
+      state,
+      settlement,
+      message: PROVIDER_STATE_MESSAGES[state],
+      dueAt: dueAt ? toVnIsoString(dueAt) : null,
+    };
   }
 
   private toView(row: ProviderSettlement): SettlementView {
@@ -506,7 +579,10 @@ export class SettlementService {
       paymentMode: row.payment?.mode ?? PaymentMode.PAYOS_LIVE,
       status: row.status,
       isSimulated: true,
-      recordedByName: row.recordedByUser?.name ?? null,
+      recordedBy: row.recordedBy ? 'ADMIN' : 'SYSTEM',
+      recordedByName: row.recordedBy
+        ? (row.recordedByUser?.name ?? null)
+        : 'Hệ thống',
       recordedAt: toVnIsoString(row.createdAt),
     };
   }

@@ -3,6 +3,7 @@
 import { CodAvailability } from "./cod-availability";
 
 import { BeforeAfterSlider } from "@/components/booking/before-after-slider";
+import { BookingLifecyclePanel } from "@/components/booking/booking-lifecycle";
 import { BookingPaymentCard } from "@/components/booking/booking-payment-card";
 import { BookingReviewSection } from "@/components/booking/booking-review-section";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
@@ -249,12 +250,11 @@ export function BookingDetailView({
   const isTerminalNegative =
     booking.status === "CANCELLED" || booking.status === "REJECTED";
   const canProviderConfirmOrReject =
-    isProviderOwner && booking.status === "PENDING";
+    isProviderOwner && booking.lifecycle.actions.includes("CONFIRM");
   const canProviderStart = isProviderOwner && booking.status === "CONFIRMED";
   const canCancel =
-    (booking.status === "PENDING" && (isCustomerOwner || isAdmin)) ||
-    (booking.status === "CONFIRMED" &&
-      (isCustomerOwner || isProviderOwner || isAdmin));
+    booking.lifecycle.actions.includes("CANCEL") ||
+    (isAdmin && (booking.status === "PENDING" || booking.status === "CONFIRMED"));
   const canAcceptAndComplete =
     isCustomerOwner &&
     booking.status === "IN_PROGRESS" &&
@@ -288,7 +288,7 @@ export function BookingDetailView({
       : 0;
 
   const handleConfirmComplete = () => {
-    completeBooking(booking.id, {
+    completeBooking({ id: booking.id, expectedTotal: booking.totalPrice }, {
       onSuccess: (updated) => {
         setConfirmAcceptOpen(false);
         if (
@@ -394,12 +394,21 @@ export function BookingDetailView({
               <p className="font-semibold">
                 {booking.status === "REJECTED"
                   ? "Đơn đặt lịch đã bị nhà cung cấp từ chối"
-                  : "Đơn đặt lịch đã được hủy"}
+                  : booking.closeCode === "ADMIN_VERIFICATION"
+                    ? "Đơn đã được quản trị viên đóng"
+                    : booking.closeCode
+                      ? "Đơn đã được hệ thống đóng"
+                      : "Đơn đặt lịch đã được hủy"}
               </p>
               {booking.cancelReason && (
                 <p className="text-sm opacity-90">
                   Lý do: {booking.cancelReason}
                 </p>
+              )}
+              {booking.closeCode && isCustomerOwner && booking.provider && (
+                <Link href="/" className="inline-block text-sm font-semibold underline">
+                  Tìm thợ và đặt lại
+                </Link>
               )}
               {!booking.cancelReason &&
                 booking.status === "REJECTED" &&
@@ -457,6 +466,12 @@ export function BookingDetailView({
           </ol>
         )}
       </section>
+
+      <BookingLifecyclePanel
+        booking={booking}
+        isCustomer={isCustomerOwner}
+        isAdmin={isAdmin}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Cột trái (8/12): Ảnh Trước/Sau, Khung đánh giá, Thông tin địa điểm & lịch hẹn */}
@@ -950,6 +965,11 @@ export function BookingDetailView({
                     <p className="mt-1 text-xs text-muted-foreground">
                       {history.reason}
                       {history.changedByName ? ` — ${history.changedByName}` : ""}
+                    </p>
+                  )}
+                  {history.deadlineAt && (
+                    <p className="text-xs text-muted-foreground">
+                      Hạn: {formatVnDateTime(history.deadlineAt)}
                     </p>
                   )}
                 </li>

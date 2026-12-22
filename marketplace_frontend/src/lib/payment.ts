@@ -25,6 +25,27 @@ export function getPaymentMethodLabel(
   return PAYMENT_METHOD_LABELS[method as PaymentMethod] ?? method;
 }
 
+/** Công việc đã xong nhưng thợ chưa xác nhận thu khoản trả trực tiếp */
+export function isCashUnconfirmed(booking: {
+  status: BookingStatus;
+  hasInspectionReport?: boolean;
+  directCash?: { status: string };
+  latestPayment?: Pick<BookingPaymentSummary, "paymentMethod" | "status"> | null;
+}): boolean {
+  if (booking.directCash) {
+    return (
+      booking.directCash.status === "UNCONFIRMED" &&
+      (booking.status === "COMPLETED" ||
+        (booking.status === "IN_PROGRESS" && booking.hasInspectionReport === true))
+    );
+  }
+  return (
+    booking.status === "COMPLETED" &&
+    booking.latestPayment?.paymentMethod === "cod" &&
+    booking.latestPayment.status === "pending"
+  );
+}
+
 /** Còn chờ tiền về: polling tiếp */
 export function isPaymentPending(status: PaymentStatus | undefined): boolean {
   return status === "pending" || status === "processing";

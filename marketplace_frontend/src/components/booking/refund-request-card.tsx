@@ -32,7 +32,9 @@ function RefundStatusLine({ refund }: { refund: RefundRequest }) {
     return (
       <p className="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-200">
         <Clock className="mt-0.5 size-4 shrink-0" />
-        Đang chờ admin xét duyệt yêu cầu hoàn {formatVnd(refund.amount)}.
+        {refund.requestedBySystem ? "Hệ thống đã mở" : "Đang chờ admin xét duyệt"} yêu cầu hoàn{" "}
+        {formatVnd(refund.amount)}. Hạn xử lý {formatVnDateTime(refund.dueAt)}.
+        {refund.overdue ? " Đã quá hạn, toàn bộ quản trị viên được nhắc mỗi 24 giờ." : ""}
       </p>
     );
   }

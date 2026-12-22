@@ -94,7 +94,15 @@ export function useCompleteBooking() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => bookingServices.completeBooking(id),
+    mutationFn: ({
+      id,
+      ...payload
+    }: {
+      id: string;
+      /** Tổng tiền khách đang thấy; đơn vừa đổi giá thì server từ chối */
+      expectedTotal: number;
+      acknowledgeMissingPhotos?: boolean;
+    }) => bookingServices.completeBooking(id, payload),
     onSuccess: (updated) => {
       queryClient.setQueryData(BOOKING_KEYS.detail(updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all });
@@ -104,6 +112,45 @@ export function useCompleteBooking() {
     },
     onError: mutationErrorToast("Không thể hoàn tất đơn hàng"),
   });
+}
+
+function useBookingUpdate<T>(
+  mutationFn: (input: T) => Promise<BookingDetail>,
+  success: string,
+  failure: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(BOOKING_KEYS.detail(updated.id), updated);
+      toast.success(success);
+    },
+    onError: mutationErrorToast(failure),
+    // Lỗi thường do đơn vừa qua hạn: tải lại để thấy kết quả mới
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: ["provider"] });
+    },
+  });
+}
+
+export function useReportWork() {
+  return useBookingUpdate(
+    ({ id, working }: { id: string; working: boolean }) =>
+      bookingServices.reportWork(id, working),
+    "Đã ghi nhận phản hồi của bạn",
+    "Không ghi nhận được phản hồi",
+  );
+}
+
+export function useConfirmCash() {
+  return useBookingUpdate(
+    ({ id, amount }: { id: string; amount: number }) => bookingServices.confirmCash(id, amount),
+    "Đã xác nhận thu đủ tiền",
+    "Không xác nhận được khoản thu",
+  );
 }
 
 export function useCancelBooking() {

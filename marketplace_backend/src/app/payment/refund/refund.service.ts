@@ -1,3 +1,6 @@
+import { openCase } from 'src/app/booking/lifecycle/booking-case';
+import { REVIEW_MS } from 'src/app/booking/lifecycle/lifecycle-rules';
+import { LifecycleSignal } from '../lifecycle-signal';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -40,6 +43,12 @@ export interface RefundRequestView {
   reviewNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
+  dueAt: string;
+  overdue: boolean;
+  /** Yêu cầu do hệ thống mở khi đóng đơn */
+  requestedBySystem: boolean;
+  /** Hệ thống tự duyệt mô phỏng sau 48 giờ */
+  autoApproved: boolean;
   /** Luôn false: hoàn tiền chỉ là quyết định mô phỏng, không có chuyển khoản */
   isRealTransfer: false;
   paymentMode: PaymentMode;
@@ -108,6 +117,7 @@ export class RefundService {
     private readonly settlementRepo: Repository<ProviderSettlement>,
     private readonly logger: PinoLogger,
     @Optional() private readonly realtimePublisher?: RealtimePublisher,
+    @Optional() private readonly signal?: LifecycleSignal,
   ) {
     this.logger.setContext(RefundService.name);
   }
@@ -164,6 +174,14 @@ export class RefundService {
           apiConflict('errors.refund.noPaidPayment');
         }
 
+        const now = new Date();
+        const settled = await manager
+          .getRepository(ProviderSettlement)
+          .exists({ where: { bookingId } });
+        if (settled) {
+          await openCase(manager, { bookingId, code: 'POST_SETTLEMENT', now });
+        }
+
         const repo = manager.getRepository(PaymentRefund);
         return repo.save(
           repo.create({
@@ -176,6 +194,8 @@ export class RefundService {
             reviewedBy: null,
             reviewNote: null,
             reviewedAt: null,
+            dueAt: new Date(now.getTime() + REVIEW_MS),
+            autoApproved: false,
             isRealTransfer: false,
           }),
         );
@@ -391,6 +411,7 @@ export class RefundService {
         status: decision,
       });
     }
+    await this.signal?.emit(found.bookingId);
     const [view] = await this.loadAdminViews([id]);
     return view;
   }
@@ -467,6 +488,12 @@ export class RefundService {
       reviewNote: refund.reviewNote,
       reviewedAt: refund.reviewedAt ? toVnIsoString(refund.reviewedAt) : null,
       createdAt: toVnIsoString(refund.createdAt),
+      dueAt: toVnIsoString(refund.dueAt),
+      overdue:
+        refund.status === RefundRequestStatus.REQUESTED &&
+        new Date() >= refund.dueAt,
+      requestedBySystem: refund.requestedBy === null,
+      autoApproved: refund.autoApproved,
       isRealTransfer: false,
       paymentMode: refund.payment?.mode ?? PaymentMode.PAYOS_LIVE,
       paymentMethod: refund.payment?.paymentMethod ?? PaymentMethod.PAYOS,
@@ -506,7 +533,9 @@ export class RefundService {
           : null,
       },
       settlementRecorded,
-      reviewedByName: refund.reviewedByUser?.name ?? null,
+      reviewedByName: refund.autoApproved
+        ? 'Hệ thống'
+        : (refund.reviewedByUser?.name ?? null),
     };
   }
 
