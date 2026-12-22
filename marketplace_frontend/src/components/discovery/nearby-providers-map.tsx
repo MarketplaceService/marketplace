@@ -6,19 +6,14 @@ import {
   HAS_WEBGL,
   watchBaseMap,
 } from "@/components/map/map-config";
-import { Switch } from "@/components/ui/switch";
-import { FREE_TRAVEL_KM } from "@/lib/travel-fee";
+import { MapZoomButtons, RadiusControls, useMapRings } from "@/components/map/map-rings";
 import type { NearbyServiceItem } from "@/types/discovery.types";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import {
-  LocateFixed,
-  Minus,
-  Plus,
-} from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 const MAP_OPTIONS: L.MapOptions = {
   ...BASE_MAP_OPTIONS,
@@ -84,10 +79,6 @@ export default function NearbyProvidersMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
-  const freeCircleRef = useRef<L.Circle | null>(null);
-  const sweepCircleRef = useRef<L.Circle | null>(null);
-  const [showFreeCircle, setShowFreeCircle] = useState(true);
-  const [showSweepCircle, setShowSweepCircle] = useState(true);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const markerPosMapRef = useRef<Map<string, L.LatLngTuple>>(new Map());
 
@@ -160,23 +151,6 @@ export default function NearbyProvidersMap({
       zIndexOffset: 800,
     }).addTo(map);
 
-    // Chỉ vẽ đường biên, để thao tác trên bản đồ đi xuyên qua cả hai vòng.
-    const ringStyle = {
-      color: "#059669",
-      fill: false,
-      interactive: false,
-      weight: 2,
-    };
-    const freeCircle = L.circle(start, {
-      ...ringStyle,
-      radius: FREE_TRAVEL_KM * 1000,
-    });
-    const sweepCircle = L.circle(start, {
-      ...ringStyle,
-      dashArray: "6, 6",
-      radius: radiusKm * 1000,
-    });
-
     // Layer chứa các Marker Nhà cung cấp
     const markersLayer = L.layerGroup().addTo(map);
 
@@ -209,8 +183,6 @@ export default function NearbyProvidersMap({
 
     mapRef.current = map;
     userMarkerRef.current = userMarker;
-    freeCircleRef.current = freeCircle;
-    sweepCircleRef.current = sweepCircle;
     markersLayerRef.current = markersLayer;
 
     return () => {
@@ -221,49 +193,24 @@ export default function NearbyProvidersMap({
       map.remove();
       mapRef.current = null;
       userMarkerRef.current = null;
-      freeCircleRef.current = null;
-      sweepCircleRef.current = null;
       markersLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const rings = useMapRings(mapRef, centerLat, centerLng, radiusKm);
+
   // Cập nhật vị trí tâm bản đồ khi tọa độ thay đổi
   useEffect(() => {
     const map = mapRef.current;
     const userMarker = userMarkerRef.current;
-    const freeCircle = freeCircleRef.current;
-    const sweepCircle = sweepCircleRef.current;
-    if (!map || !userMarker || !freeCircle || !sweepCircle) return;
+    if (!map || !userMarker) return;
     if (!Number.isFinite(centerLat) || !Number.isFinite(centerLng)) return;
 
     const pos: L.LatLngTuple = [centerLat, centerLng];
     userMarker.setLatLng(pos);
-    freeCircle.setLatLng(pos);
-    sweepCircle.setLatLng(pos);
     map.panTo(pos);
   }, [centerLat, centerLng]);
-
-  // Ẩn vòng chỉ gỡ lớp hiển thị. Tâm và bán kính vẫn được cập nhật khi vòng đang ẩn.
-  useEffect(() => {
-    const map = mapRef.current;
-    const free = freeCircleRef.current;
-    const sweep = sweepCircleRef.current;
-    if (!map || !free || !sweep) return;
-
-    if (showFreeCircle) free.addTo(map);
-    else free.remove();
-    if (showSweepCircle) sweep.addTo(map);
-    else sweep.remove();
-  }, [showFreeCircle, showSweepCircle]);
-
-  useEffect(() => {
-    const sweepCircle = sweepCircleRef.current;
-    if (!sweepCircle) return;
-    sweepCircle.setRadius(radiusKm * 1000);
-    // Khi trùng bán kính, nét đứt nhô ra hai bên nét liền.
-    sweepCircle.setStyle({ weight: showFreeCircle && radiusKm === FREE_TRAVEL_KM ? 4 : 2 });
-  }, [radiusKm, showFreeCircle]);
 
   // Cập nhật nhãn icon vị trí khách hàng khi địa chỉ mặc định/GPS thay đổi
   useEffect(() => {
@@ -435,56 +382,11 @@ export default function NearbyProvidersMap({
       {/* Container Leaflet map */}
       <div ref={containerRef} className="isolate h-full w-full" />
 
-      <div
-        role="group"
-        aria-label="Vòng hiển thị trên bản đồ"
-        className="absolute bottom-7 left-3 z-20 flex max-w-[calc(100%-5rem)] flex-col divide-y divide-border rounded-xl border border-border bg-card text-xs font-medium shadow-sm min-[380px]:flex-row min-[380px]:divide-x min-[380px]:divide-y-0 sm:left-6"
-      >
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2.5 sm:px-3">
-          <span aria-hidden="true" className="w-5 shrink-0 border-t-2 border-emerald-600" />
-          <span className="flex-1">Miễn phí {FREE_TRAVEL_KM} km</span>
-          <Switch
-            size="sm"
-            aria-label="Hiện vòng miễn phí di chuyển"
-            checked={showFreeCircle}
-            onCheckedChange={setShowFreeCircle}
-          />
-        </label>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2.5 sm:px-3">
-          <span aria-hidden="true" className="w-5 shrink-0 border-t-2 border-dashed border-emerald-600" />
-          <span className="flex-1">
-            <span className="hidden sm:inline">Bán kính quét</span>
-            <span className="sm:hidden">Quét</span> {radiusKm} km
-          </span>
-          <Switch
-            size="sm"
-            aria-label="Hiện vòng bán kính quét"
-            checked={showSweepCircle}
-            onCheckedChange={setShowSweepCircle}
-          />
-        </label>
-      </div>
+      <RadiusControls {...rings} />
 
       {/* Điều khiển thu phóng & định vị (Góc dưới phải) */}
       <div className="absolute bottom-6 right-6 z-20 flex flex-col gap-2">
-        <div className="bg-card rounded-xl shadow-md border border-border flex flex-col divide-y divide-border overflow-hidden">
-          <button
-            type="button"
-            onClick={() => mapRef.current?.zoomIn()}
-            className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Phóng to"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => mapRef.current?.zoomOut()}
-            className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Thu nhỏ"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-        </div>
+        <MapZoomButtons mapRef={mapRef} />
         {onRequestMyLocation && (
           <button
             type="button"
