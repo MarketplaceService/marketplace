@@ -10,11 +10,11 @@ export interface HeaderNavItem {
 export const HEADER_NAV_ITEMS: HeaderNavItem[] = [
   { label: "Trang chủ", href: "/", icon: Home },
   { label: "Bản đồ", href: "/map", icon: Map },
-  { label: "Đơn hàng & Bảo hành", href: "/bookings", icon: ReceiptText },
+  { label: "Đơn hàng và bảo hành", href: "/bookings", icon: ReceiptText },
   { label: "Tin nhắn", href: "/messages", icon: MessageSquare },
 ];
 
 export const BECOME_PROVIDER_ITEM: HeaderNavItem = {
-  label: "Trở thành nhà cung cấp",
+  label: "Đăng ký làm thợ",
   href: "/provider/register",
 };

@@ -98,7 +98,7 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
                 alt={profile.name}
               />
             )}
-            <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
+            <AvatarFallback className="bg-primary text-xl font-semibold text-primary-foreground">
               {profile.name.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>

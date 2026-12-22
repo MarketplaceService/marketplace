@@ -30,14 +30,7 @@ export function AccountView() {
             {isAdmin ? "Hồ sơ Quản trị viên" : "Hồ sơ & Địa chỉ"}
           </span>
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
-          Tài khoản của tôi
-        </h1>
-        <p className="mt-1 text-muted-foreground">
-          {isAdmin
-            ? "Thông tin tài khoản quản trị hệ thống."
-            : "Quản lý thông tin hồ sơ cá nhân và địa chỉ nhận dịch vụ."}
-        </p>
+        <h1 className="font-display text-3xl font-semibold text-foreground">Tài khoản của tôi</h1>
       </div>
 
       {isLoading && (
@@ -85,7 +78,7 @@ export function AccountView() {
                   >
                     <MapPin />
                     Địa chỉ
-                    <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-bold">
+                    <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">
                       {addresses.length}
                     </span>
                   </TabsTrigger>

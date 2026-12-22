@@ -94,10 +94,10 @@
 
   /* ── Viền & input & muted ──────────────────────────────────── */
   --muted: #F1F5F9;
-  --muted-foreground: #64748B;
+  --muted-foreground: #58677C;
   --accent: #ECFDF5; /* Primary light - Hover item Select/Dropdown */
   --accent-foreground: #006948;
-  --destructive: #EF4444;
+  --destructive: #B91C1C;
   --destructive-foreground: #ffffff;
   --border: #E2E8F0;
   --input: #E2E8F0;
@@ -164,8 +164,8 @@
   --muted-foreground: #94A3B8;
   --accent: #064E3B;
   --accent-foreground: #ECFDF5;
-  --destructive: #EF4444;
-  --destructive-foreground: #ffffff;
+  --destructive: #FCA5A5;
+  --destructive-foreground: #450A0A;
   --border: #334155;
   --input: #334155;
   --ring: #10B981;
@@ -306,15 +306,13 @@
     @apply absolute bottom-0 left-0 h-[2px] w-full origin-left rounded-full bg-primary transition-transform duration-200 ease-out;
   }
   .header-icon-btn {
-    @apply relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border bg-secondary/30 text-foreground shadow-sm transition-all duration-150 ease-out hover:scale-105 hover:border-primary/50 hover:bg-primary/5 hover:text-primary active:scale-95;
+    @apply relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border bg-secondary/30 text-foreground transition-colors hover:bg-muted hover:text-foreground;
   }
   .header-cart-active {
     @apply border-primary bg-primary/10 text-primary;
-    box-shadow: 0 0 12px color-mix(in oklch, var(--primary) 20%, transparent);
   }
   .header-cart-badge {
     @apply absolute top-2 right-2 h-2.5 w-2.5 animate-pulse rounded-full bg-primary ring-2 ring-background;
-    box-shadow: 0 0 8px color-mix(in oklch, var(--primary) 50%, transparent);
   }
   .header-mobile-nav-link {
     @apply px-4 py-3 text-sm rounded-xl transition-all duration-150 ease-out cursor-pointer font-semibold text-foreground/80 hover:bg-primary/5 hover:text-primary;

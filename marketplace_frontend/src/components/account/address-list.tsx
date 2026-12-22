@@ -49,7 +49,7 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
         <div>
           <h3 className="text-lg font-semibold text-foreground">Địa chỉ nhận dịch vụ</h3>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Quản lý danh sách địa chỉ và tọa độ GPS để hệ thống tìm nhà cung cấp gần bạn
+            Quản lý danh sách địa chỉ và tọa độ GPS để hệ thống tìm thợ gần bạn
             nhất.
           </p>
         </div>
@@ -73,7 +73,7 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <MapPinOff className="h-8 w-8" />
           </div>
-          <h4 className="text-lg font-bold text-foreground">Bạn chưa có địa chỉ nào</h4>
+          <h4 className="text-lg font-semibold text-foreground">Bạn chưa có địa chỉ nào</h4>
           <p className="mx-auto mt-1 max-w-md text-muted-foreground">
             Thêm địa chỉ nhận dịch vụ để kỹ thuật viên dễ dàng tìm đến phục vụ nhanh chóng.
           </p>

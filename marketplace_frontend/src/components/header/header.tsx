@@ -2,7 +2,7 @@
 
 import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
 import { useChatInboxRealtime, useConversations } from "@/hooks/use-chat";
-import { Handshake } from "lucide-react";
+
 import { usePathname } from "next/navigation";
 import { BrandLogo } from "./brand-logo";
 import { HeaderMobileNav } from "./header-mobile-nav";
@@ -38,7 +38,7 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 h-16 w-full shrink-0 border-b border-border bg-card/95 shadow-sm backdrop-blur-md">
+    <header className="sticky top-0 z-40 h-16 w-full shrink-0 border-b border-border bg-card">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-1">
           <HeaderMobileNav
@@ -49,7 +49,7 @@ export function Header() {
 
         </div>
 
-        <nav className="hidden items-center gap-8 lg:flex">
+        <nav className="hidden items-center gap-5 lg:flex xl:gap-8">
           {HEADER_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.label}
@@ -63,9 +63,8 @@ export function Header() {
           {showBecomeProvider && (
             <HeaderAction
               href={BECOME_PROVIDER_ITEM.href}
-              className="hidden items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-primary transition duration-150 ease-in-out hover:bg-primary/10 lg:inline-flex"
+              className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium whitespace-nowrap text-foreground transition duration-150 ease-in-out hover:bg-muted lg:inline-flex"
             >
-              <Handshake className="h-4 w-4" />
               {BECOME_PROVIDER_ITEM.label}
             </HeaderAction>
           )}

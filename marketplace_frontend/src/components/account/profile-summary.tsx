@@ -41,7 +41,7 @@ export function ProfileSummary({
                 alt={profile.name}
               />
             )}
-            <AvatarFallback className="bg-primary text-2xl font-bold text-primary-foreground">
+            <AvatarFallback className="bg-muted text-2xl font-semibold text-foreground">
               {profile.name.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
@@ -53,14 +53,14 @@ export function ProfileSummary({
 
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-bold text-foreground">{profile.name}</h2>
+            <h2 className="text-xl font-semibold text-foreground">{profile.name}</h2>
             {isAdmin ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
                 <ShieldUser className="h-3.5 w-3.5" />
                 {roleLabel(profile.role)}
               </span>
             ) : (
-              <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+              <span className="text-xs text-muted-foreground">
                 {roleLabel(profile.role)}
               </span>
             )}
@@ -85,7 +85,7 @@ export function ProfileSummary({
           <div className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div>
-              <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="text-[11px] font-semibold text-muted-foreground">
                 Địa chỉ mặc định hiện tại
               </p>
               <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -107,7 +107,7 @@ export function ProfileSummary({
           <div className="flex items-start gap-2.5">
             <ShieldUser className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
             <div>
-              <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="text-[11px] font-semibold text-muted-foreground">
                 Tài khoản quản trị hệ thống
               </p>
               <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -121,7 +121,7 @@ export function ProfileSummary({
             className="sm:ml-3"
             onClick={notifyComingSoon}
           >
-            Về Admin Dashboard
+            Về trang quản trị
             <LayoutDashboard />
           </Button>
         </div>

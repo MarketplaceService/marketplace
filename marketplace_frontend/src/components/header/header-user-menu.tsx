@@ -63,14 +63,14 @@ export function UserMenu({
         aria-label="Menu tài khoản"
         className="group flex cursor-pointer items-center gap-2.5 rounded-full pl-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <Avatar className="size-[38px] shadow-xs">
+        <Avatar className="size-[38px]">
           {user.image && (
             <AvatarImage
               src={user.image}
               alt={user.name}
             />
           )}
-          <AvatarFallback className="bg-primary text-sm font-bold text-primary-foreground">
+          <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">
             {user.name?.charAt(0).toUpperCase() || "U"}
           </AvatarFallback>
         </Avatar>
@@ -107,7 +107,7 @@ export function UserMenu({
         {!isProviderPortal && user.role === "provider" && (
           <DropdownMenuItem render={<Link href="/provider" />}>
             <LayoutDashboard />
-            Kênh Nhà cung cấp
+            Trang thợ
           </DropdownMenuItem>
         )}
 
