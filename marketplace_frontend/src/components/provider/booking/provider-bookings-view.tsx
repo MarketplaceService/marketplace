@@ -9,6 +9,7 @@ import {
 import { ProviderRadarCard } from "@/components/providers/provider-radar-card";
 import { ProviderReviewsCard } from "@/components/providers/provider-reviews-card";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCancelBooking } from "@/hooks/use-bookings";
 import {
@@ -163,15 +163,15 @@ export function ProviderBookingsView() {
             <Label htmlFor="provider-booking-date" className="text-xs text-muted-foreground whitespace-nowrap">
               Lọc ngày:
             </Label>
-            <Input
+            <DatePicker
               id="provider-booking-date"
-              type="date"
               value={dateFilter}
-              onChange={(e) => {
-                setDateFilter(e.target.value);
+              placeholder="Chọn ngày"
+              onChange={(value) => {
+                setDateFilter(value);
                 setPage(1);
               }}
-              className="w-44 h-11"
+              className="h-11 w-44"
             />
             {dateFilter && (
               <Button

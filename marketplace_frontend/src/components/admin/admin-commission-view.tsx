@@ -2,6 +2,7 @@
 
 import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -190,12 +191,12 @@ export function AdminCommissionView() {
             <Label htmlFor="commission-effective-at">
               Thời điểm hiệu lực (sau ít nhất {minNoticeDays} ngày)
             </Label>
-            <Input
+            <DateTimePicker
               id="commission-effective-at"
-              type="datetime-local"
               value={effectiveAtInput}
-              onChange={(e) => setEffectiveAtInput(e.target.value)}
-              required
+              onChange={setEffectiveAtInput}
+              clearable={false}
+              className="h-8"
             />
           </div>
 

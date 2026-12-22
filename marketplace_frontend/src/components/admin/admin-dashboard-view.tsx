@@ -6,6 +6,7 @@ import {
   PaymentStatusBadge,
 } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -207,20 +208,20 @@ export function AdminDashboardView() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
+              <DatePicker
                 aria-label="Từ ngày"
+                placeholder="Từ ngày"
                 value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+                onChange={setCustomFrom}
+                className="h-10 w-42 rounded-xl border-border bg-card px-3"
               />
               <span className="text-xs text-muted-foreground">→</span>
-              <input
-                type="date"
+              <DatePicker
                 aria-label="Đến ngày"
+                placeholder="Đến ngày"
                 value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+                onChange={setCustomTo}
+                className="h-10 w-42 rounded-xl border-border bg-card px-3"
               />
             </div>
           )}

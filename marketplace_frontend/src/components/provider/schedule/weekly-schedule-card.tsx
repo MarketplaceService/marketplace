@@ -1,5 +1,6 @@
 "use client";
 
+import { TimePicker } from "@/components/ui/date-time-picker";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { DAY_NAMES } from "@/lib/vn-time";
@@ -128,6 +129,7 @@ export function WeeklyScheduleCard({ rows, onChange, isEmpty }: WeeklyScheduleCa
 
                 <div className="flex flex-wrap items-center gap-2">
                   <TimeInput
+                    id={`day-${dayOfWeek}-start`}
                     label="Từ"
                     value={row.startTime}
                     disabled={!row.isActive}
@@ -136,6 +138,7 @@ export function WeeklyScheduleCard({ rows, onChange, isEmpty }: WeeklyScheduleCa
                   />
                   <span className="text-muted-foreground">—</span>
                   <TimeInput
+                    id={`day-${dayOfWeek}-end`}
                     label="Đến"
                     value={row.endTime}
                     disabled={!row.isActive}
@@ -165,12 +168,14 @@ export function WeeklyScheduleCard({ rows, onChange, isEmpty }: WeeklyScheduleCa
 }
 
 function TimeInput({
+  id,
   label,
   value,
   disabled,
   invalid,
   onChange,
 }: {
+  id: string;
   label: string;
   value: string;
   disabled: boolean;
@@ -178,21 +183,22 @@ function TimeInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <label
+    <div
       className={cn(
         "flex items-center gap-1.5 text-xs text-muted-foreground",
         disabled && "opacity-50",
       )}
     >
-      {label}
-      <input
-        type="time"
+      <label htmlFor={id}>{label}</label>
+      <TimePicker
+        id={id}
         value={value}
         disabled={disabled}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed aria-invalid:border-destructive"
+        invalid={invalid}
+        onChange={onChange}
+        aria-label={`${label} (định dạng 24 giờ)`}
+        className="h-8 w-26"
       />
-    </label>
+    </div>
   );
 }

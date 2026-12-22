@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   isConflictError,
   useCreateTimeOff,
@@ -17,9 +19,6 @@ import {
 import { CalendarOff, Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-
-const fieldClass =
-  "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function TimeOffCard() {
   const { data: timeOffs = [], isLoading } = useMyTimeOffs();
@@ -92,32 +91,42 @@ export function TimeOffCard() {
         className="mt-5 space-y-4 rounded-xl border border-border bg-muted/30 p-4"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
-            Thời gian bắt đầu nghỉ
-            <input
-              type="datetime-local"
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="time-off-start"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              Thời gian bắt đầu nghỉ
+            </Label>
+            <DateTimePicker
+              id="time-off-start"
               value={startAt}
               min={nowAsDatetimeLocal()}
-              onChange={(event) => {
-                setStartAt(event.target.value);
+              placeholder="Chọn ngày và giờ bắt đầu"
+              onChange={(value) => {
+                setStartAt(value);
                 clearConflict();
               }}
-              className={fieldClass}
             />
-          </label>
-          <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
-            Thời gian kết thúc nghỉ
-            <input
-              type="datetime-local"
+          </div>
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="time-off-end"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              Thời gian kết thúc nghỉ
+            </Label>
+            <DateTimePicker
+              id="time-off-end"
               value={endAt}
               min={startAt || nowAsDatetimeLocal()}
-              onChange={(event) => {
-                setEndAt(event.target.value);
+              placeholder="Chọn ngày và giờ kết thúc"
+              onChange={(value) => {
+                setEndAt(value);
                 clearConflict();
               }}
-              className={fieldClass}
             />
-          </label>
+          </div>
         </div>
 
         <label className="block space-y-1.5 text-xs font-semibold text-muted-foreground">

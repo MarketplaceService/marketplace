@@ -3,6 +3,7 @@
 import { useUpdateProfile } from "@/hooks/use-profile";
 import { roleLabel } from "@/lib/user-role";
 import { cn } from "@/lib/utils";
+import { todayInVietnam } from "@/lib/vn-time";
 import { UserProfile } from "@/types/api.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -10,6 +11,7 @@ import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { Button, buttonVariants } from "../ui/button";
+import { DatePicker } from "../ui/date-time-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import {
@@ -169,10 +171,21 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
 
           <Field>
             <FieldLabel htmlFor="profile-birthday">Ngày sinh</FieldLabel>
-            <Input
-              id="profile-birthday"
-              type="date"
-              {...register("birthday")}
+            <Controller
+              control={control}
+              name="birthday"
+              render={({ field }) => (
+                <DatePicker
+                  id="profile-birthday"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Chọn ngày sinh"
+                  max={todayInVietnam()}
+                  fromYear={1920}
+                  toYear={Number(todayInVietnam().slice(0, 4))}
+                  className="h-8"
+                />
+              )}
             />
           </Field>
 
