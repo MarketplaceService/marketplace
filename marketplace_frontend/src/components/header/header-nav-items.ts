@@ -15,6 +15,6 @@ export const HEADER_NAV_ITEMS: HeaderNavItem[] = [
 ];
 
 export const BECOME_PROVIDER_ITEM: HeaderNavItem = {
-  label: "Đăng ký làm thợ",
+  label: "Trở thành nhà cung cấp",
   href: "/provider/register",
 };

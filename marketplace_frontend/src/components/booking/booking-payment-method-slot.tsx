@@ -6,7 +6,7 @@ import type {
   PaymentMethod,
   PaymentMethodsResponse,
 } from "@/types/booking.types";
-import { Banknote, FlaskConical, QrCode, Wallet } from "lucide-react";
+import { Banknote, QrCode, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export interface BookingPaymentMethodSlotProps {
@@ -31,9 +31,9 @@ function methodCards(isDemo: boolean): {
     isDemo
       ? {
           method: "payos",
-          title: "Thanh toán online (mô phỏng)",
-          description: "Chế độ DEMO: không dùng tiền thật",
-          icon: FlaskConical,
+          title: "Thanh toán online",
+          description: "Trả trước sau khi thợ nhận đơn",
+          icon: QrCode,
         }
       : {
           method: "payos",
@@ -148,10 +148,8 @@ export function BookingPaymentMethodSlot({
           {value === "payos" ? (
             <>
               <strong className="text-foreground">Thanh toán sau khi thợ nhận đơn.</strong>{" "}
-              Thợ chỉ có thể bắt đầu khi bạn đã thanh toán.{" "}
-              {isDemo
-                ? "Đây là giao dịch mô phỏng, không dùng tiền thật."
-                : "Đây là giao dịch chuyển khoản thật qua PayOS, link có hiệu lực 15 phút."}
+              Thợ chỉ có thể bắt đầu khi bạn đã thanh toán.
+              {!isDemo && " Đây là giao dịch chuyển khoản thật qua PayOS, link có hiệu lực 15 phút."}
             </>
           ) : (
             <>

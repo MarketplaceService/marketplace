@@ -2,7 +2,7 @@
 
 import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
 import { useChatInboxRealtime, useConversations } from "@/hooks/use-chat";
-
+import { Handshake } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { BrandLogo } from "./brand-logo";
 import { HeaderMobileNav } from "./header-mobile-nav";
@@ -63,8 +63,9 @@ export function Header() {
           {showBecomeProvider && (
             <HeaderAction
               href={BECOME_PROVIDER_ITEM.href}
-              className="hidden items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium whitespace-nowrap text-foreground transition duration-150 ease-in-out hover:bg-muted lg:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full border border-primary/35 px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap text-primary transition-colors duration-150 hover:bg-primary/5 lg:inline-flex"
             >
+              <Handshake className="h-4 w-4" />
               {BECOME_PROVIDER_ITEM.label}
             </HeaderAction>
           )}
