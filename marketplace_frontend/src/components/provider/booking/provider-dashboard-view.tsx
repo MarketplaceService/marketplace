@@ -194,7 +194,7 @@ export function ProviderDashboardView() {
         >
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">
-              Doanh thu tháng này
+              Thực nhận tháng này
             </span>
             <CircleDollarSign className="size-5 text-primary" />
           </div>
@@ -203,7 +203,7 @@ export function ProviderDashboardView() {
               <div className="h-8 w-36 animate-pulse rounded bg-muted" />
             ) : (
               <div className="text-2xl font-bold text-primary">
-                {formatVnd(walletData?.summary.completedThisMonth ?? 0)}
+                {formatVnd(walletData?.summary.completedNetThisMonth ?? 0)}
               </div>
             )}
             <p className="mt-1 text-xs text-muted-foreground">

@@ -129,6 +129,8 @@ describe('RefundService', () => {
       ),
     };
     const manager = {
+      // Hàng đợi thông báo ghi bằng SQL, được kiểm ở test e2e
+      query: jest.fn().mockResolvedValue([]),
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Booking) return bookingRepo;
         if (entity === Payment) return payments;

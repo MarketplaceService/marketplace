@@ -79,6 +79,8 @@ const messages: Record<string, string> = {
     'Thời gian hẹn đặt lịch không hợp lệ hoặc đã qua',
   'errors.booking.deadlinePassed':
     'Đã quá thời hạn của bước này. Hệ thống đang cập nhật kết quả của đơn',
+  'errors.booking.underReview':
+    'Đơn đang chờ quản trị viên xác minh hoặc xử lý khiếu nại nên chưa thể hủy',
   'errors.booking.photosNotDue':
     'Chỉ xác nhận hoàn tất khi thiếu ảnh sau hạn làm dự kiến. Hãy chờ thợ nộp biên bản',
   'errors.booking.amountChanged':
@@ -151,6 +153,8 @@ const messages: Record<string, string> = {
     'Chỉ gửi yêu cầu hoàn tiền khi đơn đã hoàn tất hoặc đã bị hủy',
   'errors.refund.noPaidPayment':
     'Đơn không có khoản thanh toán online đã thu để hoàn (đơn tiền mặt trả trực tiếp cho thợ)',
+  'errors.refund.repeated':
+    'Yêu cầu hoàn tiền với lý do này đã bị từ chối. Hãy nêu căn cứ mới nếu muốn gửi lại',
   'errors.refund.alreadyOpen':
     'Đơn đã có một yêu cầu hoàn tiền đang chờ xét duyệt',
   'errors.refund.alreadyReviewed': 'Yêu cầu hoàn tiền này đã được xét duyệt',
@@ -192,6 +196,10 @@ const messages: Record<string, string> = {
   'errors.report.providerMismatch':
     'Nhà cung cấp được báo cáo không khớp với đơn đặt lịch đã chọn',
   'errors.report.selfReport': 'Bạn không thể tự gửi báo cáo về chính mình',
+  'errors.report.alreadyOpen':
+    'Đơn này đang có khiếu nại chờ xử lý. Vui lòng đợi kết quả trước khi gửi khiếu nại mới',
+  'errors.report.repeated':
+    'Khiếu nại với nội dung này đã bị từ chối. Hãy bổ sung căn cứ mới nếu muốn gửi lại',
   'errors.report.alreadyClaimed':
     'Báo cáo này đã được quản trị viên khác tiếp nhận hoặc đã đóng',
   'errors.report.alreadyClosed': 'Báo cáo này đã được xử lý và đóng trước đó',

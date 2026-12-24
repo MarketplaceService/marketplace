@@ -538,6 +538,14 @@ export class PaymentService {
       if (payment.status === PaymentStatus.PENDING) {
         this.markCancelled(payment, reason);
         changed.push(payment);
+      } else if (
+        payment.paymentMethod === PaymentMethod.COD &&
+        payment.status === PaymentStatus.COMPLETED
+      ) {
+        // Đơn không hoàn tất thì xác nhận thu tiền mặt không còn được tính là doanh thu
+        this.markCancelled(payment, reason);
+        payment.paidAt = null;
+        changed.push(payment);
       } else if (payment.status === PaymentStatus.PROCESSING) {
         // Tiền đã về một phần: giữ nguyên số đã nhận, chặn link nhận thêm và chờ admin xử lý
         this.flagManualReview(payment, 'partial_payment_booking_closed');
@@ -1171,9 +1179,8 @@ export class PaymentService {
       ) {
         apiConflict('errors.payment.notPayable');
       }
-      if (!PAYABLE_BOOKING_STATUSES.has(booking.status)) {
-        apiConflict('errors.payment.bookingClosed');
-      }
+      // DEMO không có tiền thật nên chặn hẳn sau hạn bắt đầu. Tiền PayOS thật về muộn vẫn phải ghi nhận
+      this.assertPayableBooking(booking);
 
       if (outcome === 'failure') {
         locked.status = PaymentStatus.FAILED;

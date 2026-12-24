@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshAt } from "@/components/booking/booking-lifecycle";
 import {
   DashboardNavItem,
   DashboardShell,
@@ -77,6 +78,8 @@ export default function ProviderLayout({
     { tab: "pending", page: 1, limit: 1 },
     isApprovedProvider,
   );
+  // Đơn hết hạn nhận thì trừ khỏi số đếm ngay, không chờ sự kiện hủy
+  useRefreshAt([pendingBookings?.nextAcceptDeadlineAt ?? null]);
   const { data: inProgressBookings } = useProviderBookings(
     { tab: "in_progress", page: 1, limit: 1 },
     isApprovedProvider,

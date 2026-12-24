@@ -336,8 +336,7 @@ export function ProviderBookingsView() {
           {items.map((booking) => {
             const isRowConfirming = busyId === booking.id && isConfirming;
             const isRowStarting = busyId === booking.id && isStarting;
-            const canCancel =
-              booking.status === "PENDING" || booking.status === "CONFIRMED";
+            const canCancel = booking.lifecycle.actions.includes("CANCEL");
 
             return (
               <article

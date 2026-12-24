@@ -251,6 +251,10 @@ export class AdminCaseService {
     booking.closeCode = ADMIN_CLOSE_CODE;
     booking.cancelledBy = adminId;
     booking.cancelReason = reason;
+    const cashVoided = booking.cashConfirmedAt !== null;
+    booking.cashConfirmedAt = null;
+    booking.cashConfirmedBy = null;
+    booking.cashConfirmedAmount = null;
     await manager.getRepository(Booking).save(booking);
     await recordHistory(manager, {
       bookingId: booking.id,
@@ -258,7 +262,9 @@ export class AdminCaseService {
       newStatus: BookingStatus.CANCELLED,
       userId: adminId,
       event: ADMIN_CLOSE_CODE,
-      reason,
+      reason: cashVoided
+        ? `${reason}. Xác nhận đã thu tiền trước đó hết hiệu lực`
+        : reason,
     });
     await this.payments.cancelPendingPayments(manager, booking.id, reason);
     await WalletLedger.finish(manager, booking, 'cancel');

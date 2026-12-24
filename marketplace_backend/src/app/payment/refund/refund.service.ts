@@ -1,4 +1,7 @@
-import { openCase } from 'src/app/booking/lifecycle/booking-case';
+import {
+  enqueueNotice,
+  openCase,
+} from 'src/app/booking/lifecycle/booking-case';
 import { REVIEW_MS } from 'src/app/booking/lifecycle/lifecycle-rules';
 import { LifecycleSignal } from '../lifecycle-signal';
 import { Injectable, Optional } from '@nestjs/common';
@@ -18,7 +21,7 @@ import { PaymentStatus } from 'src/shared/types/payment-status.enum';
 import { RefundRequestStatus } from 'src/shared/types/refund-request-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { getPgDriverErrorCode } from 'src/shared/utils/pg-error';
-import { toVnIsoString } from 'src/shared/utils/vn-time';
+import { toVnDisplay, toVnIsoString } from 'src/shared/utils/vn-time';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { REFUND_LIST_STATUSES } from '../dto/refund.dto';
 import { PaymentRefund } from '../entities/payment-refund.entity';
@@ -174,6 +177,18 @@ export class RefundService {
           apiConflict('errors.refund.noPaidPayment');
         }
 
+        // Gửi lại đúng yêu cầu đã bị từ chối chỉ để tạm dừng quyết toán thì không nhận
+        if (
+          refunds.some(
+            (r) =>
+              r.status === RefundRequestStatus.REJECTED &&
+              r.paymentId === target.id &&
+              r.reason.trim() === reason.trim(),
+          )
+        ) {
+          apiConflict('errors.refund.repeated');
+        }
+
         const now = new Date();
         const settled = await manager
           .getRepository(ProviderSettlement)
@@ -183,7 +198,7 @@ export class RefundService {
         }
 
         const repo = manager.getRepository(PaymentRefund);
-        return repo.save(
+        const saved = await repo.save(
           repo.create({
             bookingId,
             paymentId: target.id,
@@ -199,6 +214,14 @@ export class RefundService {
             isRealTransfer: false,
           }),
         );
+        await enqueueNotice(manager, {
+          key: `refund-request:${saved.id}`,
+          to: 'ADMINS',
+          bookingId,
+          title: `Yêu cầu hoàn mới cho đơn #${booking.bookingCode}`,
+          body: `Khách yêu cầu hoàn ${Number(saved.amount).toLocaleString('vi-VN')}đ. Hạn xử lý: ${toVnDisplay(saved.dueAt)}.`,
+        });
+        return saved;
       });
     } catch (error) {
       // Lưới an toàn của unique index một phần: hai yêu cầu đang mở cho một đơn
@@ -232,6 +255,8 @@ export class RefundService {
         status: created.status,
       });
     }
+    // Gửi ngay thông báo vừa ghi, không chờ tác vụ định kỳ
+    await this.signal?.emit(bookingId);
     const [view] = await this.loadViews([created.id]);
     return view;
   }
@@ -353,7 +378,7 @@ export class RefundService {
     }
 
     await this.dataSource.transaction(async (manager) => {
-      await this.lockBooking(manager, found.bookingId);
+      const booking = await this.lockBooking(manager, found.bookingId);
       const repo = manager.getRepository(PaymentRefund);
       const refund = await repo.findOne({
         where: { id },
@@ -381,6 +406,19 @@ export class RefundService {
       refund.reviewNote = note;
       refund.reviewedAt = new Date();
       await repo.save(refund);
+      if (booking) {
+        const amount = Number(refund.amount).toLocaleString('vi-VN');
+        const approved = decision === RefundRequestStatus.APPROVED_SIMULATED;
+        await enqueueNotice(manager, {
+          key: `refund-reviewed:${refund.id}`,
+          to: [booking.customerId],
+          bookingId: booking.id,
+          title: `Yêu cầu hoàn của đơn #${booking.bookingCode} ${approved ? 'đã được duyệt' : 'bị từ chối'}`,
+          body: approved
+            ? `Quản trị viên chấp thuận hoàn ${amount}đ. Đây là kết quả mô phỏng, không có chuyển khoản thật.`
+            : `Quản trị viên từ chối yêu cầu hoàn ${amount}đ. Mở đơn để xem lý do.`,
+        });
+      }
     });
 
     this.logger.info({
@@ -437,7 +475,11 @@ export class RefundService {
       bookingCode: payment.booking?.bookingCode ?? '',
       bookingStatus: payment.booking?.status ?? BookingStatus.CANCELLED,
       customerName: payment.booking?.customer?.name ?? null,
-      amount: Number(payment.amount),
+      // Khoản trả thiếu: số thực nhận, không phải số phải thu
+      amount:
+        payment.status === PaymentStatus.PROCESSING
+          ? Number(payment.paymentDetails?.amountPaid) || 0
+          : Number(payment.amount),
       mode: payment.mode,
       status: payment.status,
       paidAt: payment.paidAt ? toVnIsoString(payment.paidAt) : null,

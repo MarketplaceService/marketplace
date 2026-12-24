@@ -32,6 +32,7 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
+import { adminBookingHref } from "@/lib/admin-booking-link";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -193,7 +194,7 @@ function RefundCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/bookings/${refund.booking.id}`}
+            href={adminBookingHref(refund.booking.id, "refunds")}
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
           >
             #{refund.booking.bookingCode}
@@ -334,7 +335,7 @@ function ManualReviewList({ items }: { items: ManualReviewPayment[] }) {
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/bookings/${item.bookingId}`}
+                  href={adminBookingHref(item.bookingId, "refunds")}
                   className="font-semibold text-primary hover:underline"
                 >
                   #{item.bookingCode}

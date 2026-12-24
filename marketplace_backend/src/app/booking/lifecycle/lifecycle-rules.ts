@@ -243,12 +243,14 @@ export function describeLifecycle(
 
   if (stepOpen) {
     if (booking.status === BookingStatus.PENDING) {
-      customer.push('CANCEL');
+      if (!held) customer.push('CANCEL');
       provider.push('CONFIRM', 'REJECT');
     }
     if (booking.status === BookingStatus.CONFIRMED) {
-      customer.push('CANCEL');
-      provider.push('CANCEL');
+      if (!held) {
+        customer.push('CANCEL');
+        provider.push('CANCEL');
+      }
       if (!isMoneyClear(money)) customer.push('PAY');
       else provider.push('START');
       if (!booking.workReportedAt && now >= booking.scheduledStartAt) {

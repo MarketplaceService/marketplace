@@ -27,6 +27,7 @@ import {
   Loader2,
   ShieldAlert,
 } from "lucide-react";
+import { adminBookingHref } from "@/lib/admin-booking-link";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -107,7 +108,7 @@ function SettlementCard({
     <li className="@container min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href={`/bookings/${item.bookingId}`}
+          href={adminBookingHref(item.bookingId, "settlements")}
           className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <span className="[overflow-wrap:anywhere]">#{item.bookingCode}</span>

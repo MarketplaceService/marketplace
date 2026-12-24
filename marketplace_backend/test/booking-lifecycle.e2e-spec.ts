@@ -1,4 +1,5 @@
 import { SchedulerRegistry } from '@nestjs/schedule';
+import { AdminDashboardService } from 'src/app/admin/admin-dashboard.service';
 import { BookingService } from 'src/app/booking/booking.service';
 import { AdminCaseService } from 'src/app/booking/lifecycle/admin-case.service';
 import { BookingLifecycleService } from 'src/app/booking/lifecycle/booking-lifecycle.service';
@@ -1019,6 +1020,429 @@ describe('Thời hạn và tự xử lý đơn (PostgreSQL, DEMO, đồng hồ g
         'CONFIRM',
         'REJECT',
       ]);
+    });
+  });
+
+  describe('Quyền Admin, tiền và thông báo khi đơn tạm dừng', () => {
+    const revenue = async () =>
+      (
+        await ctx.app.get(AdminDashboardService).getKpi({
+          period: 'custom',
+          from: day,
+          to: addDays(day, 1),
+        })
+      ).revenue.totalTransactionValue;
+
+    it('đơn đang xác minh hoặc có khiếu nại: khách và thợ không tự hủy được', async () => {
+      const id = await confirmed(PaymentMethod.PAYOS);
+      at(START);
+      await bookings().reportWork(customer.id, id, true);
+      await bookings().reportWork(worker.id, id, false);
+      for (const actor of [customer, worker]) {
+        expect((await detail(id, actor)).lifecycle.actions).not.toContain(
+          'CANCEL',
+        );
+        await expect(
+          bookings().cancelBooking(actor, id, 'Vượt mặt'),
+        ).rejects.toMatchObject({ status: 409 });
+      }
+      expect((await row(id)).status).toBe('CONFIRMED');
+      expect(await openCases(id)).toEqual(['WORK_CONFLICT']);
+      // Admin vẫn đóng được qua hồ sơ
+      await resolveCase(id, 'CANCEL');
+      expect((await row(id)).status).toBe('CANCELLED');
+    });
+
+    it('khiếu nại đã bác thì khách lại hủy được đơn chưa làm', async () => {
+      const id = await confirmed();
+      const report = await dispute(id);
+      await expect(
+        bookings().cancelBooking(customer, id, 'x'),
+      ).rejects.toMatchObject({ status: 409 });
+      await verdict(report.id, false);
+      await bookings().cancelBooking(customer, id, 'x');
+      expect((await row(id)).status).toBe('CANCELLED');
+    });
+
+    it('Admin đóng đơn đã xác nhận thu tiền mặt: khoản đó không còn trong doanh thu', async () => {
+      const id = await inspected();
+      const base = await revenue();
+      await bookings().confirmCash(worker.id, id, 300000);
+      expect(await revenue()).toBe(base + 300000);
+      for (let i = 1; i <= 4; i += 1) await inspect(id, `sửa ${i}`);
+      await resolveCase(id, 'CANCEL');
+      expect(await row(id)).toMatchObject({
+        status: 'CANCELLED',
+        cash_confirmed_at: null,
+      });
+      expect(await revenue()).toBe(base);
+      expect(await refunds(id)).toHaveLength(0);
+      expect(await funds()).toMatchObject({ reserved: 0, debt: 0 });
+    });
+
+    it.each([undefined, 'NONE'] as const)(
+      'bác khiếu nại không nêu hành động (%s) ở đơn thiếu ảnh quá hạn: vẫn giữ đơn cho thợ',
+      async (disputeAction) => {
+        const id = await started(PaymentMethod.PAYOS);
+        at(plus(START, 2 * HOUR));
+        const report = await dispute(id);
+        at(plus(START, 30 * HOUR));
+        await ctx.app.get(ReportService).resolveReport(report.id, admin, {
+          decision: ReportStatus.REJECTED,
+          resolutionNote: 'Bác bỏ',
+          disputeAction,
+        });
+        expect(await row(id)).toMatchObject({
+          status: 'COMPLETED',
+          close_code: null,
+        });
+        expect(await refunds(id)).toHaveLength(0);
+      },
+    );
+
+    it('DEMO: phiên mở trước hạn không trả được sau hạn bắt đầu, không sinh yêu cầu hoàn', async () => {
+      const id = await confirmed(PaymentMethod.PAYOS);
+      at(plus(START, 55 * MIN));
+      const paymentId = await checkout(id);
+      at(plus(START, HOUR));
+      await expect(
+        payments().simulateDemoResult(paymentId, customer, 'success'),
+      ).rejects.toMatchObject({ status: 409 });
+      await tick();
+      expect((await row(id)).close_code).toBe('CUSTOMER_UNPAID');
+      expect(await refunds(id)).toHaveLength(0);
+    });
+
+    it('số đơn chờ nhận của thợ giảm ngay khi hết hạn, chưa cần tác vụ hủy chạy', async () => {
+      const id = await book();
+      const list = () =>
+        bookings().getProviderBookings(worker.id, { tab: 'pending' });
+      const deadline = (await row(id)).accept_deadline_at;
+      const before = await list();
+      expect(before.counts.pending).toBe(1);
+      expect(new Date(before.nextAcceptDeadlineAt)).toEqual(deadline);
+      at(deadline);
+      expect(await list()).toMatchObject({
+        counts: { pending: 0 },
+        total: 0,
+        nextAcceptDeadlineAt: null,
+      });
+      await tick();
+      expect((await list()).counts).toMatchObject({ pending: 0, cancelled: 1 });
+    });
+
+    it('mỗi đơn chỉ một khiếu nại đang mở, gửi lặp không giữ đơn treo', async () => {
+      const id = await inspected();
+      at(plus(START, 24 * HOUR));
+      const report = await dispute(id);
+      at(plus(START, 40 * HOUR));
+      await expect(dispute(id)).rejects.toMatchObject({ status: 409 });
+      await verdict(report.id, false);
+      expect((await row(id)).status).toBe('COMPLETED');
+      // Nội dung vừa bị bác thì không gửi lại được; căn cứ mới thì chỉ nhận một
+      await expect(dispute(id)).rejects.toMatchObject({ status: 409 });
+      const fresh = () =>
+        ctx.app.get(ReportService).createReport(customer.id, {
+          bookingId: id,
+          reason: 'Chất lượng',
+          description: 'Căn cứ mới sau khi bị bác',
+        });
+      const again = await Promise.allSettled([fresh(), fresh()]);
+      expect(again.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    });
+
+    it('yêu cầu hoàn của khách: báo Admin khi gửi, báo khách khi có kết quả', async () => {
+      const id = await inspected(PaymentMethod.PAYOS);
+      await bookings().completeBooking(customer.id, id);
+      const service = ctx.app.get(RefundService);
+      const refund = await service.createRequest(id, customer, 'Muốn hoàn');
+      expect(await notices(id, admin.id)).toEqual([
+        expect.stringContaining('Yêu cầu hoàn mới'),
+      ]);
+      await service.reject(refund.id, admin, 'Không đủ căn cứ');
+      expect(await notices(id, customer.id)).toEqual(
+        expect.arrayContaining([expect.stringContaining('bị từ chối')]),
+      );
+      await expect(
+        service.createRequest(id, customer, ' Muốn hoàn '),
+      ).rejects.toMatchObject({ status: 409 });
+      await expect(
+        service.createRequest(id, customer, 'Có ảnh lỗi mới'),
+      ).resolves.toMatchObject({ status: 'requested' });
+    });
+
+    it('doanh thu sàn bỏ đơn PayOS đã bị đóng, không đợi duyệt hoàn', async () => {
+      const id = await confirmed(PaymentMethod.PAYOS);
+      const base = await revenue();
+      await pay(id);
+      expect(await revenue()).toBe(base + 300000);
+      at(plus(START, HOUR));
+      await tick();
+      expect((await row(id)).status).toBe('CANCELLED');
+      expect(await revenue()).toBe(base);
+    });
+
+    it('đơn hoàn tất đã duyệt hoàn: không còn trong doanh thu sàn và thực nhận của thợ', async () => {
+      const id = await inspected(PaymentMethod.PAYOS);
+      await bookings().completeBooking(customer.id, id);
+      const wallet = () => bookings().getProviderWallet(worker.id, {});
+      const base = await revenue();
+      expect((await wallet()).summary.completedNetThisMonth).toBe(270000);
+      const service = ctx.app.get(RefundService);
+      const refund = await service.createRequest(id, customer, 'x');
+      await service.approveSimulated(refund.id, admin, 'ok');
+      expect(await revenue()).toBe(base - 300000);
+      const after = await wallet();
+      expect(after.summary.completedNetThisMonth).toBe(0);
+      expect(after.transactions.items[0].netAmount).toBe(0);
+    });
+
+    it('thực nhận từng đơn trong ví không gồm phụ phí tiền mặt chưa xác nhận', async () => {
+      const id = await inspected(PaymentMethod.PAYOS, 50000);
+      await bookings().completeBooking(customer.id, id);
+      const net = async () => {
+        const wallet = await bookings().getProviderWallet(worker.id, {});
+        const item = wallet.transactions.items[0].netAmount;
+        expect(wallet.summary.completedNetThisMonth).toBe(item);
+        return item;
+      };
+      expect(await net()).toBe(270000);
+      await bookings().confirmCash(worker.id, id, 50000);
+      expect(await net()).toBe(320000);
+    });
+
+    it('thợ nhận đơn trả trước: khách được báo hạn thanh toán ngay', async () => {
+      const bodies = async (id: string) =>
+        (
+          await query<{ body: string }>(
+            'SELECT body FROM notification WHERE reference_id=$1 AND user_id=$2',
+            [id, customer.id],
+          )
+        )
+          .map((n) => n.body)
+          .join(' ');
+      expect(await bodies(await confirmed(PaymentMethod.PAYOS))).toContain(
+        'Hãy thanh toán online trước',
+      );
+    });
+
+    it('đơn cũ đã hoàn tất nhưng thiếu mốc: hệ thống không tự gỡ hồ sơ rà soát', async () => {
+      const id = await inspected(PaymentMethod.PAYOS);
+      await bookings().completeBooking(customer.id, id);
+      await query(
+        'UPDATE booking SET completed_at=NULL, settlement_due_at=NULL WHERE id=$1',
+        [id],
+      );
+      await query(
+        `INSERT INTO booking_case(booking_id,code,reason,opened_at,due_at) VALUES ($1,'LEGACY_REVIEW','cũ',$2,$3)`,
+        [id, START, plus(START, 48 * HOUR)],
+      );
+      const service = ctx.app.get(RefundService);
+      const refund = await service.createRequest(id, customer, 'x');
+      await service.reject(refund.id, admin, 'x');
+      expect(await openCases(id)).toEqual(['LEGACY_REVIEW']);
+      await resolveCase(id, 'RESUME');
+      expect(await openCases(id)).toEqual([]);
+      expect((await row(id)).settlement_due_at).not.toBeNull();
+    });
+  });
+
+  describe('Đúng từng mốc hạn và thao tác đồng thời', () => {
+    it('hẹn ngay đầu ca: hạn nhận là giờ hẹn, thợ nhận được trước giờ mở cửa', async () => {
+      const start = vnDateTime(day, '08:00');
+      const id = await book(
+        PaymentMethod.COD,
+        start,
+        vnDateTime(addDays(day, -1), '22:00'),
+      );
+      expect((await row(id)).accept_deadline_at).toEqual(start);
+      at(plus(start, -1000));
+      await tick();
+      await bookings().confirmBooking(worker.id, id);
+      expect((await row(id)).status).toBe('CONFIRMED');
+    });
+
+    it('đặt 15 phút trước khi hết ca, hôm sau nghỉ: phần còn lại tính vào ca kế tiếp', async () => {
+      await query(
+        `INSERT INTO provider_time_off(id,provider_id,start_at,end_at,reason) VALUES ($1,$2,$3,$4,'Nghỉ')`,
+        [
+          uuid(),
+          provider,
+          vnDateTime(addDays(day, -1), '00:00'),
+          vnDateTime(day, '08:10'),
+        ],
+      );
+      const id = await book(
+        PaymentMethod.COD,
+        vnDateTime(day, '11:00'),
+        vnDateTime(addDays(day, -2), '20:45'),
+      );
+      expect((await row(id)).accept_deadline_at).toEqual(
+        vnDateTime(day, '08:25'),
+      );
+    });
+
+    it('hạn bổ sung ảnh: ngay trước hạn chưa đóng, đúng hạn thì đóng', async () => {
+      const id = await started();
+      const deadline = (await row(id)).evidence_deadline_at;
+      at(plus(deadline, -1000));
+      await tick();
+      expect((await row(id)).status).toBe('IN_PROGRESS');
+      at(deadline);
+      await tick();
+      expect((await row(id)).close_code).toBe('NO_EVIDENCE');
+    });
+
+    it('hồ sơ xác minh: trước 48 giờ chưa quá hạn, đúng 48 giờ báo mọi Admin, đúng 24 giờ sau nhắc lại', async () => {
+      const other = await createTestUserWithSession(ctx.dataSource, {
+        role: 'admin',
+        email: uuid() + '@test.local',
+        name: 'Admin 2',
+      });
+      const id = await confirmed();
+      at(START);
+      await bookings().reportWork(customer.id, id, true);
+      await bookings().reportWork(worker.id, id, false);
+      const overdue = async () =>
+        Promise.all(
+          [admin.id, other.userId].map(
+            async (user) =>
+              (await notices(id, user)).filter((t) => t.startsWith('Quá hạn'))
+                .length,
+          ),
+        );
+      const due = plus(START, 48 * HOUR);
+      for (const [time, count] of [
+        [plus(due, -1000), 0],
+        [due, 1],
+        [plus(due, 24 * HOUR - 1000), 1],
+        [plus(due, 24 * HOUR), 2],
+      ] as const) {
+        at(time);
+        await tick();
+        await tick();
+        expect(await overdue()).toEqual([count, count]);
+      }
+    });
+
+    it('thợ bấm nhận đúng lúc hệ thống hủy: luôn hủy, không giữ hoa hồng', async () => {
+      for (let i = 0; i < 10; i += 1) {
+        const id = await book();
+        at((await row(id)).accept_deadline_at);
+        const [accept] = await Promise.allSettled([
+          bookings().confirmBooking(worker.id, id),
+          tick(),
+          tick(),
+        ]);
+        expect(accept.status).toBe('rejected');
+        expect((await row(id)).close_code).toBe('PROVIDER_NO_RESPONSE');
+      }
+      expect(await funds()).toMatchObject({ reserved: 0, debt: 0 });
+    });
+
+    it('khách nghiệm thu, thợ xác nhận tiền và tự hoàn tất cùng lúc: hoàn tất và trừ hoa hồng một lần', async () => {
+      const id = await inspected();
+      at((await row(id)).acceptance_deadline_at);
+      await Promise.allSettled([
+        bookings().completeBooking(customer.id, id),
+        tick(),
+        bookings().confirmCash(worker.id, id, 300000),
+        tick(),
+      ]);
+      await tick();
+      expect((await row(id)).status).toBe('COMPLETED');
+      expect(
+        await query(
+          `SELECT 1 FROM booking_status_history WHERE booking_id=$1 AND old_status='IN_PROGRESS' AND new_status='COMPLETED'`,
+          [id],
+        ),
+      ).toHaveLength(1);
+      expect(
+        await query(
+          `SELECT 1 FROM wallet_entry WHERE booking_id=$1 AND kind='charge'`,
+          [id],
+        ),
+      ).toHaveLength(1);
+      expect(await funds()).toMatchObject({ reserved: 0, debt: 30000 });
+    });
+
+    it('Admin duyệt hoàn cùng lúc tự quyết toán quá hạn: chỉ hoàn, không ghi có ví', async () => {
+      const id = await inspected(PaymentMethod.PAYOS);
+      await bookings().completeBooking(customer.id, id);
+      const service = ctx.app.get(RefundService);
+      const refund = await service.createRequest(id, customer, 'x');
+      at(plus(START, 80 * HOUR));
+      await Promise.allSettled([
+        service.approveSimulated(refund.id, admin, 'ok'),
+        tick(),
+        ctx.app.get(SettlementService).recordSimulated(id, admin),
+      ]);
+      await tick();
+      expect((await refunds(id))[0].status).toBe('approved_simulated');
+      expect(await settlements(id)).toHaveLength(0);
+      expect((await funds()).balance).toBe(0);
+    });
+
+    it('tiền về thừa: dừng tự hoàn tất để xác minh, gỡ xong thì đi tiếp và không mở lại hồ sơ', async () => {
+      const id = await inspected(PaymentMethod.PAYOS);
+      await query('UPDATE payment SET payment_details=$2 WHERE booking_id=$1', [
+        id,
+        JSON.stringify({ amountPaid: 350000 }),
+      ]);
+      at((await row(id)).acceptance_deadline_at);
+      await tick();
+      expect((await row(id)).status).toBe('IN_PROGRESS');
+      expect(await openCases(id)).toEqual(['PAYMENT_OVERPAID']);
+      await resolveCase(id, 'RESUME');
+      expect((await row(id)).status).toBe('COMPLETED');
+      await tick();
+      expect(await openCases(id)).toEqual([]);
+    });
+  });
+
+  describe('Thông báo khi đơn tạm dừng và chạy tiếp', () => {
+    it('Admin gỡ xác minh: khách và thợ đều được báo một lần', async () => {
+      const id = await started();
+      await bookings().reportWork(customer.id, id, false);
+      await resolveCase(id, 'RESUME');
+      await tick();
+      for (const user of [customer, worker])
+        expect(
+          (await notices(id, user.id)).filter((t) => t.includes('chạy tiếp')),
+        ).toHaveLength(1);
+    });
+
+    it('hệ thống tự gỡ xác minh khi tiền về đủ: hai bên được báo', async () => {
+      const id = await confirmed(PaymentMethod.PAYOS);
+      at(plus(START, 20 * MIN));
+      await bookings().reportWork(customer.id, id, true);
+      at(plus(START, HOUR));
+      await tick();
+      expect(await openCases(id)).toEqual(['PAYMENT_UNPAID']);
+      await pay(id);
+      for (const user of [customer, worker])
+        expect(await notices(id, user.id)).toEqual(
+          expect.arrayContaining([expect.stringContaining('chạy tiếp')]),
+        );
+    });
+
+    it('Admin đóng đơn khi xác minh: không báo chạy tiếp', async () => {
+      const id = await started();
+      await bookings().reportWork(customer.id, id, false);
+      await resolveCase(id, 'CANCEL');
+      expect((await notices(id, worker.id)).join()).not.toContain('chạy tiếp');
+    });
+
+    it('khiếu nại: thợ được báo lúc đơn tạm dừng và khi có kết luận', async () => {
+      const id = await inspected();
+      const report = await dispute(id);
+      expect(await notices(id, worker.id)).toEqual(
+        expect.arrayContaining([expect.stringContaining('có khiếu nại')]),
+      );
+      await verdict(report.id, false);
+      expect(await notices(id, worker.id)).toEqual(
+        expect.arrayContaining([expect.stringContaining('đã bị bác')]),
+      );
     });
   });
 

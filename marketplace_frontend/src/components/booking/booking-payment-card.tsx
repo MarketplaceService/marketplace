@@ -93,7 +93,12 @@ function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
       <span>
-        Servigo đã nhận {formatVnd(payment.amount)}
+        Servigo đã nhận{" "}
+        {formatVnd(
+          payment.status === "processing"
+            ? (payment.paymentDetails?.amountPaid ?? 0)
+            : payment.amount,
+        )}
         {payment.mode === "DEMO" ? " (mô phỏng)" : ""}{" "}
         {(reason && MANUAL_REVIEW_TEXT[reason]) ?? "ngoài luồng thông thường"}. Khoản này đang chờ
         admin xử lý thủ công, đơn không được mở lại.
@@ -275,7 +280,12 @@ export function BookingPaymentCard({
     paidOnlineAmount !== null && booking.totalPrice > paidOnlineAmount
       ? Math.round(booking.totalPrice - paidOnlineAmount)
       : 0;
-  const payable = isBookingPayable(booking.status);
+  // Quá hạn bắt đầu thì không nhận thanh toán nữa, trừ khi đơn đang được xác minh
+  const startOverdue =
+    booking.status === "CONFIRMED" &&
+    booking.lifecycle.overdue &&
+    booking.lifecycle.step !== "VERIFYING";
+  const payable = isBookingPayable(booking.status) && !startOverdue;
   const { directCash } = booking;
   const cashText =
     directCash.status === "CONFIRMED"
@@ -366,7 +376,9 @@ export function BookingPaymentCard({
       return (
         <div className={INFO_BOX}>
           <p className="text-sm text-foreground">
-            {isOnline
+            {startOverdue
+              ? "Đã quá hạn bắt đầu nên không thể thanh toán nữa. Hệ thống đang cập nhật kết quả của đơn."
+              : isOnline
               ? "Đơn đã kết thúc khi chưa thanh toán online. Không có khoản tiền nào bị trừ."
               : "Đơn đã kết thúc, không phát sinh thanh toán tiền mặt."}
           </p>

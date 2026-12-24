@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingCase, BookingCaseAction, BookingCaseFilter } from "@/types/admin.types";
 import { ExternalLink, Loader2 } from "lucide-react";
+import { adminBookingHref } from "@/lib/admin-booking-link";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -175,7 +176,7 @@ function CaseCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/bookings/${item.bookingId}`}
+            href={adminBookingHref(item.bookingId, "cases")}
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
           >
             #{item.bookingCode}

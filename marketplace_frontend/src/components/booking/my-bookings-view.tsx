@@ -203,8 +203,7 @@ export function MyBookingsView() {
   };
 
   const selectedCanCancel =
-    selectedBooking?.status === "PENDING" ||
-    selectedBooking?.status === "CONFIRMED";
+    selectedBooking?.lifecycle.actions.includes("CANCEL") ?? false;
   const selectedReadyForAcceptance =
     selectedBooking?.status === "IN_PROGRESS" &&
     selectedBooking.hasInspectionReport;

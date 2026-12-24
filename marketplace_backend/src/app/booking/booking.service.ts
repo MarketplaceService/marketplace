@@ -41,7 +41,6 @@ import {
 import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { PaymentMethod } from 'src/shared/types/payment-method.enum';
 import { PaymentStatus } from 'src/shared/types/payment-status.enum';
-import { RefundRequestStatus } from 'src/shared/types/refund-request-status.enum';
 import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ServiceStatus } from 'src/shared/types/service-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
@@ -1513,6 +1512,9 @@ export class BookingService {
     const today = todayInVietnam();
     const todayStart = vnDateTime(today, '00:00');
     const todayEnd = vnDateTime(addDays(today, 1), '00:00');
+    const now = new Date();
+    // Đơn quá hạn nhận không còn chờ thợ, kể cả khi tác vụ định kỳ chưa kịp hủy
+    const awaitingAccept = `(booking.accept_deadline_at IS NULL OR booking.accept_deadline_at > :now OR ${openHoldSql('booking.id')})`;
 
     const qb = this.bookingRepo
       .createQueryBuilder('booking')
@@ -1545,7 +1547,7 @@ export class BookingService {
       } else if (query.tab === 'pending') {
         qb.andWhere('booking.status = :status', {
           status: BookingStatus.PENDING,
-        });
+        }).andWhere(awaitingAccept, { now });
       } else if (query.tab === 'confirmed') {
         qb.andWhere('booking.status = :status', {
           status: BookingStatus.CONFIRMED,
@@ -1589,7 +1591,7 @@ export class BookingService {
       this.dataSource.manager,
       items.map((item) => item.id),
     );
-    const [statusCountsRaw, todayCount] = await Promise.all([
+    const [statusCountsRaw, todayCount, pendingInfo] = await Promise.all([
       this.bookingRepo
         .createQueryBuilder('booking')
         .select('booking.status', 'status')
@@ -1606,6 +1608,19 @@ export class BookingService {
           todayStatuses: [BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS],
         })
         .getCount(),
+      this.bookingRepo
+        .createQueryBuilder('booking')
+        .select('COUNT(*)', 'count')
+        .addSelect(
+          'MIN(booking.accept_deadline_at) FILTER (WHERE booking.accept_deadline_at > :now)',
+          'next_deadline',
+        )
+        .where('booking.providerId = :providerId', { providerId: profile.id })
+        .andWhere('booking.status = :pending', {
+          pending: BookingStatus.PENDING,
+        })
+        .andWhere(awaitingAccept, { now })
+        .getRawOne<{ count: string; next_deadline: Date | null }>(),
     ]);
 
     const countByStatus = new Map<BookingStatus, number>();
@@ -1625,7 +1640,7 @@ export class BookingService {
       counts: {
         all: pending + confirmed + inProgress + completed + cancelled,
         today: todayCount,
-        pending,
+        pending: Number(pendingInfo?.count) || 0,
         confirmed,
         inProgress,
         active: confirmed + inProgress,
@@ -1640,6 +1655,10 @@ export class BookingService {
           facts: facts.get(item.id),
         }),
       ),
+      /** Hạn nhận gần nhất: tới mốc này số đơn chờ nhận thay đổi dù không ai thao tác */
+      nextAcceptDeadlineAt: pendingInfo?.next_deadline
+        ? toVnIsoString(new Date(pendingInfo.next_deadline))
+        : null,
       total,
       page,
       limit,
@@ -1821,7 +1840,8 @@ export class BookingService {
           0,
           monthGross -
             walletCommission.monthCommission -
-            walletCommission.monthUnconfirmedCash,
+            walletCommission.monthUnconfirmedCash -
+            walletCommission.monthRefunded,
         ),
         /** Khoản thu trực tiếp thợ chưa xác nhận, không tính vào thực thu */
         unconfirmedCashThisMonth: walletCommission.monthUnconfirmedCash,
@@ -1834,7 +1854,8 @@ export class BookingService {
           0,
           lifetimeGross -
             walletCommission.lifetimeCommission -
-            walletCommission.lifetimeUnconfirmedCash,
+            walletCommission.lifetimeUnconfirmedCash -
+            walletCommission.lifetimeRefunded,
         ),
         totalCompletedCount: Number(lifetimeAgg?.count) || 0,
       },
@@ -1864,7 +1885,10 @@ export class BookingService {
             extraMaterialsTotal: feeParts.extraMaterialsTotal,
             commissionRate: txFinance?.commissionRate ?? 0,
             commissionAmount,
-            netAmount: Math.max(0, totalPrice - commissionAmount),
+            netAmount: Math.max(
+              0,
+              totalPrice - commissionAmount - (txFinance?.notReceived ?? 0),
+            ),
             settlementStatus: txFinance?.settlementStatus ?? 'PENDING',
             settlementDueAt: item.settlementDueAt
               ? toVnIsoString(item.settlementDueAt)
@@ -2366,6 +2390,15 @@ export class BookingService {
           await this.assertBeforeDeadline(manager, booking, new Date());
         }
 
+        // Đơn đang xác minh hoặc có khiếu nại: chỉ quản trị viên được đóng, hai bên không tự hủy
+        if (
+          input.targetStatus === BookingStatus.CANCELLED &&
+          actorRole !== 'ADMIN' &&
+          (await hasOpenHold(manager, booking.id))
+        ) {
+          apiConflict('errors.booking.underReview');
+        }
+
         await input.onBeforeTransition?.(manager, booking);
         const detail = input.historyDetail?.(booking);
 
@@ -2514,7 +2547,7 @@ export class BookingService {
         payloads.push({
           userId: input.customerId,
           title: `Đơn #${input.bookingCode} đã được xác nhận`,
-          body: `${input.providerDisplayName} đã xác nhận nhận đơn đặt lịch của bạn.`,
+          body: `${input.providerDisplayName} đã xác nhận nhận đơn đặt lịch của bạn.${await this.payBeforeHint(input.bookingId)}`,
         });
         break;
       case BookingStatus.IN_PROGRESS:
@@ -2582,6 +2615,24 @@ export class BookingService {
     }
   }
 
+  /** Đơn trả trước: báo hạn thanh toán ngay khi thợ nhận, không đợi tới giờ hẹn mới nhắc */
+  private async payBeforeHint(bookingId: string): Promise<string> {
+    const [payment] = await this.bookingPaymentPort.findByBookingId(bookingId);
+    if (
+      payment?.paymentMethod !== String(PaymentMethod.PAYOS) ||
+      payment.status === String(PaymentStatus.COMPLETED)
+    ) {
+      return '';
+    }
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      select: { id: true, startDeadlineAt: true },
+    });
+    return booking?.startDeadlineAt
+      ? ` Hãy thanh toán online trước ${toVnDisplay(booking.startDeadlineAt)} để thợ bắt đầu; quá hạn, đơn tự hủy.`
+      : '';
+  }
+
   private buildBookingSystemMessage(
     bookingCode: string,
     providerDisplayName: string,
@@ -2628,6 +2679,7 @@ export class BookingService {
       cash_confirmed_at: Date | null;
       under_review: boolean;
       has_blocking_refund: boolean;
+      refunded_online: string;
     };
 
     const txByBookingId = new Map<
@@ -2636,6 +2688,8 @@ export class BookingService {
         commissionRate: number;
         commissionAmount: number;
         settlementStatus: ProviderSettlementLabel;
+        /** Tiền thợ chưa thu được hoặc đã duyệt hoàn cho khách */
+        notReceived: number;
       }
     >();
 
@@ -2645,6 +2699,8 @@ export class BookingService {
         lifetimeCommission: 0,
         monthUnconfirmedCash: 0,
         lifetimeUnconfirmedCash: 0,
+        monthRefunded: 0,
+        lifetimeRefunded: 0,
         txByBookingId,
       };
     }
@@ -2687,21 +2743,27 @@ export class BookingService {
         booking.cash_confirmed_at,
         ${openHoldSql('booking.id')} AS under_review,
         EXISTS (
-          SELECT 1 FROM payment_refund r
-          WHERE r.booking_id = booking.id
-            AND r.status = ANY($5)
-        ) AS has_blocking_refund
+          SELECT 1 FROM payment_refund r JOIN payment p ON p.id = r.payment_id
+          WHERE r.booking_id = booking.id AND (r.status = 'requested'
+            OR (r.status = 'approved_simulated' AND NOT p.manual_review_required))
+        ) AS has_blocking_refund,
+        COALESCE((
+          SELECT SUM(p.amount) FROM payment p
+          WHERE p.booking_id = booking.id AND p.status = $2 AND p.payment_method = $3
+            AND p.manual_review_required = false
+            AND EXISTS (SELECT 1 FROM payment_refund r
+              WHERE r.payment_id = p.id AND r.status = 'approved_simulated')
+        ), 0) AS refunded_online
       FROM booking
       LEFT JOIN provider_settlement s ON s.booking_id = booking.id
       WHERE booking.provider_id = $1
-        AND booking.status = $6
+        AND booking.status = $5
       `,
       [
         providerId,
         PaymentStatus.COMPLETED,
         PaymentMethod.PAYOS,
         PaymentMethod.COD,
-        [RefundRequestStatus.REQUESTED, RefundRequestStatus.APPROVED_SIMULATED],
         BookingStatus.COMPLETED,
       ],
     );
@@ -2710,6 +2772,8 @@ export class BookingService {
     let lifetimeCommission = 0;
     let monthUnconfirmedCash = 0;
     let lifetimeUnconfirmedCash = 0;
+    let monthRefunded = 0;
+    let lifetimeRefunded = 0;
 
     for (const row of rows) {
       const hasSettlement = row.settlement_commission_amount !== null;
@@ -2755,15 +2819,19 @@ export class BookingService {
 
       lifetimeCommission += commissionAmount;
       lifetimeUnconfirmedCash += unconfirmedCash;
+      const refundedOnline = Math.round(Number(row.refunded_online) || 0);
+      lifetimeRefunded += refundedOnline;
       const completedAt = new Date(row.completed_at);
       if (completedAt >= monthStart && completedAt < monthEnd) {
         monthCommission += commissionAmount;
         monthUnconfirmedCash += unconfirmedCash;
+        monthRefunded += refundedOnline;
       }
       txByBookingId.set(row.id, {
         commissionRate,
         commissionAmount,
         settlementStatus,
+        notReceived: unconfirmedCash + refundedOnline,
       });
     }
 
@@ -2784,6 +2852,7 @@ export class BookingService {
           commissionRate: rate,
           commissionAmount: amount,
           settlementStatus: isCod ? 'CASH_DIRECT' : 'PENDING',
+          notReceived: 0,
         });
       }
     }
@@ -2793,6 +2862,8 @@ export class BookingService {
       lifetimeCommission,
       monthUnconfirmedCash,
       lifetimeUnconfirmedCash,
+      monthRefunded,
+      lifetimeRefunded,
       txByBookingId,
     };
   }

@@ -391,6 +391,8 @@ export interface ProviderBookingsResponse {
     completed: number;
     cancelled: number;
   };
+  /** Hạn nhận gần nhất trong các đơn đang chờ */
+  nextAcceptDeadlineAt: string | null;
   items: BookingSummaryItem[];
   total: number;
   page: number;

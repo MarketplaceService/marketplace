@@ -1,6 +1,10 @@
 import { WalletLedger } from '../payment/wallet/wallet-ledger';
 import { LifecycleSignal } from '../payment/lifecycle-signal';
-import { openCase } from '../booking/lifecycle/booking-case';
+import {
+  bookingParties,
+  enqueueNotice,
+  openCase,
+} from '../booking/lifecycle/booking-case';
 import { REVIEW_MS } from '../booking/lifecycle/lifecycle-rules';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -33,7 +37,11 @@ import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ReportStatus } from 'src/shared/types/report-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
-import { todayInVietnam, toVnIsoString } from 'src/shared/utils/vn-time';
+import {
+  todayInVietnam,
+  toVnDisplay,
+  toVnIsoString,
+} from 'src/shared/utils/vn-time';
 import { DataSource, In, Repository } from 'typeorm';
 import { CreateReportDto } from './dto/create-report.dto';
 import {
@@ -252,6 +260,23 @@ export class ReportService {
           select: { id: true },
           lock: { mode: 'for_no_key_update' },
         });
+        // Mỗi đơn chỉ một khiếu nại đang mở, để gửi lặp không giữ đơn tạm dừng vô hạn
+        const alreadyOpen = await manager.getRepository(Report).exists({
+          where: {
+            bookingId: resolvedBookingId,
+            status: In([ReportStatus.OPEN, ReportStatus.REVIEWING]),
+          },
+        });
+        if (alreadyOpen) apiConflict('errors.report.alreadyOpen');
+        const repeated = await manager.getRepository(Report).exists({
+          where: {
+            bookingId: resolvedBookingId,
+            status: ReportStatus.REJECTED,
+            reason: dto.reason.trim(),
+            description: dto.description.trim(),
+          },
+        });
+        if (repeated) apiConflict('errors.report.repeated');
         const settled = await manager
           .getRepository(ProviderSettlement)
           .exists({ where: { bookingId: resolvedBookingId } });
@@ -264,7 +289,7 @@ export class ReportService {
         }
       }
       const repo = manager.getRepository(Report);
-      return repo.save(
+      const created = await repo.save(
         repo.create({
           reporterId,
           bookingId: resolvedBookingId,
@@ -278,7 +303,20 @@ export class ReportService {
           resolvedAt: null,
         }),
       );
+      if (resolvedBookingId) {
+        const party = await bookingParties(manager, resolvedBookingId);
+        await enqueueNotice(manager, {
+          key: `report-open:${created.id}`,
+          to: [party.provider_user_id],
+          bookingId: resolvedBookingId,
+          title: `Đơn #${party.code} có khiếu nại`,
+          body: `Khách đã gửi khiếu nại nên các bước tự động của đơn tạm dừng để quản trị viên xem xét. Hạn xử lý: ${toVnDisplay(created.dueAt)}.`,
+        });
+      }
+      return created;
     });
+    // Gửi ngay thông báo vừa ghi, không chờ tác vụ định kỳ
+    if (resolvedBookingId) await this.signal?.emit(resolvedBookingId);
 
     const hydrated = await this.reportRepo.findOne({
       where: { id: saved.id },
@@ -496,7 +534,10 @@ export class ReportService {
           oldStatus: history.oldStatus,
           newStatus: history.newStatus,
           changedBy: history.changedBy,
-          changedByName: history.changedByUser?.name ?? null,
+          changedByName:
+            history.actor === 'SYSTEM'
+              ? 'Hệ thống'
+              : (history.changedByUser?.name ?? null),
           reason: history.reason,
           createdAt: toVnIsoString(history.createdAt),
         })),
@@ -582,7 +623,12 @@ export class ReportService {
       apiBadRequest('errors.report.noteRequired');
     }
 
-    const disputeAction = dto.disputeAction ?? 'NONE';
+    // Bác khiếu nại nghĩa là giữ đơn cho thợ, kể cả khi người gọi không nêu rõ
+    const requested = dto.disputeAction ?? 'NONE';
+    const disputeAction =
+      requested === 'NONE' && dto.decision === ReportStatus.REJECTED
+        ? 'KEEP_FOR_PROVIDER'
+        : requested;
     if (
       disputeAction === 'REFUND_CUSTOMER' &&
       dto.decision !== ReportStatus.RESOLVED
@@ -714,6 +760,17 @@ export class ReportService {
           report.bookingId,
           admin.id,
         );
+      }
+      // Đơn bị hủy theo phân xử đã có thông báo riêng. Không đưa ghi chú nội bộ của Admin vào đây
+      if (report.bookingId && !disputeCancel) {
+        const party = await bookingParties(manager, report.bookingId);
+        await enqueueNotice(manager, {
+          key: `report-closed:${report.id}`,
+          to: [party.provider_user_id],
+          bookingId: report.bookingId,
+          title: `Khiếu nại của đơn #${party.code} ${dto.decision === ReportStatus.REJECTED ? 'đã bị bác' : 'đã được xử lý'}`,
+          body: 'Quản trị viên đã có kết luận. Nếu không còn hồ sơ xác minh nào khác, đơn tiếp tục theo các thời hạn cũ.',
+        });
       }
 
       resolvedEvent = {

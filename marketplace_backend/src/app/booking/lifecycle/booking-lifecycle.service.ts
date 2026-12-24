@@ -386,7 +386,11 @@ export class BookingLifecycleService implements OnApplicationBootstrap {
     } else {
       await resolveCases(manager, {
         bookingId,
-        codes: [...WORK_CASES, 'LEGACY_REVIEW'],
+        // Đơn cũ đã hoàn tất mà vẫn thiếu mốc quyết toán thì phải chờ Admin rà soát
+        codes:
+          CLOSED.includes(booking.status) || booking.settlementDueAt
+            ? [...WORK_CASES, 'LEGACY_REVIEW']
+            : WORK_CASES,
         adminId: null,
         resolution: 'AUTO',
         note: 'Đơn đã có kết quả',

@@ -186,12 +186,10 @@ export function AdminDisputesAuditView({
     ? "Báo cáo không gắn đơn đặt lịch."
     : bookingDetail.settlementRecorded
       ? "Đơn đã được ghi nhận quyết toán cho thợ — không thể tự động hủy hoàn tiền trong phạm vi demo."
-      : bookingDetail.status === "IN_PROGRESS"
-        ? "Đơn đang ở trạng thái Đang thực hiện (chưa nghiệm thu hoàn thành), không thể hủy giữa chừng."
-        : bookingDetail.status === "CANCELLED" ||
-            bookingDetail.status === "REJECTED"
-          ? "Đơn đặt lịch đã ở trạng thái đóng (Đã hủy / Từ chối)."
-          : null;
+      : bookingDetail.status === "CANCELLED" ||
+          bookingDetail.status === "REJECTED"
+        ? "Đơn đặt lịch đã ở trạng thái đóng (Đã hủy / Từ chối)."
+        : null;
 
   const addressText = bookingDetail?.serviceAddressSnapshot
     ? [
@@ -961,7 +959,7 @@ export function AdminDisputesAuditView({
                 <DialogDescription>
                   {confirmAction === "REFUND_CUSTOMER"
                     ? `Đơn #${bookingDetail?.bookingCode ?? ""} sẽ chuyển trạng thái sang Đã hủy (CANCELLED) và giao dịch thanh toán sẽ được cập nhật Hoàn tiền trên hệ thống (không tự động chuyển khoản ngân hàng).`
-                    : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} giữ nguyên trạng thái hoàn thành và thanh toán cho nhà cung cấp.`}
+                    : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} được giữ cho nhà cung cấp và không hoàn tiền.`}
                 </DialogDescription>
               </DialogHeader>
               {isActionStale && (

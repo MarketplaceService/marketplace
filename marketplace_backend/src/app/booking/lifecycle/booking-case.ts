@@ -95,6 +95,8 @@ export async function loadLifecycleFacts(
   );
 }
 
+const CLOSED_STATUSES = [BookingStatus.CANCELLED, BookingStatus.REJECTED];
+
 export interface NoticeInput {
   /** Mỗi người chỉ nhận một thông báo cho một khóa */
   key: string;
@@ -255,9 +257,9 @@ export async function resolveCases(
     now: Date;
   },
 ): Promise<number> {
-  const [rows] = await manager.query<[{ code: string }[], number]>(
+  const [rows] = await manager.query<[{ id: string; code: string }[], number]>(
     `UPDATE booking_case SET status='RESOLVED',resolved_at=$3,resolved_by=$4,resolution=$5,resolution_note=$6
-     WHERE booking_id=$1 AND status='OPEN' AND code=ANY($2) RETURNING code`,
+     WHERE booking_id=$1 AND status='OPEN' AND code=ANY($2) RETURNING id,code`,
     [
       input.bookingId,
       input.codes,
@@ -280,5 +282,20 @@ export async function resolveCases(
       ? 'Quản trị viên đã xử lý hồ sơ xác minh'
       : `Đã gỡ xác minh: ${input.note}`,
   });
+  // Đơn đã đóng thì có thông báo riêng; còn hồ sơ khác thì đơn vẫn đang tạm dừng
+  if (
+    input.resolution !== 'CANCEL' &&
+    !CLOSED_STATUSES.includes(booking.status) &&
+    (input.adminId !== null || booking.status !== BookingStatus.COMPLETED) &&
+    !(await hasOpenHold(manager, input.bookingId))
+  ) {
+    await enqueueNotice(manager, {
+      key: `resumed:${rows[0].id}`,
+      to: [booking.customer_id, booking.provider_user_id],
+      bookingId: input.bookingId,
+      title: `Đơn #${booking.code} đã xác minh xong và chạy tiếp`,
+      body: `${input.adminId ? 'Quản trị viên đã xử lý hồ sơ' : 'Thông tin của đơn đã được đối chiếu'}. Đơn tiếp tục theo các thời hạn cũ, mốc nào đã qua thì được áp dụng ngay. Mở đơn để xem bước hiện tại.`,
+    });
+  }
   return rows.length;
 }

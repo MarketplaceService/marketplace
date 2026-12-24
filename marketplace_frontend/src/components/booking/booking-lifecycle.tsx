@@ -62,7 +62,7 @@ export function DeadlineText({ value }: { value: string }) {
   );
 }
 
-/** Một dòng trên danh sách: đang chờ ai, tới khi nào */
+/** Trên danh sách: đang chờ ai, tới khi nào, hết hạn thì sao. Hiện hẳn ra vì điện thoại không rê chuột được */
 export function LifecycleLine({
   lifecycle,
   className,
@@ -72,8 +72,7 @@ export function LifecycleLine({
 }) {
   if (!lifecycle || !lifecycle.waitingFor) return null;
   return (
-    <p
-      title={lifecycle.onExpiry ?? undefined}
+    <div
       className={cn(
         "flex items-start gap-1.5 text-xs",
         lifecycle.overdue ? "font-medium text-destructive" : "text-muted-foreground",
@@ -81,21 +80,27 @@ export function LifecycleLine({
       )}
     >
       <Hourglass className="mt-0.5 size-3.5 shrink-0" />
-      <span>
-        <span className="font-medium text-foreground">{lifecycle.title}</span>
+      <div className="min-w-0 space-y-0.5">
+        <p>
+          <span className="font-medium text-foreground">{lifecycle.title}</span> · Đang chờ:{" "}
+          {WAITING_LABELS[lifecycle.waitingFor]}
         {lifecycle.deadlineAt && (
           <>
             {" "}
             · Hạn <DeadlineText value={lifecycle.deadlineAt} />
           </>
         )}
-      </span>
-    </p>
+        </p>
+        {lifecycle.onExpiry && (
+          <p className="font-normal text-muted-foreground">Khi hết hạn: {lifecycle.onExpiry}</p>
+        )}
+      </div>
+    </div>
   );
 }
 
 /** Tới mốc thời gian thì tải lại đơn: các bước đổi theo giờ mà dữ liệu đơn không đổi */
-function useRefreshAt(marks: (string | null)[]) {
+export function useRefreshAt(marks: (string | null)[]) {
   const queryClient = useQueryClient();
   const key = marks.join("|");
   useEffect(() => {

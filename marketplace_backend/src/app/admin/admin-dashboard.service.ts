@@ -29,6 +29,12 @@ import { AdminKpiQueryDto } from './dto/admin-dashboard.dto';
 
 const COMPLETED_AT_EXPR = `COALESCE(booking.completed_at, (SELECT MIN(h.created_at) FROM booking_status_history h WHERE h.booking_id = booking.id AND h.new_status = 'COMPLETED'), booking.updated_at)`;
 
+/** Tiền của đơn đã hủy, bị từ chối hoặc đã duyệt hoàn không phải doanh thu, dù giao dịch vẫn ghi là đã thu */
+const REVENUE_PAYMENT_SQL = `EXISTS (SELECT 1 FROM booking rb WHERE rb.id = payment.booking_id
+    AND rb.status NOT IN ('CANCELLED', 'REJECTED'))
+  AND NOT EXISTS (SELECT 1 FROM payment_refund rr WHERE rr.payment_id = payment.id
+    AND rr.status = 'approved_simulated')`;
+
 export interface ResolvedPeriod {
   key: string;
   fromDate: string;
@@ -397,6 +403,7 @@ export class AdminDashboardService {
         .select('COALESCE(SUM(payment.amount), 0)', 'total')
         .where('payment.status = :status', { status: PaymentStatus.COMPLETED })
         .andWhere('payment.manualReviewRequired = false')
+        .andWhere(REVENUE_PAYMENT_SQL)
         .andWhere(`${paymentTsExpr} >= :start`, { start })
         .andWhere(`${paymentTsExpr} < :end`, { end })
         .getRawOne<{ total: string }>(),
@@ -453,6 +460,7 @@ export class AdminDashboardService {
         .addSelect('COALESCE(SUM(payment.amount), 0)', 'revenue')
         .where('payment.status = :status', { status: PaymentStatus.COMPLETED })
         .andWhere('payment.manualReviewRequired = false')
+        .andWhere(REVENUE_PAYMENT_SQL)
         .andWhere('COALESCE(payment.paid_at, payment.updated_at) >= :start', {
           start,
         })
