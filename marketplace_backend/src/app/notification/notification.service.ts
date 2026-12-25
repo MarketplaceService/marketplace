@@ -16,6 +16,8 @@ import {
 } from './notification-realtime.publisher';
 
 export interface CreateNotificationInput {
+  /** Truyền sẵn mã để gửi lại sau sự cố không tạo bản ghi thứ hai */
+  id?: string;
   userId: string;
   title: string;
   body: string;
@@ -61,6 +63,7 @@ export class NotificationService {
     try {
       const saved = await this.notificationRepo.save(
         this.notificationRepo.create({
+          ...(input.id ? { id: input.id } : {}),
           userId: input.userId,
           title: input.title.trim().slice(0, 200),
           body: input.body.trim(),

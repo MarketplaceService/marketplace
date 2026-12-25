@@ -103,8 +103,9 @@ export class ProviderSettlement extends BaseUuidEntity {
   })
   status: ProviderSettlementStatus;
 
-  @Column({ type: 'uuid' })
-  recordedBy: string;
+  /** null: hệ thống tự ghi nhận khi quá hạn 72 giờ */
+  @Column({ type: 'uuid', nullable: true })
+  recordedBy: string | null;
 
   // Luôn true. CHECK trong DB giữ bất biến này
   @Column({ type: 'boolean', default: true })
@@ -131,10 +132,10 @@ export class ProviderSettlement extends BaseUuidEntity {
   })
   payment: Payment;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({
     name: 'recorded_by',
     foreignKeyConstraintName: 'FK_provider_settlement_recorded_by',
   })
-  recordedByUser: User;
+  recordedByUser: User | null;
 }

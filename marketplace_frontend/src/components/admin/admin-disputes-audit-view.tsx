@@ -22,6 +22,7 @@ import {
   useResolveAdminReport,
   useReviewAdminReport,
 } from "@/hooks/use-reports";
+import { isCashUnconfirmed } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -185,12 +186,10 @@ export function AdminDisputesAuditView({
     ? "Báo cáo không gắn đơn đặt lịch."
     : bookingDetail.settlementRecorded
       ? "Đơn đã được ghi nhận quyết toán cho thợ — không thể tự động hủy hoàn tiền trong phạm vi demo."
-      : bookingDetail.status === "IN_PROGRESS"
-        ? "Đơn đang ở trạng thái Đang thực hiện (chưa nghiệm thu hoàn thành), không thể hủy giữa chừng."
-        : bookingDetail.status === "CANCELLED" ||
-            bookingDetail.status === "REJECTED"
-          ? "Đơn đặt lịch đã ở trạng thái đóng (Đã hủy / Từ chối)."
-          : null;
+      : bookingDetail.status === "CANCELLED" ||
+          bookingDetail.status === "REJECTED"
+        ? "Đơn đặt lịch đã ở trạng thái đóng (Đã hủy / Từ chối)."
+        : null;
 
   const addressText = bookingDetail?.serviceAddressSnapshot
     ? [
@@ -387,6 +386,17 @@ export function AdminDisputesAuditView({
                     <h3 className="line-clamp-1 text-sm font-semibold text-foreground">
                       {item.reason}
                     </h3>
+                    {(item.status === "OPEN" || item.status === "REVIEWING") && (
+                      <p
+                        className={cn(
+                          "mt-1 text-xs",
+                          item.overdue ? "font-semibold text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {item.overdue ? "Quá hạn cần xử lý từ" : "Hạn xử lý"}{" "}
+                        {formatVnDateTime(item.dueAt)}
+                      </p>
+                    )}
                     {item.booking && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         Đơn hàng:{" "}
@@ -492,6 +502,7 @@ export function AdminDisputesAuditView({
                       {bookingDetail?.latestPayment && (
                         <PaymentStatusBadge
                           status={bookingDetail.latestPayment.status}
+                          cashUnconfirmed={isCashUnconfirmed(bookingDetail)}
                         />
                       )}
                     </div>
@@ -948,7 +959,7 @@ export function AdminDisputesAuditView({
                 <DialogDescription>
                   {confirmAction === "REFUND_CUSTOMER"
                     ? `Đơn #${bookingDetail?.bookingCode ?? ""} sẽ chuyển trạng thái sang Đã hủy (CANCELLED) và giao dịch thanh toán sẽ được cập nhật Hoàn tiền trên hệ thống (không tự động chuyển khoản ngân hàng).`
-                    : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} giữ nguyên trạng thái hoàn thành và thanh toán cho nhà cung cấp.`}
+                    : `Khiếu nại #${detail?.reportCode ?? ""} sẽ chuyển sang Từ chối, đơn #${bookingDetail?.bookingCode ?? ""} được giữ cho nhà cung cấp và không hoàn tiền.`}
                 </DialogDescription>
               </DialogHeader>
               {isActionStale && (

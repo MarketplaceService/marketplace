@@ -53,7 +53,7 @@ Mở ba cửa sổ trình duyệt (hoặc ba profile) cho khách, thợ và admi
 ## Kịch bản D: tiền mặt
 
 1. **Khách** đặt đơn với **Tiền mặt khi nghiệm thu**. **Thợ** nhận đơn và bắt đầu làm được ngay.
-2. Khách nghiệm thu thì giao dịch tiền mặt thành "Đã thanh toán".
+2. Khách nghiệm thu (hoặc quá 24 giờ không phản hồi) thì đơn hoàn tất, giao dịch tiền mặt hiện "Tiền mặt chưa được xác nhận" cho tới khi **Thợ** bấm **Đã thu đủ tiền**.
 3. Không có thẻ hoàn tiền. Thẻ quyết toán của thợ ghi "Đơn trả tiền mặt: bạn nhận tiền trực tiếp từ khách".
 
 ## Đối chiếu checklist

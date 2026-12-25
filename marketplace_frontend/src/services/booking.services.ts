@@ -75,8 +75,30 @@ export const bookingServices = {
     return data;
   },
 
-  completeBooking: async (id: string): Promise<BookingDetail> => {
-    const { data } = await axiosInstance.post<BookingDetail>(`/bookings/${id}/complete`);
+  completeBooking: async (
+    id: string,
+    payload: { expectedTotal: number; acknowledgeMissingPhotos?: boolean },
+  ): Promise<BookingDetail> => {
+    const { data } = await axiosInstance.post<BookingDetail>(
+      `/bookings/${id}/complete`,
+      payload,
+    );
+    return data;
+  },
+
+  /** true: khách báo thợ đang làm. false: phủ nhận lời báo của bên kia */
+  reportWork: async (id: string, working: boolean): Promise<BookingDetail> => {
+    const { data } = await axiosInstance.post<BookingDetail>(`/bookings/${id}/work-report`, {
+      working,
+    });
+    return data;
+  },
+
+  confirmCash: async (id: string, amount: number): Promise<BookingDetail> => {
+    const { data } = await axiosInstance.post<BookingDetail>(
+      `/provider/bookings/${id}/cash-confirmation`,
+      { amount },
+    );
     return data;
   },
 

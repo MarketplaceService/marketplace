@@ -1,4 +1,11 @@
 import { WalletLedger } from '../payment/wallet/wallet-ledger';
+import { LifecycleSignal } from '../payment/lifecycle-signal';
+import {
+  bookingParties,
+  enqueueNotice,
+  openCase,
+} from '../booking/lifecycle/booking-case';
+import { REVIEW_MS } from '../booking/lifecycle/lifecycle-rules';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -12,6 +19,7 @@ import type {
   BookingInspectionData,
 } from 'src/app/booking/booking.types';
 import { Booking } from 'src/app/booking/entities/booking.entity';
+import { LifecycleRealtime } from 'src/app/booking/lifecycle/lifecycle-realtime';
 import { ChatService } from 'src/app/chat/chat.service';
 import { NotificationService } from 'src/app/notification/notification.service';
 import { ProviderSettlement } from 'src/app/payment/entities/provider-settlement.entity';
@@ -29,7 +37,11 @@ import { NotificationType } from 'src/shared/types/notification-type.enum';
 import { ReportStatus } from 'src/shared/types/report-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
-import { todayInVietnam, toVnIsoString } from 'src/shared/utils/vn-time';
+import {
+  todayInVietnam,
+  toVnDisplay,
+  toVnIsoString,
+} from 'src/shared/utils/vn-time';
 import { DataSource, In, Repository } from 'typeorm';
 import { CreateReportDto } from './dto/create-report.dto';
 import {
@@ -65,6 +77,9 @@ export interface ReporterReportView {
   } | null;
   createdAt: string;
   updatedAt: string;
+  /** Hạn xử lý 48 giờ kể từ lúc gửi */
+  dueAt: string;
+  overdue: boolean;
   resolvedAt: string | null;
 }
 
@@ -83,6 +98,8 @@ export interface AdminReportListItem {
   resolvedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  dueAt: string;
+  overdue: boolean;
   reporter: {
     id: string;
     name: string;
@@ -170,6 +187,8 @@ export class ReportService {
     @Optional() private readonly chatService?: ChatService,
     @Optional() private readonly notificationService?: NotificationService,
     @Optional() private readonly realtimePublisher?: RealtimePublisher,
+    @Optional() private readonly signal?: LifecycleSignal,
+    @Optional() private readonly realtime?: LifecycleRealtime,
   ) {
     this.logger.setContext(ReportService.name);
   }
@@ -232,19 +251,72 @@ export class ReportService {
       resolvedProviderId = provider.id;
     }
 
-    const saved = await this.reportRepo.save(
-      this.reportRepo.create({
-        reporterId,
-        bookingId: resolvedBookingId,
-        reportedProviderId: resolvedProviderId,
-        reason: dto.reason.trim(),
-        description: dto.description.trim(),
-        status: ReportStatus.OPEN,
-        resolvedBy: null,
-        resolutionNote: null,
-        resolvedAt: null,
-      }),
-    );
+    const now = new Date();
+    const saved = await this.dataSource.transaction(async (manager) => {
+      if (resolvedBookingId) {
+        // Khóa đơn để khiếu nại sát hạn không chạy xen với tự hoàn tất hoặc tự quyết toán
+        await manager.getRepository(Booking).findOne({
+          where: { id: resolvedBookingId },
+          select: { id: true },
+          lock: { mode: 'for_no_key_update' },
+        });
+        // Mỗi đơn chỉ một khiếu nại đang mở, để gửi lặp không giữ đơn tạm dừng vô hạn
+        const alreadyOpen = await manager.getRepository(Report).exists({
+          where: {
+            bookingId: resolvedBookingId,
+            status: In([ReportStatus.OPEN, ReportStatus.REVIEWING]),
+          },
+        });
+        if (alreadyOpen) apiConflict('errors.report.alreadyOpen');
+        const repeated = await manager.getRepository(Report).exists({
+          where: {
+            bookingId: resolvedBookingId,
+            status: ReportStatus.REJECTED,
+            reason: dto.reason.trim(),
+            description: dto.description.trim(),
+          },
+        });
+        if (repeated) apiConflict('errors.report.repeated');
+        const settled = await manager
+          .getRepository(ProviderSettlement)
+          .exists({ where: { bookingId: resolvedBookingId } });
+        if (settled) {
+          await openCase(manager, {
+            bookingId: resolvedBookingId,
+            code: 'POST_SETTLEMENT',
+            now,
+          });
+        }
+      }
+      const repo = manager.getRepository(Report);
+      const created = await repo.save(
+        repo.create({
+          reporterId,
+          bookingId: resolvedBookingId,
+          reportedProviderId: resolvedProviderId,
+          reason: dto.reason.trim(),
+          description: dto.description.trim(),
+          status: ReportStatus.OPEN,
+          dueAt: new Date(now.getTime() + REVIEW_MS),
+          resolvedBy: null,
+          resolutionNote: null,
+          resolvedAt: null,
+        }),
+      );
+      if (resolvedBookingId) {
+        const party = await bookingParties(manager, resolvedBookingId);
+        await enqueueNotice(manager, {
+          key: `report-open:${created.id}`,
+          to: [party.provider_user_id],
+          bookingId: resolvedBookingId,
+          title: `Đơn #${party.code} có khiếu nại`,
+          body: `Khách đã gửi khiếu nại nên các bước tự động của đơn tạm dừng để quản trị viên xem xét. Hạn xử lý: ${toVnDisplay(created.dueAt)}.`,
+        });
+      }
+      return created;
+    });
+    // Gửi ngay thông báo vừa ghi, không chờ tác vụ định kỳ
+    if (resolvedBookingId) await this.signal?.emit(resolvedBookingId);
 
     const hydrated = await this.reportRepo.findOne({
       where: { id: saved.id },
@@ -462,7 +534,10 @@ export class ReportService {
           oldStatus: history.oldStatus,
           newStatus: history.newStatus,
           changedBy: history.changedBy,
-          changedByName: history.changedByUser?.name ?? null,
+          changedByName:
+            history.actor === 'SYSTEM'
+              ? 'Hệ thống'
+              : (history.changedByUser?.name ?? null),
           reason: history.reason,
           createdAt: toVnIsoString(history.createdAt),
         })),
@@ -548,7 +623,12 @@ export class ReportService {
       apiBadRequest('errors.report.noteRequired');
     }
 
-    const disputeAction = dto.disputeAction ?? 'NONE';
+    // Bác khiếu nại nghĩa là giữ đơn cho thợ, kể cả khi người gọi không nêu rõ
+    const requested = dto.disputeAction ?? 'NONE';
+    const disputeAction =
+      requested === 'NONE' && dto.decision === ReportStatus.REJECTED
+        ? 'KEEP_FOR_PROVIDER'
+        : requested;
     if (
       disputeAction === 'REFUND_CUSTOMER' &&
       dto.decision !== ReportStatus.RESOLVED
@@ -568,6 +648,10 @@ export class ReportService {
     if (disputeAction === 'REFUND_CUSTOMER' && !preloaded.bookingId) {
       apiBadRequest('errors.report.bookingRequiredForRefund');
     }
+
+    const watch = preloaded.bookingId
+      ? await this.realtime?.watch(preloaded.bookingId)
+      : undefined;
 
     let resolvedEvent: {
       reportId: string;
@@ -670,6 +754,24 @@ export class ReportService {
           providerUserId: provider?.userId ?? null,
         };
       }
+      if (disputeAction === 'KEEP_FOR_PROVIDER' && report.bookingId) {
+        await this.bookingService.completeAfterVerdict(
+          manager,
+          report.bookingId,
+          admin.id,
+        );
+      }
+      // Đơn bị hủy theo phân xử đã có thông báo riêng. Không đưa ghi chú nội bộ của Admin vào đây
+      if (report.bookingId && !disputeCancel) {
+        const party = await bookingParties(manager, report.bookingId);
+        await enqueueNotice(manager, {
+          key: `report-closed:${report.id}`,
+          to: [party.provider_user_id],
+          bookingId: report.bookingId,
+          title: `Khiếu nại của đơn #${party.code} ${dto.decision === ReportStatus.REJECTED ? 'đã bị bác' : 'đã được xử lý'}`,
+          body: 'Quản trị viên đã có kết luận. Nếu không còn hồ sơ xác minh nào khác, đơn tiếp tục theo các thời hạn cũ.',
+        });
+      }
 
       resolvedEvent = {
         reportId: report.id,
@@ -716,8 +818,7 @@ export class ReportService {
         reportId: ev.reportId,
         targetType: ev.bookingId ? 'BOOKING' : 'PROVIDER',
         status: ev.decision,
-        action:
-          ev.decision === ReportStatus.RESOLVED ? 'resolved' : 'rejected',
+        action: ev.decision === ReportStatus.RESOLVED ? 'resolved' : 'rejected',
         bookingId: ev.bookingId,
         reporterId: ev.reporterId,
         relatedUserIds,
@@ -764,6 +865,10 @@ export class ReportService {
         });
       }
     }
+
+    // Giữ đơn cho thợ có thể hoàn tất đơn hoặc cho hạn chạy tiếp; nhánh hoàn tiền đã phát ở trên
+    if (!ev?.disputeCancel) await watch?.flush('dispute_closed');
+    if (preloaded.bookingId) await this.signal?.emit(preloaded.bookingId);
 
     if (ev?.disputeCancel) {
       await this.bookingPaymentPort.releaseGatewayLinks(
@@ -927,6 +1032,8 @@ export class ReportService {
         : null,
       createdAt: toVnIsoString(report.createdAt),
       updatedAt: toVnIsoString(report.updatedAt),
+      dueAt: toVnIsoString(report.dueAt),
+      overdue: !report.resolvedAt && new Date() >= report.dueAt,
       resolvedAt: report.resolvedAt ? toVnIsoString(report.resolvedAt) : null,
     };
   }
@@ -952,6 +1059,8 @@ export class ReportService {
       resolvedAt: report.resolvedAt ? toVnIsoString(report.resolvedAt) : null,
       createdAt: toVnIsoString(report.createdAt),
       updatedAt: toVnIsoString(report.updatedAt),
+      dueAt: toVnIsoString(report.dueAt),
+      overdue: !report.resolvedAt && new Date() >= report.dueAt,
       reporter: {
         id: report.reporter?.id ?? report.reporterId,
         name: report.reporter?.name ?? 'Người dùng',

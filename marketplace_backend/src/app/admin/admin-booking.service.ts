@@ -314,7 +314,9 @@ export class AdminBookingService {
             netAmount: Number(settlement.netAmount ?? settlement.amount),
             status: settlement.status,
             isSimulated: settlement.isSimulated,
-            recordedByName: settlement.recordedByUser?.name ?? null,
+            recordedByName: settlement.recordedBy
+              ? (settlement.recordedByUser?.name ?? null)
+              : 'Hệ thống',
             recordedAt: toVnIsoString(settlement.createdAt),
           }
         : null,
@@ -323,7 +325,8 @@ export class AdminBookingService {
         oldStatus: h.oldStatus,
         newStatus: h.newStatus,
         changedBy: h.changedBy,
-        changedByName: h.changedByUser?.name ?? null,
+        changedByName:
+          h.actor === 'SYSTEM' ? 'Hệ thống' : (h.changedByUser?.name ?? null),
         reason: h.reason,
         createdAt: toVnIsoString(h.createdAt),
       })),

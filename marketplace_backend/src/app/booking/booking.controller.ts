@@ -29,7 +29,11 @@ import {
 import { CreateReviewDto } from '../review/dto/create-review.dto';
 import { ReviewService } from '../review/review.service';
 import { BookingService } from './booking.service';
-import { BookingReasonDto } from './dto/booking-action.dto';
+import {
+  BookingReasonDto,
+  CompleteBookingDto,
+  ReportWorkDto,
+} from './dto/booking-action.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { PreviewBookingDto } from './dto/preview-booking.dto';
 import { GetMyBookingsQueryDto } from './dto/query-bookings.dto';
@@ -128,8 +132,23 @@ export class BookingController {
   completeBooking(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto?: CompleteBookingDto,
   ) {
-    return this.bookingService.completeBooking(req.user.id, id);
+    return this.bookingService.completeBooking(req.user.id, id, dto);
+  }
+
+  @Post(':id/work-report')
+  @RequireRoles(UserRole.CUSTOMER, UserRole.PROVIDER)
+  @ApiOperation({
+    summary:
+      'Khách báo thợ đang làm, hoặc một bên phủ nhận lời báo của bên kia',
+  })
+  reportWork(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReportWorkDto,
+  ) {
+    return this.bookingService.reportWork(req.user.id, id, dto.working);
   }
 
   @Post(':id/cancel')

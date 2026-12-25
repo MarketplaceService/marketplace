@@ -1,4 +1,5 @@
 import { NotificationModule } from '../notification/notification.module';
+import { LifecycleSignal } from './lifecycle-signal';
 import { WalletService } from './wallet/wallet.service';
 import {
   WalletController,
@@ -57,6 +58,7 @@ import { TypeOrmPaymentPort } from './typeorm-payment.port';
     ProviderSettlementController,
   ],
   providers: [
+    LifecycleSignal,
     WalletService,
     PayosService,
     DemoPaymentGateway,
@@ -67,6 +69,11 @@ import { TypeOrmPaymentPort } from './typeorm-payment.port';
     TypeOrmPaymentPort,
     { provide: BookingPaymentPort, useExisting: TypeOrmPaymentPort },
   ],
-  exports: [BookingPaymentPort, WalletService],
+  exports: [
+    BookingPaymentPort,
+    WalletService,
+    SettlementService,
+    LifecycleSignal,
+  ],
 })
 export class PaymentModule {}

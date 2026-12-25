@@ -677,10 +677,10 @@ describe('PaymentService', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('nghiệm thu chốt tiền mặt, chặn đơn online chưa trả', async () => {
+    it('nghiệm thu không tự nhận tiền mặt, chặn đơn online chưa trả', async () => {
       const cod = paymentRepo.seed({ paymentMethod: PaymentMethod.COD });
       await service.markCompletedOnAcceptance(manager as never, BOOKING_ID);
-      expect(paymentRepo.get(cod.id).status).toBe(PaymentStatus.COMPLETED);
+      expect(paymentRepo.get(cod.id).status).toBe(PaymentStatus.PENDING);
 
       paymentRepo.rows = [];
       liveLink();
@@ -1087,6 +1087,32 @@ describe('PaymentService', () => {
       expect(openRefund.status).toBe(RefundRequestStatus.APPROVED_SIMULATED);
       expect(openRefund.reviewedBy).toBe('admin-1');
       expect(refundRepo.save).toHaveBeenCalledWith([openRefund]);
+    });
+
+    it('cancelOrRefund hủy giao dịch COD đã thu và xóa paidAt thay vì đánh dấu REFUNDED', async () => {
+      const codPaid = paymentRepo.seed({
+        paymentMethod: PaymentMethod.COD,
+        amount: 250000,
+        status: PaymentStatus.COMPLETED,
+        paidAt: new Date('2026-12-20T09:00:00Z'),
+      });
+
+      const result = await service.cancelOrRefund(
+        manager as never,
+        BOOKING_ID,
+        'Phân xử tranh chấp #RP-2',
+        'admin-1',
+      );
+
+      expect(result?.status).toBe(PaymentStatus.CANCELLED);
+      expect(paymentRepo.get(codPaid.id)).toMatchObject({
+        status: PaymentStatus.CANCELLED,
+        paidAt: null,
+      });
+      expect(paymentRepo.get(codPaid.id).refundedAt ?? null).toBeNull();
+      expect(
+        paymentRepo.get(codPaid.id).paymentDetails?.cancellationReason,
+      ).toBe('Phân xử tranh chấp #RP-2');
     });
 
     it('cancelOrRefund chặn 409 Conflict nếu đơn đã được ghi nhận quyết toán cho thợ', async () => {

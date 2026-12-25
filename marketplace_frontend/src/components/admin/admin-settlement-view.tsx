@@ -27,6 +27,7 @@ import {
   Loader2,
   ShieldAlert,
 } from "lucide-react";
+import { adminBookingHref } from "@/lib/admin-booking-link";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -107,7 +108,7 @@ function SettlementCard({
     <li className="@container min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href={`/bookings/${item.bookingId}`}
+          href={adminBookingHref(item.bookingId, "settlements")}
           className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <span className="[overflow-wrap:anywhere]">#{item.bookingCode}</span>
@@ -124,6 +125,11 @@ function SettlementCard({
           ? `Ghi nhận bởi ${item.recordedByName ?? "admin"} lúc ${formatVnDateTime(item.recordedAt)}`
           : `Khách ${item.customerName ?? "—"} · Hoàn tất ${formatVnDateTime(item.completedAt)}`}
       </p>
+      {!recorded && item.settlementDueAt && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Hệ thống tự ghi nhận lúc {formatVnDateTime(item.settlementDueAt)} nếu bạn chưa xử lý.
+        </p>
+      )}
       <div className="my-5 grid gap-3 text-sm @min-[34rem]:grid-cols-2 @min-[34rem]:gap-10">
         {[costs, payments].map((group) => (
           <dl key={group[0][0]} className="min-w-0 space-y-3">
@@ -335,8 +341,9 @@ export function AdminSettlementView() {
           Quyết toán cho thợ
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Đơn đủ điều kiện: đã hoàn tất (khách đã nghiệm thu), đã thanh toán online, không có yêu cầu
-          hoàn tiền đang mở hoặc đã chấp thuận, và chưa quyết toán. Đơn tiền mặt không quyết toán qua
+          Đơn đủ điều kiện: đã hoàn tất, đã thanh toán online, không có khiếu nại, hồ sơ xác minh hay
+          yêu cầu hoàn tiền đang mở, và chưa quyết toán. Sau 72 giờ kể từ lúc hoàn tất, hệ thống tự
+          ghi nhận nếu đơn vẫn đủ điều kiện. Đơn tiền mặt không quyết toán qua
           hệ thống vì thợ đã nhận tiền trực tiếp.
         </p>
       </div>

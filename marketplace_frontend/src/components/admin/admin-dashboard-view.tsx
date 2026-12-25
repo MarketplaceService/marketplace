@@ -19,7 +19,7 @@ import {
   useAdminKpi,
   useAdminPendingTasks,
 } from "@/hooks/use-admin-dashboard";
-import { getPaymentMethodLabel } from "@/lib/payment";
+import { getPaymentMethodLabel, isCashUnconfirmed } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -1058,6 +1058,7 @@ export function AdminDashboardView() {
                       {bookingDetail.latestPayment && (
                         <PaymentStatusBadge
                           status={bookingDetail.latestPayment.status}
+                          cashUnconfirmed={isCashUnconfirmed(bookingDetail)}
                         />
                       )}
                     </div>

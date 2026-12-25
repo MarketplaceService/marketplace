@@ -52,6 +52,12 @@ function resolveNotificationTarget(
       if (!referenceId) {
         return pathname.startsWith("/provider") ? "/provider/bookings" : "/bookings";
       }
+      if (user.role === "admin") {
+        if (title.includes("cần xác minh")) return "/admin/cases";
+        if (title.startsWith("Yêu cầu hoàn")) return "/admin/refunds";
+        // Trang đơn chỉ rõ việc đang chờ và mở tới màn xử lý tương ứng
+        return `/bookings/${referenceId}`;
+      }
       const isProviderTarget =
         title.includes("đơn đặt lịch mới") ||
         title.includes("đã hoàn tất") ||

@@ -41,6 +41,10 @@ export class Report extends BaseUuidEntity {
   })
   status: ReportStatus;
 
+  /** Hạn xử lý, tính từ lúc gửi và không đổi khi Admin nhận xem xét */
+  @Column({ type: 'timestamptz' })
+  dueAt: Date;
+
   @Column({ type: 'uuid', nullable: true })
   resolvedBy: string | null;
 

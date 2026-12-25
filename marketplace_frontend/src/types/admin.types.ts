@@ -19,6 +19,7 @@ export interface AdminPendingTasks {
   openProviderReports: number;
   pendingRefunds: number;
   eligibleSettlements: number;
+  openCases: number;
   totalPendingTasks: number;
 }
 
@@ -201,4 +202,37 @@ export interface PublishCommissionPolicyPayload {
   rate: number;
   effectiveAt: string;
   reason: string;
+}
+
+export type BookingCaseFilter = "OPEN" | "OVERDUE" | "RESOLVED";
+export type BookingCaseAction = "RESUME" | "CANCEL" | "SWITCH_TO_CASH";
+
+export interface BookingCase {
+  id: string;
+  bookingId: string;
+  bookingCode: string;
+  bookingStatus: BookingStatus;
+  customerName: string | null;
+  providerName: string | null;
+  totalPrice: number;
+  code: string;
+  reason: string;
+  status: "OPEN" | "RESOLVED";
+  openedAt: string;
+  dueAt: string;
+  overdue: boolean;
+  resolvedAt: string | null;
+  resolvedByName: string | null;
+  resolution: string | null;
+  resolutionNote: string | null;
+  actions: BookingCaseAction[];
+}
+
+export interface BookingCaseListResponse {
+  items: BookingCase[];
+  counts: { open: number; overdue: number; resolved: number };
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }

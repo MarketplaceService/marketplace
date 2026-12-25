@@ -32,8 +32,9 @@ export class PaymentRefund extends BaseUuidEntity {
   @Column({ type: 'uuid' })
   paymentId: string;
 
-  @Column({ type: 'uuid' })
-  requestedBy: string;
+  /** null: hệ thống mở yêu cầu khi đóng đơn */
+  @Column({ type: 'uuid', nullable: true })
+  requestedBy: string | null;
 
   // Luôn hoàn toàn bộ số tiền của khoản thanh toán
   @Column({
@@ -64,6 +65,13 @@ export class PaymentRefund extends BaseUuidEntity {
   @Column({ type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;
 
+  @Column({ type: 'timestamptz' })
+  dueAt: Date;
+
+  /** true: hệ thống tự duyệt mô phỏng sau khi quá hạn */
+  @Column({ type: 'boolean', default: false })
+  autoApproved: boolean;
+
   // Luôn false: hệ thống không chuyển tiền hoàn thật. CHECK trong DB giữ bất biến này
   @Column({ type: 'boolean', default: false })
   isRealTransfer: boolean;
@@ -82,12 +90,12 @@ export class PaymentRefund extends BaseUuidEntity {
   })
   payment: Payment;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => User, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({
     name: 'requested_by',
     foreignKeyConstraintName: 'FK_payment_refund_requested_by',
   })
-  requestedByUser: User;
+  requestedByUser: User | null;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({

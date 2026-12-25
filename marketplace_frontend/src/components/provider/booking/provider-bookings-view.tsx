@@ -2,6 +2,7 @@
 
 import { CodAvailability } from "@/components/booking/cod-availability";
 
+import { LifecycleLine } from "@/components/booking/booking-lifecycle";
 import {
   BookingStatusBadge,
   PaymentStatusBadge,
@@ -31,6 +32,7 @@ import {
   useRejectBooking,
   useStartBooking,
 } from "@/hooks/use-provider-bookings";
+import { isCashUnconfirmed } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
@@ -334,8 +336,7 @@ export function ProviderBookingsView() {
           {items.map((booking) => {
             const isRowConfirming = busyId === booking.id && isConfirming;
             const isRowStarting = busyId === booking.id && isStarting;
-            const canCancel =
-              booking.status === "PENDING" || booking.status === "CONFIRMED";
+            const canCancel = booking.lifecycle.actions.includes("CANCEL");
 
             return (
               <article
@@ -352,6 +353,7 @@ export function ProviderBookingsView() {
                       {booking.latestPayment && (
                         <PaymentStatusBadge
                           status={booking.latestPayment.status}
+                          cashUnconfirmed={isCashUnconfirmed(booking)}
                         />
                       )}
                     </div>
@@ -374,6 +376,7 @@ export function ProviderBookingsView() {
                   </div>
                 </div>
 
+                <LifecycleLine lifecycle={booking.lifecycle} className="text-sm" />
                 <CodAvailability fee={booking.commissionBreakdown}/>
                 {booking.commissionBreakdown && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
@@ -486,7 +489,7 @@ export function ProviderBookingsView() {
                       )}
                       <Button
                         type="button"
-                        disabled={isRowStarting}
+                        disabled={isRowStarting || !booking.lifecycle.actions.includes("START")}
                         onClick={() => handleStart(booking.id)}
                         className="min-h-[44px]"
                       >

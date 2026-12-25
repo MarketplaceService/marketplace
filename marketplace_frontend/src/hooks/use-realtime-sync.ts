@@ -46,6 +46,7 @@ type InvalidationScope =
   | "reports_my"
   | "reports_admin"
   | "admin_bookings"
+  | "admin_cases"
   | "admin_pending"
   | "admin_providers"
   | "admin_refunds"
@@ -86,6 +87,7 @@ function isReconnectSyncQuery(query: Query): boolean {
     if (scope === "dashboard") return third === "pending";
     return (
       scope === "bookings" ||
+      scope === "cases" ||
       scope === "providers" ||
       scope === "refunds" ||
       scope === "settlements" ||
@@ -235,6 +237,12 @@ export function useRealtimeSync() {
           case "admin_bookings":
             void queryClient.invalidateQueries({
               queryKey: ["admin", "bookings"],
+              refetchType: "active",
+            });
+            break;
+          case "admin_cases":
+            void queryClient.invalidateQueries({
+              queryKey: ["admin", "cases"],
               refetchType: "active",
             });
             break;
@@ -437,12 +445,15 @@ export function useRealtimeSync() {
           }
           if (role === "provider") {
             pendingScopes.add("provider_bookings");
+            // Thu nhập tính theo đơn hoàn tất và khoản tiền mặt đã xác nhận
+            pendingScopes.add("provider_wallet");
           }
           if (payload.bookingId) {
             pendingBookingDetails.add(payload.bookingId);
           }
           if (role === "admin") {
             pendingScopes.add("admin_bookings");
+            pendingScopes.add("admin_cases");
             pendingScopes.add("admin_pending");
             if (
               payload.status === "COMPLETED" ||
@@ -470,6 +481,8 @@ export function useRealtimeSync() {
           if (role === "admin") {
             pendingScopes.add("admin_bookings");
             pendingScopes.add("admin_pending");
+            // Tiền về làm đổi thao tác được phép trên hồ sơ xác minh
+            pendingScopes.add("admin_cases");
             if (payload.manualReviewRequired) {
               pendingScopes.add("admin_refunds");
             }
@@ -518,6 +531,9 @@ export function useRealtimeSync() {
             pendingScopes.add("reports_my");
             if (payload.bookingId) {
               pendingBookingDetails.add(payload.bookingId);
+              // Khiếu nại làm hạn của đơn tạm dừng hoặc chạy tiếp, danh sách cũng hiện điều này
+              pendingScopes.add("bookings_my");
+              if (role === "provider") pendingScopes.add("provider_bookings");
             }
           }
           break;
@@ -528,6 +544,8 @@ export function useRealtimeSync() {
             pendingRefundBookings.add(payload.bookingId);
             pendingBookingDetails.add(payload.bookingId);
           }
+          if (role === "customer") pendingScopes.add("bookings_my");
+          if (role === "provider") pendingScopes.add("provider_bookings");
           if (role === "admin") {
             pendingScopes.add("admin_refunds");
             pendingScopes.add("admin_settlements_eligible");
@@ -543,6 +561,7 @@ export function useRealtimeSync() {
           }
           if (role === "provider") {
             pendingScopes.add("provider_wallet");
+            pendingScopes.add("provider_bookings");
           }
           if (role === "admin") {
             pendingScopes.add("admin_settlements_eligible");

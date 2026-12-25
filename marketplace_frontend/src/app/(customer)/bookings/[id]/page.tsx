@@ -8,9 +8,11 @@ export const metadata: Metadata = {
 
 export default async function BookingDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 }) {
-  const { id } = await params;
-  return <BookingDetailView bookingId={id} />;
+  const [{ id }, { from }] = await Promise.all([params, searchParams]);
+  return <BookingDetailView bookingId={id} from={typeof from === "string" ? from : undefined} />;
 }

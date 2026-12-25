@@ -9,6 +9,7 @@ import { BookingStatus } from 'src/shared/types/booking-status.enum';
 import { ReportStatus } from 'src/shared/types/report-status.enum';
 import { UserRole } from 'src/shared/types/user-role.enum';
 import { VerificationStatus } from 'src/shared/types/verification-status.enum';
+import { ProviderSettlement } from 'src/app/payment/entities/provider-settlement.entity';
 import { Report } from './entities/report.entity';
 import { formatReportCode, ReportService } from './report.service';
 
@@ -28,6 +29,8 @@ describe('ReportService', () => {
     createQueryBuilder: jest.Mock;
   };
   let reportRepoInTx: {
+    exists: jest.Mock;
+    create: jest.Mock;
     findOne: jest.Mock;
     save: jest.Mock;
   };
@@ -38,6 +41,7 @@ describe('ReportService', () => {
   let userRepo: { find: jest.Mock };
   let bookingService: {
     cancelBookingInDispute: jest.Mock;
+    completeAfterVerdict: jest.Mock;
     signBookingInspectionImages: jest.Mock;
   };
   let bookingPaymentPort: {
@@ -122,6 +126,7 @@ describe('ReportService', () => {
       resolutionNote: null,
       resolvedAt: null,
       createdAt: new Date('2026-12-10T04:00:00Z'),
+      dueAt: new Date('2026-12-12T04:00:00Z'),
       updatedAt: new Date('2026-12-10T04:00:00Z'),
       reporter: {
         id: CUSTOMER_ID,
@@ -150,6 +155,8 @@ describe('ReportService', () => {
     };
 
     reportRepoInTx = {
+      create: reportRepo.create,
+      exists: jest.fn().mockResolvedValue(false),
       findOne: jest.fn(),
       save: jest.fn((v: object) => Promise.resolve(v)),
     };
@@ -188,6 +195,7 @@ describe('ReportService', () => {
         providerUserId: PROVIDER_USER_ID,
         providerDisplayName: 'Thợ Minh',
       }),
+      completeAfterVerdict: jest.fn().mockResolvedValue(undefined),
       signBookingInspectionImages: jest.fn((imgs: unknown) =>
         Promise.resolve(imgs),
       ),
@@ -207,9 +215,17 @@ describe('ReportService', () => {
     };
 
     const manager = {
+      query: jest.fn().mockResolvedValue([
+        {
+          code: baseBooking.bookingCode,
+          customer_id: CUSTOMER_ID,
+          provider_user_id: PROVIDER_USER_ID,
+        },
+      ]),
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Report) return reportRepoInTx;
         if (entity === Booking) return bookingRepoInTx;
+        if (entity === ProviderSettlement) return settlementRepo;
         return {};
       }),
     };
@@ -459,6 +475,11 @@ describe('ReportService', () => {
       );
 
       expect(res.status).toBe(ReportStatus.REJECTED);
+      expect(bookingService.completeAfterVerdict).toHaveBeenCalledWith(
+        expect.anything(),
+        BOOKING_ID,
+        ADMIN_ID,
+      );
       expect(bookingService.cancelBookingInDispute).not.toHaveBeenCalled();
       expect(bookingPaymentPort.releaseGatewayLinks).not.toHaveBeenCalled();
 

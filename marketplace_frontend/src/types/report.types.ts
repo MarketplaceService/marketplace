@@ -61,6 +61,8 @@ export interface ReporterReportItem {
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
+  dueAt: string;
+  overdue: boolean;
 }
 
 export interface MyReportsResponse {
@@ -92,6 +94,8 @@ export interface AdminReportListItem {
   resolvedBy: string | null;
   resolvedByName: string | null;
   resolvedAt: string | null;
+  dueAt: string;
+  overdue: boolean;
   createdAt: string;
   updatedAt: string;
   reporter: {

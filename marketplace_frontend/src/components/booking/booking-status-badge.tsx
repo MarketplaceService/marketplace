@@ -95,13 +95,35 @@ export function BookingStatusBadge({
 
 export function PaymentStatusBadge({
   status,
+  cashUnconfirmed = false,
   className,
 }: {
   status: string;
+  /** Khoản trả trực tiếp chưa được thợ xác nhận: không hiện là khách đã trả hay còn nợ */
+  cashUnconfirmed?: boolean;
   className?: string;
 }) {
   const normalized = status.toLowerCase();
-  const meta = PAYMENT_STATUS_META[normalized] ?? {
+  // Đã trả đủ online, chỉ còn vật tư thu mặt chưa xác nhận: đây là hai khoản khác nhau
+  if (cashUnconfirmed && normalized === "completed") {
+    return (
+      <>
+        <PaymentStatusBadge status={status} className={className} />
+        <span
+          className={cn(
+            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+            PAYMENT_STATUS_META.pending.className,
+            className,
+          )}
+        >
+          Phụ phí tiền mặt chưa được xác nhận
+        </span>
+      </>
+    );
+  }
+  const meta = cashUnconfirmed
+    ? { ...PAYMENT_STATUS_META.pending, label: "Tiền mặt chưa được xác nhận" }
+    : PAYMENT_STATUS_META[normalized] ?? {
     label: status,
     className: "border-border bg-muted text-muted-foreground",
   };

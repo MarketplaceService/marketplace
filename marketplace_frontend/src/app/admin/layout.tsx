@@ -10,9 +10,11 @@ import { useAdminReports } from "@/hooks/use-reports";
 import {
   ClipboardCheck,
   Flag,
+  FileSearch,
   Percent,
   Scale,
   TrendingUp,
+  Undo2,
   UserCheck,
   Users,
   Wallet,
@@ -40,6 +42,9 @@ export default function AdminLayout({
       (reportData?.bookingDisputeCounts?.reviewing ?? 0);
   const eligibleSettlements = pendingTasks?.eligibleSettlements ?? 0;
 
+  const openCases = pendingTasks?.openCases ?? 0;
+  const pendingRefunds = pendingTasks?.pendingRefunds ?? 0;
+
   const navItems: DashboardNavItem[] = [
     {
       label: "Tổng quan",
@@ -59,6 +64,19 @@ export default function AdminLayout({
       icon: Scale,
       badge: activeDisputes > 0 ? activeDisputes : undefined,
       badgeVariant: "destructive",
+    },
+    {
+      label: "Xác minh đơn",
+      href: "/admin/cases",
+      icon: FileSearch,
+      badge: openCases > 0 ? openCases : undefined,
+      badgeVariant: "destructive",
+    },
+    {
+      label: "Hoàn tiền",
+      href: "/admin/refunds",
+      icon: Undo2,
+      badge: pendingRefunds > 0 ? pendingRefunds : undefined,
     },
     {
       label: "Báo cáo vi phạm",

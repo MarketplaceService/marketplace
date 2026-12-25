@@ -117,6 +117,9 @@ describe('BookingService', () => {
       syncAmountOnBookingUpdate: syncAmountOnBookingUpdateMock,
       cancelOrRefund: cancelOrRefundMock,
       releaseGatewayLinks: releaseGatewayLinksMock,
+      reconcile: jest.fn().mockResolvedValue(true),
+      confirmDirectCash: jest.fn().mockResolvedValue(undefined),
+      switchToCash: jest.fn().mockResolvedValue(undefined),
       findByBookingId: jest.fn().mockResolvedValue([]),
       findLatestByBookingIds: jest.fn().mockResolvedValue(new Map()),
     };
@@ -877,6 +880,44 @@ describe('BookingService', () => {
       customerId: CUSTOMER_ID,
       providerUserId: PROVIDER_USER_ID,
     });
+  });
+
+  it('cancelBookingInDispute xóa xác nhận thu tiền mặt và ghi rõ trong nhật ký khi hủy đơn IN_PROGRESS', async () => {
+    const inProgressBooking = {
+      id: BOOKING_ID,
+      bookingCode: 'SV-20261122-COD123',
+      customerId: CUSTOMER_ID,
+      providerId: PROVIDER_ID,
+      status: BookingStatus.IN_PROGRESS,
+      cancelReason: null as string | null,
+      cancelledBy: null as string | null,
+      cashConfirmedAt: new Date('2026-12-20T09:00:00Z') as Date | null,
+      cashConfirmedBy: PROVIDER_USER_ID as string | null,
+      cashConfirmedAmount: 250000 as number | null,
+    };
+    bookingRepoInTx.findOne.mockResolvedValue(inProgressBooking);
+
+    const manager = dataSource.manager as never;
+    await service.cancelBookingInDispute(manager, {
+      bookingId: BOOKING_ID,
+      adminId: 'admin-1',
+      reason: 'Phân xử tranh chấp #RP-2',
+    });
+
+    expect(inProgressBooking.status).toBe(BookingStatus.CANCELLED);
+    expect(inProgressBooking.cashConfirmedAt).toBeNull();
+    expect(inProgressBooking.cashConfirmedBy).toBeNull();
+    expect(inProgressBooking.cashConfirmedAmount).toBeNull();
+    expect(historyRepoInTx.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookingId: BOOKING_ID,
+        oldStatus: BookingStatus.IN_PROGRESS,
+        newStatus: BookingStatus.CANCELLED,
+        changedBy: 'admin-1',
+        reason:
+          'Phân xử tranh chấp #RP-2. Xác nhận đã thu tiền trước đó hết hiệu lực',
+      }),
+    );
   });
 
   it('S31.5/S31.6: chốt commissionRate tại thời điểm tạo đơn và ẩn hoa hồng khỏi Customer', async () => {

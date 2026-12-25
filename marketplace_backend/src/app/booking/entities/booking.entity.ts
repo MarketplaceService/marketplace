@@ -108,6 +108,58 @@ export class Booking extends BaseUuidEntity {
   @Column({ type: 'text', nullable: true })
   cancelReason: string | null;
 
+  // Các mốc thời hạn. Đơn cũ thiếu mốc tin cậy để null và không được xử lý tự động
+  @Column({ type: 'timestamptz', nullable: true })
+  acceptDeadlineAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  startDeadlineAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  startedAt: Date | null;
+
+  /** Khách báo "Thợ đang làm" khi thợ quên bấm bắt đầu */
+  @Column({ type: 'timestamptz', nullable: true })
+  workReportedAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  workReportedBy: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  workDueAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  evidenceDeadlineAt: Date | null;
+
+  @Column({ type: 'int', default: 0 })
+  inspectionRevision: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  acceptanceDeadlineAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  completedAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  settlementDueAt: Date | null;
+
+  /** Lý do đóng đơn do hệ thống hoặc hồ sơ xác minh, null khi người dùng tự hủy */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  closeCode: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  cashConfirmedAt: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  cashConfirmedBy: string | null;
+
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: decimalColumnTransformer,
+  })
+  cashConfirmedAmount: number | null;
+
   // Tên FK khớp với tên viết tay trong migration CreateBookingTables,
   // để migration:generate không đề xuất xóa rồi tạo lại
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })

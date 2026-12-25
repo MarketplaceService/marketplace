@@ -28,6 +28,18 @@ export class BookingStatusHistory extends BaseUuidEntity {
   @Column({ type: 'uuid', nullable: true })
   changedBy: string | null;
 
+  /** SYSTEM: bước do tác vụ tự động thực hiện, không gắn với người dùng nào */
+  @Column({ type: 'varchar', length: 10, default: 'USER' })
+  actor: 'USER' | 'SYSTEM';
+
+  /** Mã sự kiện. Sự kiện không đổi trạng thái có oldStatus bằng newStatus */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  event: string | null;
+
+  /** Hạn liên quan tới sự kiện */
+  @Column({ type: 'timestamptz', nullable: true })
+  deadlineAt: Date | null;
+
   @Column({ type: 'text', nullable: true })
   reason: string | null;
 

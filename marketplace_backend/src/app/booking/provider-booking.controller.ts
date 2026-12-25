@@ -27,7 +27,7 @@ import {
   bookingSingleImageOptions,
 } from './booking-image-upload';
 import { BookingService } from './booking.service';
-import { BookingReasonDto } from './dto/booking-action.dto';
+import { BookingReasonDto, ConfirmCashDto } from './dto/booking-action.dto';
 import {
   GetProviderBookingsQueryDto,
   GetProviderWalletQueryDto,
@@ -122,6 +122,16 @@ export class ProviderBookingController {
     @Body() dto: SubmitInspectionDto,
   ) {
     return this.bookingService.submitInspection(req.user.id, id, dto);
+  }
+
+  @Post('bookings/:id/cash-confirmation')
+  @ApiOperation({ summary: 'Thợ xác nhận đã thu đủ khoản trả trực tiếp' })
+  confirmCash(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmCashDto,
+  ) {
+    return this.bookingService.confirmCash(req.user.id, id, dto.amount);
   }
 
   @Get('wallet')

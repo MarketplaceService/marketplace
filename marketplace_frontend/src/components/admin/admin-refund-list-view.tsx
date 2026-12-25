@@ -32,6 +32,7 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
+import { adminBookingHref } from "@/lib/admin-booking-link";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -193,7 +194,7 @@ function RefundCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/bookings/${refund.booking.id}`}
+            href={adminBookingHref(refund.booking.id, "refunds")}
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
           >
             #{refund.booking.bookingCode}
@@ -238,7 +239,14 @@ function RefundCard({
       <blockquote className="rounded-lg border-l-4 border-primary/40 bg-muted/50 px-3 py-2 text-sm text-foreground">
         {refund.reason}
         <span className="mt-1 block text-xs text-muted-foreground">
-          Gửi lúc {formatVnDateTime(refund.createdAt)}
+          {refund.requestedBySystem ? "Hệ thống mở" : "Khách gửi"} lúc{" "}
+          {formatVnDateTime(refund.createdAt)}
+          {refund.status === "requested" && (
+            <span className={cn(refund.overdue && "font-semibold text-destructive")}>
+              {" "}· {refund.overdue ? "Quá hạn cần xử lý từ" : "Hạn xử lý"}{" "}
+              {formatVnDateTime(refund.dueAt)}
+            </span>
+          )}
         </span>
       </blockquote>
 
@@ -327,7 +335,7 @@ function ManualReviewList({ items }: { items: ManualReviewPayment[] }) {
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/bookings/${item.bookingId}`}
+                  href={adminBookingHref(item.bookingId, "refunds")}
                   className="font-semibold text-primary hover:underline"
                 >
                   #{item.bookingCode}

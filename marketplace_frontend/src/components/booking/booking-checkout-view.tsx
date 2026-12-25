@@ -771,6 +771,13 @@ function BookingCheckoutContent({
                     </div>
                   </div>
                 )}
+                {preview.canBook && preview.acceptDeadlineAt && (
+                  <p className="rounded-xl border border-border bg-muted/40 p-3 text-sm text-foreground">
+                    Thợ cần nhận đơn trước{" "}
+                    <strong>{formatVnDateTime(preview.acceptDeadlineAt)}</strong>. Quá hạn, đơn tự hủy
+                    và bạn có thể đặt thợ khác. Thợ nhận được cả ngoài giờ làm việc.
+                  </p>
+                )}
                 <BookingPaymentMethodSlot
                   value={paymentMethod}
                   onChange={setPickedMethod}

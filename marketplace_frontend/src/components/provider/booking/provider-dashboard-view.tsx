@@ -2,6 +2,7 @@
 
 import { CodAvailability } from "@/components/booking/cod-availability";
 
+import { LifecycleLine } from "@/components/booking/booking-lifecycle";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -193,7 +194,7 @@ export function ProviderDashboardView() {
         >
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">
-              Doanh thu tháng này
+              Thực nhận tháng này
             </span>
             <CircleDollarSign className="size-5 text-primary" />
           </div>
@@ -202,7 +203,7 @@ export function ProviderDashboardView() {
               <div className="h-8 w-36 animate-pulse rounded bg-muted" />
             ) : (
               <div className="text-2xl font-bold text-primary">
-                {formatVnd(walletData?.summary.completedThisMonth ?? 0)}
+                {formatVnd(walletData?.summary.completedNetThisMonth ?? 0)}
               </div>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
@@ -307,6 +308,7 @@ export function ProviderDashboardView() {
                       </p>
                     </div>
 
+                    <LifecycleLine lifecycle={item.lifecycle} />
                     <CodAvailability fee={item.commissionBreakdown} summary />
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
                       <Button
@@ -436,6 +438,7 @@ export function ProviderDashboardView() {
                           {item.addressSummary.city}
                         </span>
                       </p>
+                      <LifecycleLine lifecycle={item.lifecycle} />
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">

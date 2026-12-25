@@ -32,7 +32,9 @@ function RefundStatusLine({ refund }: { refund: RefundRequest }) {
     return (
       <p className="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-200">
         <Clock className="mt-0.5 size-4 shrink-0" />
-        Đang chờ admin xét duyệt yêu cầu hoàn {formatVnd(refund.amount)}.
+        {refund.requestedBySystem ? "Hệ thống đã mở" : "Đang chờ admin xét duyệt"} yêu cầu hoàn{" "}
+        {formatVnd(refund.amount)}. Hạn xử lý {formatVnDateTime(refund.dueAt)}.
+        {refund.overdue ? " Đã quá hạn, toàn bộ quản trị viên được nhắc mỗi 24 giờ." : ""}
       </p>
     );
   }
@@ -66,8 +68,12 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
   const paidOnline = booking.payments.filter(
     (payment) => payment.paymentMethod === "payos" && payment.status === "completed",
   );
+  // Khách trả thiếu rồi đơn đóng: hệ thống đã tự mở yêu cầu hoàn cho phần đã nhận
+  const paidPartly = booking.payments.some(
+    (payment) => payment.paymentMethod === "payos" && payment.status === "processing",
+  );
   const eligible =
-    REFUNDABLE_STATUSES.includes(booking.status) && paidOnline.length > 0;
+    REFUNDABLE_STATUSES.includes(booking.status) && (paidOnline.length > 0 || paidPartly);
   const { data: refunds = [], isLoading } = useBookingRefunds(booking.id, eligible);
   const { mutate: createRequest, isPending } = useCreateRefundRequest();
   const [open, setOpen] = useState(false);
@@ -77,13 +83,14 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
   if (!eligible) return null;
 
   const latest = refunds[0] ?? null;
+  if (paidOnline.length === 0 && !isLoading && !latest) return null;
   const approvedPaymentIds = new Set(
     refunds.filter((r) => r.status === "approved_simulated").map((r) => r.paymentId),
   );
   const hasOpenRequest = refunds.some((r) => r.status === "requested");
   const canRequest =
     !hasOpenRequest && paidOnline.some((payment) => !approvedPaymentIds.has(payment.id));
-  const isDemo = paidOnline.every((payment) => payment.mode === "DEMO");
+  const isDemo = paidOnline.length > 0 && paidOnline.every((payment) => payment.mode === "DEMO");
 
   const submit = () => {
     const trimmed = reason.trim();

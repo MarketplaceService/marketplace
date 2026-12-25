@@ -78,6 +78,28 @@ export abstract class BookingPaymentPort {
   /** Hủy link ở cổng thanh toán của các giao dịch vừa bị hủy. Không bao giờ ném lỗi */
   abstract releaseGatewayLinks(bookingId: string): Promise<void>;
 
+  /**
+   * Hỏi cổng thanh toán về mọi link còn có thể nhận tiền của đơn và ghi kết quả.
+   * Trả false khi chưa xác định được. Không chạy trong transaction.
+   */
+  abstract reconcile(bookingId: string): Promise<boolean>;
+
+  /**
+   * Thợ xác nhận đã thu khoản trả trực tiếp. `amount` phải đúng số đang phải thu,
+   * tránh xác nhận nhầm khi phụ phí vừa thay đổi (ném 409).
+   */
+  abstract confirmDirectCash(
+    manager: EntityManager,
+    input: { bookingId: string; totalPrice: number; amount: number },
+  ): Promise<void>;
+
+  /** Admin chuyển đơn chưa trả online về trả trực tiếp khi xử lý hồ sơ xác minh */
+  abstract switchToCash(
+    manager: EntityManager,
+    bookingId: string,
+    amount: number,
+  ): Promise<void>;
+
   abstract findByBookingId(bookingId: string): Promise<BookingPaymentSummary[]>;
 
   abstract findLatestByBookingIds(
@@ -113,6 +135,18 @@ export class NoopPaymentPort extends BookingPaymentPort {
   }
 
   releaseGatewayLinks(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  reconcile(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
+  confirmDirectCash(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  switchToCash(): Promise<void> {
     return Promise.resolve();
   }
 

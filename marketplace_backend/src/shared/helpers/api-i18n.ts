@@ -77,6 +77,28 @@ const messages: Record<string, string> = {
     'Không tìm thấy địa chỉ hoặc địa chỉ không thuộc tài khoản của bạn',
   'errors.booking.invalidScheduleTime':
     'Thời gian hẹn đặt lịch không hợp lệ hoặc đã qua',
+  'errors.booking.deadlinePassed':
+    'Đã quá thời hạn của bước này. Hệ thống đang cập nhật kết quả của đơn',
+  'errors.booking.underReview':
+    'Đơn đang chờ quản trị viên xác minh hoặc xử lý khiếu nại nên chưa thể hủy',
+  'errors.booking.photosNotDue':
+    'Chỉ xác nhận hoàn tất khi thiếu ảnh sau hạn làm dự kiến. Hãy chờ thợ nộp biên bản',
+  'errors.booking.amountChanged':
+    'Số tiền của đơn vừa thay đổi. Hãy tải lại và kiểm tra trước khi xác nhận',
+  'errors.booking.noCashDue': 'Đơn không có khoản thu trực tiếp cần xác nhận',
+  'errors.booking.workReportNotAllowed':
+    'Chỉ báo hoặc phản hồi việc thợ đang làm từ giờ hẹn tới khi có biên bản nghiệm thu',
+  'errors.booking.inspectionLocked':
+    'Biên bản đã bị khóa vì sửa quá số lần cho phép. Quản trị viên đang xác minh hoặc đã xác minh xong',
+  'errors.case.notFound': 'Không tìm thấy hồ sơ xác minh',
+  'errors.case.closed': 'Hồ sơ xác minh này đã được xử lý',
+  'errors.case.stillBlocked':
+    'Tiền của đơn vẫn chưa rõ nên chưa thể tiếp tục. Hãy đối chiếu tiền, chuyển sang trả trực tiếp hoặc đóng đơn',
+  'errors.case.actionNotAllowed':
+    'Cách xử lý này không áp dụng cho trạng thái hiện tại của đơn',
+  'errors.settlement.notDue': 'Đơn chưa tới hạn tự quyết toán',
+  'errors.settlement.underReview':
+    'Đơn đang có khiếu nại hoặc hồ sơ xác minh nên chưa thể quyết toán',
   'errors.payment.notFound': 'Không tìm thấy giao dịch thanh toán',
   'errors.payment.forbidden':
     'Bạn không có quyền thực hiện thao tác này trên giao dịch thanh toán',
@@ -131,6 +153,8 @@ const messages: Record<string, string> = {
     'Chỉ gửi yêu cầu hoàn tiền khi đơn đã hoàn tất hoặc đã bị hủy',
   'errors.refund.noPaidPayment':
     'Đơn không có khoản thanh toán online đã thu để hoàn (đơn tiền mặt trả trực tiếp cho thợ)',
+  'errors.refund.repeated':
+    'Yêu cầu hoàn tiền với lý do này đã bị từ chối. Hãy nêu căn cứ mới nếu muốn gửi lại',
   'errors.refund.alreadyOpen':
     'Đơn đã có một yêu cầu hoàn tiền đang chờ xét duyệt',
   'errors.refund.alreadyReviewed': 'Yêu cầu hoàn tiền này đã được xét duyệt',
@@ -172,6 +196,10 @@ const messages: Record<string, string> = {
   'errors.report.providerMismatch':
     'Nhà cung cấp được báo cáo không khớp với đơn đặt lịch đã chọn',
   'errors.report.selfReport': 'Bạn không thể tự gửi báo cáo về chính mình',
+  'errors.report.alreadyOpen':
+    'Đơn này đang có khiếu nại chờ xử lý. Vui lòng đợi kết quả trước khi gửi khiếu nại mới',
+  'errors.report.repeated':
+    'Khiếu nại với nội dung này đã bị từ chối. Hãy bổ sung căn cứ mới nếu muốn gửi lại',
   'errors.report.alreadyClaimed':
     'Báo cáo này đã được quản trị viên khác tiếp nhận hoặc đã đóng',
   'errors.report.alreadyClosed': 'Báo cáo này đã được xử lý và đóng trước đó',
