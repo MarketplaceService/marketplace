@@ -692,11 +692,17 @@ export class PaymentService {
         }
         changed.push(payment);
       } else if (isCountedPaid(payment)) {
-        payment.status = PaymentStatus.REFUNDED;
-        payment.refundedAt = now;
-        payment.paymentDetails = mergeDetails(payment.paymentDetails, {
-          refundNote: reason,
-        });
+        if (payment.paymentMethod === PaymentMethod.COD) {
+          // Tiền mặt không nằm trên sàn nên hủy ghi nhận thu thay vì đánh dấu đã hoàn tiền
+          this.markCancelled(payment, reason);
+          payment.paidAt = null;
+        } else {
+          payment.status = PaymentStatus.REFUNDED;
+          payment.refundedAt = now;
+          payment.paymentDetails = mergeDetails(payment.paymentDetails, {
+            refundNote: reason,
+          });
+        }
         changed.push(payment);
       }
     }

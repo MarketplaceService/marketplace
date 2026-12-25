@@ -1219,6 +1219,11 @@ export class BookingService {
     booking.status = BookingStatus.CANCELLED;
     booking.cancelledBy = input.adminId;
     booking.cancelReason = cleanReason;
+    // Đơn đã hủy thì xác nhận thu tiền mặt trước đó hết hiệu lực
+    const cashVoided = booking.cashConfirmedAt != null;
+    booking.cashConfirmedAt = null;
+    booking.cashConfirmedBy = null;
+    booking.cashConfirmedAmount = null;
     await bookingRepo.save(booking);
 
     const historyRepo = manager.getRepository(BookingStatusHistory);
@@ -1228,7 +1233,9 @@ export class BookingService {
         oldStatus,
         newStatus: BookingStatus.CANCELLED,
         changedBy: input.adminId,
-        reason: cleanReason,
+        reason: cashVoided
+          ? `${cleanReason}. Xác nhận đã thu tiền trước đó hết hiệu lực`
+          : cleanReason,
       }),
     );
 
