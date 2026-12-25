@@ -28,7 +28,6 @@ import {
   Pipette,
   PlayCircle,
   Refrigerator,
-  ShieldCheck,
   Sparkles,
   Star,
   Timer,
@@ -42,6 +41,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/components/ui/avatar";
+import { BrandLogo } from "@/components/header/brand-logo";
 import { ServiceDetailDialog } from "./service-detail-dialog";
 
 // 8 Danh mục chuẩn làm fallback khi API chưa sẵn sàng hoặc rỗng
@@ -1105,22 +1105,7 @@ export function GuestLandingView() {
         <div className="flex justify-between items-center max-w-7xl mx-auto px-4 sm:px-6 h-[68px] gap-4">
           {/* Cánh trái: Logo Servigo */}
           <div className="flex items-center shrink-0">
-            <a
-              href="#top"
-              className="flex items-center gap-2.5 group"
-            >
-              <div className="w-9 h-9 rounded-xl bg-[#006948] flex items-center justify-center text-white shadow-glow transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div className="flex items-baseline tracking-tight">
-                <span className="font-headline-card text-[22px] font-bold text-[#0F172A]">
-                  Servi
-                </span>
-                <span className="font-headline-card text-[22px] font-bold text-[#006948]">
-                  go
-                </span>
-              </div>
-            </a>
+            <BrandLogo href="#top" size="md" />
           </div>
 
           {/* Menu ngang giữa: Thanh Pill Kính Mờ + Scroll-Spy */}
@@ -2280,22 +2265,7 @@ export function GuestLandingView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
             {/* Cột 1: Servigo */}
             <div className="lg:col-span-5 space-y-4">
-              <a
-                href="#top"
-                className="inline-flex items-center gap-2.5 group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-[#006948] flex items-center justify-center text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div className="flex items-baseline tracking-tight">
-                  <span className="font-headline-card text-[22px] font-bold text-[#0F172A]">
-                    Servi
-                  </span>
-                  <span className="font-headline-card text-[22px] font-bold text-[#006948]">
-                    go
-                  </span>
-                </div>
-              </a>
+              <BrandLogo href="#top" size="md" />
               <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed max-w-sm">
                 Nền tảng kết nối khách hàng với nhà cung cấp dịch vụ gia đình
                 theo tọa độ GPS thực tế và báo giá công khai.

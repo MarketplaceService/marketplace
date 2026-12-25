@@ -37,6 +37,7 @@ export const metadata: Metadata = {
   },
   description:
     "Kết nối chuyên gia và nhà cung cấp dịch vụ sửa chữa, bảo trì uy tín, nhanh chóng và an toàn",
+  manifest: "/site.webmanifest",
 };
 
 export default function RootLayout({
