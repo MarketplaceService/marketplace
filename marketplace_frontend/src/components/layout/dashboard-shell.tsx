@@ -68,8 +68,8 @@ export function DashboardShell({
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* 1. Desktop Left Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:w-64 lg:flex-col border-r border-border bg-card select-none">
-        <div className="px-6 py-4 border-b border-border">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:w-64 lg:flex-col border-r border-sidebar-border bg-sidebar select-none">
+        <div className="px-6 py-4 border-b border-sidebar-border">
           <BrandLogo href={portalHomeHref} size="sm" badge={logoBadge} />
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -85,19 +85,21 @@ export function DashboardShell({
                   onClick={() =>
                     toast.info(`Tính năng ${item.label} đang được phát triển`)
                   }
-                  className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors cursor-pointer"
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
+                    <Icon className="h-[18px] w-[18px] text-muted-foreground shrink-0" />
                     <span>{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
                     <span
                       className={cn(
-                        "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                        "rounded px-1.5 py-0.5 text-xs font-medium tabular-nums font-mono",
                         item.badgeVariant === "destructive"
-                          ? "bg-destructive text-destructive-foreground"
-                          : "bg-primary text-primary-foreground",
+                          ? "bg-destructive-subtle text-destructive font-semibold"
+                          : item.badgeVariant === "primary"
+                            ? "bg-primary text-primary-foreground font-semibold"
+                            : "bg-muted text-foreground",
                       )}
                     >
                       {item.badge}
@@ -111,18 +113,19 @@ export function DashboardShell({
               <Link
                 key={item.label}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-primary/10 font-semibold text-primary"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <div className="flex items-center gap-3">
                   <Icon
                     className={cn(
-                      "h-5 w-5 shrink-0",
-                      active ? "text-primary" : "text-muted-foreground",
+                      "h-[18px] w-[18px] shrink-0",
+                      active ? "text-sidebar-primary" : "text-muted-foreground",
                     )}
                   />
                   <span>{item.label}</span>
@@ -130,10 +133,12 @@ export function DashboardShell({
                 {item.badge !== undefined && (
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                      "rounded px-1.5 py-0.5 text-xs font-medium tabular-nums font-mono",
                       item.badgeVariant === "destructive"
-                        ? "bg-destructive text-destructive-foreground"
-                        : "bg-primary text-primary-foreground",
+                        ? "bg-destructive-subtle text-destructive font-semibold"
+                        : item.badgeVariant === "primary"
+                          ? "bg-primary text-primary-foreground font-semibold"
+                          : "bg-muted text-foreground",
                     )}
                   >
                     {item.badge}
@@ -146,8 +151,8 @@ export function DashboardShell({
       </aside>
 
       {/* 2. Topbar & Main Content Area */}
-      <div className="flex-1 flex flex-col lg:pl-64 min-h-screen">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md sm:px-8">
+      <div className="min-w-0 flex-1 flex flex-col lg:pl-64 min-h-screen">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card px-3 sm:px-8">
           {/* Cánh trái: Mobile drawer & Breadcrumb */}
           <div className="flex items-center gap-3 sm:gap-4">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -190,19 +195,21 @@ export function DashboardShell({
                               `Tính năng ${item.label} đang được phát triển`,
                             );
                           }}
-                          className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors cursor-pointer"
+                          className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-3">
-                            <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
+                            <Icon className="h-[18px] w-[18px] text-muted-foreground shrink-0" />
                             <span>{item.label}</span>
                           </div>
                           {item.badge !== undefined && (
                             <span
                               className={cn(
-                                "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                                "rounded px-1.5 py-0.5 text-xs font-medium tabular-nums font-mono",
                                 item.badgeVariant === "destructive"
-                                  ? "bg-destructive text-destructive-foreground"
-                                  : "bg-primary text-primary-foreground",
+                                  ? "bg-destructive-subtle text-destructive font-semibold"
+                                  : item.badgeVariant === "primary"
+                                    ? "bg-primary text-primary-foreground font-semibold"
+                                    : "bg-muted text-foreground",
                               )}
                             >
                               {item.badge}
@@ -218,17 +225,17 @@ export function DashboardShell({
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
-                          "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                          "flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors",
                           active
-                            ? "bg-primary/10 font-semibold text-primary"
-                            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                            ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
                         )}
                       >
                         <div className="flex items-center gap-3">
                           <Icon
                             className={cn(
-                              "h-5 w-5 shrink-0",
-                              active ? "text-primary" : "text-muted-foreground",
+                              "h-[18px] w-[18px] shrink-0",
+                              active ? "text-sidebar-primary" : "text-muted-foreground",
                             )}
                           />
                           <span>{item.label}</span>
@@ -236,10 +243,12 @@ export function DashboardShell({
                         {item.badge !== undefined && (
                           <span
                             className={cn(
-                              "rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
+                              "rounded px-1.5 py-0.5 text-xs font-medium tabular-nums font-mono",
                               item.badgeVariant === "destructive"
-                                ? "bg-destructive text-destructive-foreground"
-                                : "bg-primary text-primary-foreground",
+                                ? "bg-destructive-subtle text-destructive font-semibold"
+                                : item.badgeVariant === "primary"
+                                  ? "bg-primary text-primary-foreground font-semibold"
+                                  : "bg-muted text-foreground",
                             )}
                           >
                             {item.badge}
@@ -254,7 +263,7 @@ export function DashboardShell({
 
             <nav
               aria-label="Breadcrumb"
-              className="flex items-center gap-2 text-xs sm:text-sm"
+              className="hidden min-[370px]:flex items-center gap-2 text-xs sm:text-sm"
             >
               <span className="hidden font-semibold text-foreground sm:inline">{portalLabel}</span>
               <ChevronRight className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" />

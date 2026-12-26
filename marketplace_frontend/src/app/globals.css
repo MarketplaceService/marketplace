@@ -1,3 +1,5 @@
+/* Hallmark · theme: custom (locked DESIGN.md) · idea: "Xưởng Kỹ Thuật Tối Giản — xanh thông trầm trên nền phấn ngà, số liệu monospace căn cột" · vibe: "clean, practical, technical, grounded, Vietnamese craft" · posture: restrained · axes: light-chalk/grotesk-sans/deep-pine */
+/* Hallmark · pre-emit critique: P5 H5 E5 S4 R5 V5 · weakest: S, Landing cũ dùng hiệu ứng AI chung chung (mesh, glow, orbital, italic-accent); thay bằng hồ sơ dịch vụ thật, lưới bảng 8 danh mục và workbench dự toán phẳng */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -5,10 +7,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Bộ font gốc Servigo (tối đa 3 họ): Plus Jakarta Sans + Lora + JetBrains Mono */
+  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: var(--font-lora), Georgia, serif;
-  --font-display: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), "Geist Mono", "Geist Mono Fallback", monospace;
+  --font-display: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -30,6 +34,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -40,6 +45,11 @@
   --color-success-subtle: var(--success-subtle);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
 
   /* Order status */
   --color-status-pending: var(--status-pending);
@@ -49,11 +59,12 @@
   --color-status-delivered: var(--status-delivered);
   --color-status-cancelled: var(--status-cancelled);
 
+  /* Góc bo gọn theo Xưởng Kỹ Thuật: sm=4, md=6, lg=8, xl=10, 2xl=12 */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -71,141 +82,179 @@
 }
 
 :root {
-  /* ── Bảng màu chính (Brand Palette - đồng bộ trustfix-design) ── */
-  --primary: #006948; /* Xanh ngọc đậm - Nút chính, xác thực */
-  --primary-foreground: #ffffff;
+  /* ── Bảng màu Phương án B — Xưởng Kỹ Thuật Tối Giản (Light) ── */
+  --primary: #1A4D3E; /* Xanh thông trầm */
+  --primary-foreground: #F7FAF8;
 
-  --secondary: #F1F5F9; /* Slate-100 - Nền nút phụ, bề mặt nhạt */
-  --secondary-foreground: #0F172A;
+  --secondary: #EBF0EC; /* Phấn thông nhạt */
+  --secondary-foreground: #151C18;
 
-  --tertiary: #EF4444; /* Đỏ - Tag nổi bật, cảnh báo */
-  --tertiary-foreground: #ffffff;
+  --tertiary: #B3671F; /* Đồng hổ phách — chỉ dùng điểm nhấn nhỏ < 5% */
+  --tertiary-foreground: #FFFFFF;
 
-  --neutral: #64748B; /* Slate-500 - Chữ phụ, icon trung tính */
-  --neutral-foreground: #ffffff;
+  --neutral: #505D56;
+  --neutral-foreground: #F5F7F5;
 
-  /* ── Hệ nền & chữ (Surfaces & Typography - Slate) ─────────── */
-  --background: #F8FAFC;
-  --foreground: #0F172A;
-  --card: #ffffff;
-  --card-foreground: #0F172A;
-  --popover: #ffffff;
-  --popover-foreground: #0F172A;
+  /* ── Hệ nền & chữ (Chalk Neutral pha thông nhẹ) ────────────── */
+  --background: #F5F7F5;
+  --foreground: #151C18;
+  --card: #FFFFFF;
+  --card-foreground: #151C18;
+  --popover: #FFFFFF;
+  --popover-foreground: #151C18;
 
   /* ── Viền & input & muted ──────────────────────────────────── */
-  --muted: #F1F5F9;
-  --muted-foreground: #64748B;
-  --accent: #ECFDF5; /* Primary light - Hover item Select/Dropdown */
-  --accent-foreground: #006948;
-  --destructive: #EF4444;
-  --destructive-foreground: #ffffff;
-  --border: #E2E8F0;
-  --input: #E2E8F0;
-  --ring: #006948;
-  --radius: 0.75rem;
+  --muted: #EBF0EC;
+  --muted-foreground: #505D56;
+  --accent: #E3ECE8;
+  --accent-foreground: #1A4D3E;
+  --destructive: #A12626;
+  --destructive-foreground: #FFFFFF;
+  --destructive-subtle: #F8E2E2;
+  --border: #D4DDD7;
+  --input: #C5D0C9;
+  --ring: #1A4D3E;
+  --radius: 0.5rem;
 
-  /* ── Semantic status colors ────────────────────────────────── */
-  /* Dùng #006948 để text-success trên nền #ECFDF5 / trắng đạt chuẩn tương phản WCAG AA */
-  --success: #006948;
-  --success-foreground: #ffffff;
-  --success-subtle: #ECFDF5;
+  /* ── Semantic status colors (WCAG AA >= 4.5:1) ─────────────── */
+  --success: #1A4D3E;
+  --success-foreground: #F7FAF8;
+  --success-subtle: #E3ECE8;
 
-  --warning: #F59E0B;
-  --warning-foreground: #0F172A;
+  --warning: #8B4E0E;
+  --warning-foreground: #FFFFFF;
+  --warning-subtle: #F6EAD8;
+
+  --info: #1D5570;
+  --info-subtle: #E1EDF3;
+
+  --band: #172721;
+  --band-foreground: #F5F7F5;
 
   /* Order status badges */
-  --status-pending: #F59E0B;
-  --status-confirmed: #0D9488;
-  --status-processing: #0284c7;
+  --status-pending: #8B4E0E;
+  --status-confirmed: #1A4D3E;
+  --status-processing: #1D5570;
   --status-shipping: var(--primary);
-  --status-delivered: #10B981;
+  --status-delivered: #1A4D3E;
   --status-cancelled: var(--destructive);
 
-  /* Chart & Radar & Sidebar */
-  --chart-1: #006948; /* Primary */
-  --chart-2: #0D9488;
-  --chart-3: #EF4444;
-  --chart-4: #34d399;
-  --chart-5: #10B981;
-  --sidebar: #F8FAFC;
-  --sidebar-foreground: #0F172A;
-  --sidebar-primary: #006948;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ECFDF5;
-  --sidebar-accent-foreground: #006948;
-  --sidebar-border: #E2E8F0;
-  --sidebar-ring: #006948;
+  /* Chart & Sidebar */
+  --chart-1: #1A4D3E;
+  --chart-2: #1D5570;
+  --chart-3: #A12626;
+  --chart-4: #B3671F;
+  --chart-5: #3E7B67;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #151C18;
+  --sidebar-primary: #1A4D3E;
+  --sidebar-primary-foreground: #F7FAF8;
+  --sidebar-accent: #E3ECE8;
+  --sidebar-accent-foreground: #1A4D3E;
+  --sidebar-border: #D4DDD7;
+  --sidebar-ring: #1A4D3E;
 }
 
 .dark {
-  /* ── Bảng màu chính (Brand Palette - Dark Mode) ────────────── */
-  --primary: #10B981;
-  --primary-foreground: #022C22;
+  /* ── Bảng màu Phương án B — Xưởng Kỹ Thuật Tối Giản (Dark) ─── */
+  --primary: #52AD89;
+  --primary-foreground: #0C1813;
 
-  --secondary: #1E293B;
-  --secondary-foreground: #F8FAFC;
+  --secondary: #202B27;
+  --secondary-foreground: #EDF2EF;
 
-  --tertiary: #EF4444;
-  --tertiary-foreground: #ffffff;
+  --tertiary: #EAA048;
+  --tertiary-foreground: #191208;
 
-  --neutral: #94A3B8;
-  --neutral-foreground: #0F172A;
+  --neutral: #93A29B;
+  --neutral-foreground: #111614;
 
-  /* ── Hệ nền & chữ (Surfaces & Typography - Dark Slate) ─────── */
-  --background: #0F172A;
-  --foreground: #F8FAFC;
-  --card: #1E293B;
-  --card-foreground: #F8FAFC;
-  --popover: #1E293B;
-  --popover-foreground: #F8FAFC;
+  /* ── Hệ nền & chữ (Tối pha thông, nâng bậc bề mặt) ────────── */
+  --background: #111614;
+  --foreground: #EDF2EF;
+  --card: #18201D;
+  --card-foreground: #EDF2EF;
+  --popover: #18201D;
+  --popover-foreground: #EDF2EF;
 
   /* ── Viền & input & muted ──────────────────────────────────── */
-  --muted: #1E293B;
-  --muted-foreground: #94A3B8;
-  --accent: #064E3B;
-  --accent-foreground: #ECFDF5;
-  --destructive: #EF4444;
-  --destructive-foreground: #ffffff;
-  --border: #334155;
-  --input: #334155;
-  --ring: #10B981;
+  --muted: #202B27;
+  --muted-foreground: #93A29B;
+  --accent: #1B332A;
+  --accent-foreground: #EDF2EF;
+  --destructive: #F09999;
+  --destructive-foreground: #361C1C;
+  --destructive-subtle: #361C1C;
+  --border: #2B3833;
+  --input: #3A4A44;
+  --ring: #52AD89;
 
-  --success: #34D399;
-  --success-foreground: #022C22;
-  --success-subtle: #064E3B;
+  --success: #52AD89;
+  --success-foreground: #0C1813;
+  --success-subtle: #1B332A;
 
-  --warning: #FBBF24;
-  --warning-foreground: #0F172A;
+  --warning: #F2BA68;
+  --warning-foreground: #191208;
+  --warning-subtle: #302412;
 
-  --status-pending: #FBBF24;
-  --status-confirmed: #14B8A6;
-  --status-processing: #38BDF8;
+  --info: #85C3DE;
+  --info-subtle: #142A34;
+
+  --band: #1A2F27;
+  --band-foreground: #EDF2EF;
+
+  --status-pending: #F2BA68;
+  --status-confirmed: #52AD89;
+  --status-processing: #85C3DE;
   --status-shipping: var(--primary);
   --status-delivered: var(--success);
   --status-cancelled: var(--destructive);
 
-  --chart-1: #10B981;
-  --chart-2: #14B8A6;
-  --chart-3: #EF4444;
-  --chart-4: #6EE7B7;
-  --chart-5: #2DD4BF;
+  --chart-1: #52AD89;
+  --chart-2: #85C3DE;
+  --chart-3: #F09999;
+  --chart-4: #EAA048;
+  --chart-5: #6AC09E;
 
-  --sidebar: #0F172A;
-  --sidebar-foreground: #F8FAFC;
-  --sidebar-primary: #10B981;
-  --sidebar-primary-foreground: #022C22;
-  --sidebar-accent: #064E3B;
-  --sidebar-accent-foreground: #ECFDF5;
-  --sidebar-border: #334155;
-  --sidebar-ring: #10B981;
+  --sidebar: #18201D;
+  --sidebar-foreground: #EDF2EF;
+  --sidebar-primary: #52AD89;
+  --sidebar-primary-foreground: #0C1813;
+  --sidebar-accent: #1B332A;
+  --sidebar-accent-foreground: #EDF2EF;
+  --sidebar-border: #2B3833;
+  --sidebar-ring: #52AD89;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     @apply bg-background text-foreground font-sans;
+    caret-color: var(--primary);
+    scrollbar-color: var(--input) var(--background);
+  }
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    transition: none;
   }
 }
 
@@ -291,135 +340,7 @@
     @apply flex justify-between text-success;
   }
 
-  /* ── Header ─────────────────────────────────────────────────── */
-
-  .header-nav-link {
-    @apply relative shrink-0 cursor-pointer py-1.5 text-[15px] transition-colors duration-150 ease-out;
-  }
-  .header-nav-link-active {
-    @apply font-bold text-primary;
-  }
-  .header-nav-link-inactive {
-    @apply font-semibold text-foreground/80 hover:text-primary;
-  }
-  .header-nav-underline {
-    @apply absolute bottom-0 left-0 h-[2px] w-full origin-left rounded-full bg-primary transition-transform duration-200 ease-out;
-  }
-  .header-icon-btn {
-    @apply relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border bg-secondary/30 text-foreground shadow-sm transition-all duration-150 ease-out hover:scale-105 hover:border-primary/50 hover:bg-primary/5 hover:text-primary active:scale-95;
-  }
-  .header-cart-active {
-    @apply border-primary bg-primary/10 text-primary;
-    box-shadow: 0 0 12px color-mix(in oklch, var(--primary) 20%, transparent);
-  }
-  .header-cart-badge {
-    @apply absolute top-2 right-2 h-2.5 w-2.5 animate-pulse rounded-full bg-primary ring-2 ring-background;
-    box-shadow: 0 0 8px color-mix(in oklch, var(--primary) 50%, transparent);
-  }
-  .header-mobile-nav-link {
-    @apply px-4 py-3 text-sm rounded-xl transition-all duration-150 ease-out cursor-pointer font-semibold text-foreground/80 hover:bg-primary/5 hover:text-primary;
-  }
-  .header-mobile-nav-link-active {
-    @apply font-bold text-primary bg-primary/5;
-  }
-
-  /* ── Product description from CMS ───────────────────────────── */
-
-  .product-description-html {
-    @apply max-w-none text-muted-foreground;
-  }
-  .product-description-html :where(h1, h2, h3, h4, h5, h6) {
-    @apply font-semibold text-foreground;
-  }
-  .product-description-html :where(h1) {
-    @apply text-2xl mt-6 mb-3 first:mt-0;
-  }
-  .product-description-html :where(h2) {
-    @apply text-xl mt-5 mb-2;
-  }
-  .product-description-html :where(h3, h4, h5, h6) {
-    @apply text-base mt-4 mb-2;
-  }
-  .product-description-html :where(p) {
-    @apply leading-relaxed my-3 first:mt-0;
-  }
-  .product-description-html :where(ul) {
-    @apply list-disc pl-6 my-3;
-  }
-  .product-description-html :where(ol) {
-    @apply list-decimal pl-6 my-3;
-  }
-  .product-description-html :where(a) {
-    @apply text-primary underline underline-offset-2;
-  }
-  .product-description-html :where(img, video, table, pre) {
-    @apply max-w-full;
-  }
-  .product-description-html :where(table) {
-    @apply block w-full overflow-x-auto;
-  }
-  .product-description-html :where(p, li) {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-  .product-description-html :where(iframe) {
-    @apply max-w-full rounded-md border-0 my-4 block mx-auto bg-muted;
-    aspect-ratio: 16 / 9;
-    height: auto;
-    min-height: 12rem;
-  }
-
-  /* ── Landing v2 (Scoped tokens, animations & interactive styles) ── */
-  .landing-v2 {
-    --primary: #006948;
-    --primary-foreground: #ffffff;
-    --background: #f8fafc;
-    --foreground: #0f172a;
-    --card: #ffffff;
-    --card-foreground: #0f172a;
-    --muted: #f1f5f9;
-    --muted-foreground: #64748b;
-    --border: #e2e8f0;
-    --input: #e2e8f0;
-    --ring: #006948;
-    --success: #10b981;
-    --warning: #f59e0b;
-    font-family: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
-    scroll-behavior: smooth;
-  }
-
-  .landing-v2 h2,
-  .landing-v2 h3,
-  .landing-v2 .font-headline-section,
-  .landing-v2 .font-headline-card {
-    font-family: var(--font-lora), Georgia, serif;
-  }
-
-  .landing-v2 .font-sans-ui {
-    font-family: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
-  }
-
-  .landing-v2 .font-mono {
-    font-family: var(--font-jetbrains-mono), monospace;
-  }
-
-  .landing-v2.mesh-gradient-bg {
-    background:
-      radial-gradient(circle at 15% 15%, rgba(0, 105, 72, 0.08) 0%, transparent 45%),
-      radial-gradient(circle at 85% 25%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
-      radial-gradient(circle at 50% 85%, rgba(217, 119, 6, 0.04) 0%, transparent 50%),
-      #f8fafc;
-  }
-
-  .shadow-glow {
-    box-shadow: 0 0 25px -5px rgba(0, 105, 72, 0.25);
-  }
-
-  .hover\:shadow-card-hover:hover {
-    box-shadow:
-      0 20px 30px -10px rgba(0, 105, 72, 0.12),
-      0 10px 15px -5px rgba(15, 23, 42, 0.04);
-  }
+  /* ── Before/After Slider (dùng chung Booking, Admin, Landing) ─ */
 
   .before-after-container {
     position: relative;
@@ -432,9 +353,9 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 4px;
-    background: #ffffff;
-    box-shadow: 0 0 12px rgba(0, 0, 0, 0.35);
+    width: 2px;
+    background: var(--card);
+    box-shadow: 0 0 8px rgba(21, 28, 24, 0.3);
     cursor: ew-resize;
     z-index: 30;
     transform: translateX(-50%);
@@ -448,14 +369,16 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #006948;
-    color: #ffffff;
+    background: var(--primary);
+    color: var(--primary-foreground);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 14px rgba(0, 105, 72, 0.45);
-    border: 2px solid #ffffff;
+    box-shadow: 0 4px 14px rgba(26, 77, 62, 0.38);
+    border: 2px solid var(--card);
   }
+
+  /* ── FAQ Accordion ──────────────────────────────────────────── */
 
   .faq-body {
     display: grid;
@@ -479,15 +402,67 @@
     transform: rotate(180deg);
   }
 
+  /* ── Landing v2 (Bố cục & animation gốc, tông màu Phương án B) ── */
+  .landing-v2 {
+    --primary: #1A4D3E;
+    --primary-foreground: #F7FAF8;
+    --background: #F5F7F5;
+    --foreground: #151C18;
+    --card: #FFFFFF;
+    --card-foreground: #151C18;
+    --muted: #EBF0EC;
+    --muted-foreground: #505D56;
+    --border: #D4DDD7;
+    --input: #C5D0C9;
+    --ring: #1A4D3E;
+    --success: #1A4D3E;
+    --warning: #B3671F;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .landing-v2 h2,
+  .landing-v2 h3,
+  .landing-v2 .font-headline-section,
+  .landing-v2 .font-headline-card {
+    font-family: var(--font-serif);
+  }
+
+  .landing-v2 .font-sans-ui {
+    font-family: var(--font-sans);
+  }
+
+  .landing-v2 .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .landing-v2.mesh-gradient-bg {
+    background:
+      radial-gradient(circle at 15% 15%, rgba(26, 77, 62, 0.08) 0%, transparent 45%),
+      radial-gradient(circle at 85% 25%, rgba(45, 110, 89, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 50% 85%, rgba(179, 103, 31, 0.04) 0%, transparent 50%),
+      #F5F7F5;
+  }
+
+  .shadow-glow {
+    box-shadow: 0 0 25px -5px rgba(26, 77, 62, 0.25);
+  }
+
+  .hover\:shadow-card-hover:hover {
+    box-shadow:
+      0 20px 30px -10px rgba(26, 77, 62, 0.12),
+      0 10px 15px -5px rgba(21, 28, 24, 0.05);
+  }
+
   .nav-pill-link.is-active {
-    background-color: #ffffff;
-    color: #006948;
+    background-color: var(--card);
+    color: var(--primary);
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 3px rgba(21, 28, 24, 0.08);
   }
 
   .hero-dot-matrix {
-    background-image: radial-gradient(rgba(0, 105, 72, 0.16) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(26, 77, 62, 0.16) 1px, transparent 1px);
     background-size: 24px 24px;
     -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000000 30%, transparent 100%);
     mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000000 30%, transparent 100%);
@@ -520,7 +495,7 @@
   }
 }
 
-/* Đặt ngoài @layer để giữ ưu tiên transition 0.8s như main-landing-v2.html trước Tailwind v4 utilities */
+/* Đặt ngoài @layer để giữ ưu tiên transition 0.8s trước Tailwind v4 utilities */
 .card-3d-tilt {
   transform-style: preserve-3d;
   position: relative;
@@ -550,7 +525,7 @@
   border-radius: inherit;
   background: radial-gradient(
     600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(0, 105, 72, 0.07),
+    rgba(26, 77, 62, 0.07),
     transparent 40%
   );
   opacity: 0;
@@ -579,7 +554,6 @@
   transform: translateY(0) scale(1);
 }
 
-/* Sau khi reveal xong, trả hover transform/translate về 0.2s mượt */
 .reveal-elem.revealed.reveal-done:not(.card-3d-tilt) {
   transition:
     opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
@@ -625,6 +599,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .faq-body,
+  .faq-chevron {
+    transition: none !important;
+  }
   .hero-orbital-spin,
   .hero-orbital-spin-reverse,
   .animate-float {
