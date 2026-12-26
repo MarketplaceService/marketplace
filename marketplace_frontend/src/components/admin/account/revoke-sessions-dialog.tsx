@@ -50,7 +50,7 @@ export function RevokeSessionsDialog({ open, onOpenChange }: RevokeSessionsDialo
         showCloseButton={!revoke.isPending}
       >
         <DialogHeader>
-          <DialogTitle>Đăng xuất các thiết bị khác?</DialogTitle>
+          <DialogTitle className="font-serif text-lg">Đăng xuất các thiết bị khác?</DialogTitle>
           <DialogDescription>
             Mọi trình duyệt và thiết bị khác đang đăng nhập tài khoản này sẽ phải đăng nhập lại.
             Bạn vẫn đăng nhập trên thiết bị này và mật khẩu không thay đổi.

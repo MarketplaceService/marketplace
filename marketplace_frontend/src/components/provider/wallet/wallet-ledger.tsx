@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,8 +15,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  CircleCheck,
-  WalletCards,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -44,51 +43,48 @@ function WalletOverview({
     <div className="grid min-w-0 gap-5 @min-[34rem]:grid-cols-2 @min-[34rem]:gap-0">
       <div className="flex min-w-0 flex-col items-start gap-2 @min-[34rem]:pr-6">
         <div className="flex min-h-8 items-center gap-2 text-sm font-semibold">
-          <WalletCards className="size-4 text-primary" /> Số dư ví {refresh}
+          Số dư ví {refresh}
         </div>
-        <p className="text-3xl font-bold text-primary tabular-nums wrap-anywhere">
+        <p className="wrap-anywhere font-mono text-3xl font-semibold text-primary tabular-nums">
           {formatVnd(w.available)}
         </p>
         {w.held > 0 && (
           <div className="space-y-1 text-sm text-muted-foreground">
             <p>
               Đang tạm giữ{" "}
-              <strong className="font-medium text-foreground">{formatVnd(w.held)}</strong>
+              <strong className="font-mono font-medium text-foreground tabular-nums">{formatVnd(w.held)}</strong>
             </p>
-            <p>Tổng tiền {formatVnd(w.balance)}</p>
+            <p>Tổng tiền <span className="font-mono tabular-nums">{formatVnd(w.balance)}</span></p>
           </div>
         )}
         {withdraw && <div className="mt-auto pt-3">{withdraw}</div>}
       </div>
-      <div className="flex min-w-0 flex-col items-start gap-2 border-t pt-5 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-6">
+      <div className="flex min-w-0 flex-col items-start gap-2 border-t border-border pt-5 @min-[34rem]:border-t-0 @min-[34rem]:border-l @min-[34rem]:pt-0 @min-[34rem]:pl-6">
         <p className="flex min-h-8 items-center gap-2 text-sm font-semibold">
-          <CircleDollarSign className="size-4 text-primary" /> Nợ hoa hồng
+          Nợ hoa hồng
         </p>
-        <p className="text-3xl font-bold tabular-nums">{formatVnd(w.debt)}</p>
+        <p className="wrap-anywhere font-mono text-3xl font-semibold text-foreground tabular-nums">{formatVnd(w.debt)}</p>
         <progress
           aria-label="Hạn mức đã sử dụng"
           value={used}
           max={w.limit}
           aria-valuetext={`Đã dùng ${formatVnd(used)} trên ${formatVnd(w.limit)}`}
-          className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted accent-primary [&::-webkit-progress-bar]:bg-muted dark:[&::-webkit-progress-bar]:bg-slate-600 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+          className="mt-1 h-2 w-full overflow-hidden rounded-md bg-muted accent-primary [&::-webkit-progress-bar]:bg-muted dark:[&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-md [&::-webkit-progress-value]:bg-primary"
         />
         <div className="flex w-full flex-wrap justify-between gap-x-2 gap-y-1 text-sm">
-          <span className={w.remaining === 0 ? "font-semibold text-destructive" : "font-medium"}>
+          <span className={cn("font-mono tabular-nums", w.remaining === 0 ? "font-semibold text-destructive" : "font-medium")}>
             Còn {formatVnd(w.remaining)} hạn mức
           </span>
-          <span className="text-muted-foreground">Tối đa {formatVnd(w.limit)}</span>
+          <span className="font-mono text-muted-foreground tabular-nums">Tối đa {formatVnd(w.limit)}</span>
         </div>
         {w.reserved > 0 && (
           <p className="text-xs text-muted-foreground">
-            Đang tạm giữ {formatVnd(w.reserved)} hạn mức
+            Đang tạm giữ <span className="font-mono tabular-nums">{formatVnd(w.reserved)}</span> hạn mức
           </p>
         )}
         {repay && <div className="mt-auto pt-3">{repay}</div>}
         {!w.debt && !w.reserved && (
-          <p className="flex items-center gap-1.5 text-sm text-success">
-            <CircleCheck className="size-4" />
-            Không có khoản nợ nào
-          </p>
+          <StatusLabel tone="success" className="text-sm">Không có nợ</StatusLabel>
         )}
       </div>
     </div>
@@ -169,16 +165,20 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
         }
       />
       {pending && (
-        <div className="rounded-xl bg-muted p-4 text-sm space-y-3">
-          <p>
-            Chờ trả nợ <strong>{formatVnd(pending.amount)}</strong> · Hết hạn{" "}
-            {formatVnDateTime(pending.expiresAt)}
+        <div className="space-y-3 rounded-md bg-muted/60 p-4 text-sm">
+          <p className="flex flex-wrap items-center gap-x-2">
+            <span>
+              Chờ trả nợ <strong className="font-mono tabular-nums">{formatVnd(pending.amount)}</strong>
+            </span>
+            <span>
+              — Hết hạn <span className="font-mono tabular-nums">{formatVnDateTime(pending.expiresAt)}</span>
+            </span>
           </p>
           <div className="flex flex-wrap gap-2">
             {pending.mode === "DEMO" && wallet.mode === "DEMO" ? (
               <>
                 <Button
-                  className="h-auto min-h-10 whitespace-normal py-2"
+                  className="h-auto min-h-10 whitespace-normal rounded-md py-2"
                   disabled={isPending || pending.amount > wallet.debt}
                   onClick={() => mutate({ action: "demo", id: pending.id, outcome: "success" })}
                 >
@@ -186,6 +186,7 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
                 </Button>
                 <Button
                   variant="outline"
+                  className="rounded-md"
                   disabled={isPending}
                   onClick={() => mutate({ action: "demo", id: pending.id, outcome: "cancel" })}
                 >
@@ -195,13 +196,14 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
             ) : (
               pending.checkoutUrl &&
               pending.amount <= wallet.debt && (
-                <Button disabled={isPending} onClick={() => redirectToPayos(pending.checkoutUrl)}>
+                <Button className="rounded-md" disabled={isPending} onClick={() => redirectToPayos(pending.checkoutUrl)}>
                   Mở PayOS
                 </Button>
               )
             )}
             <Button
               variant="outline"
+              className="rounded-md"
               disabled={isPending}
               onClick={() => mutate({ action: "sync", id: pending.id })}
             >
@@ -219,7 +221,9 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
         }}
       >
         <DialogContent>
-          <DialogTitle>{withdrawing ? "Rút tiền mô phỏng" : "Trả nợ hoa hồng"}</DialogTitle>
+          <DialogTitle className="font-serif text-lg font-semibold">
+            {withdrawing ? "Rút tiền mô phỏng" : "Trả nợ hoa hồng"}
+          </DialogTitle>
           <DialogDescription>
             {withdrawing
               ? "Trừ ngay số tiền trong ví sau khi xác nhận. Không chuyển tiền thật."
@@ -245,21 +249,22 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
                 disabled={isPending}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Nhập số tiền"
+                className="rounded-md font-mono tabular-nums"
               />
             </label>
             <div className="flex items-center justify-between text-sm">
-              <span>Tối đa {formatVnd(max)}</span>
+              <span>Tối đa <span className="font-mono tabular-nums">{formatVnd(max)}</span></span>
               <Button type="button" variant="link" onClick={() => setInput(String(max))}>
                 Toàn bộ
               </Button>
             </div>
             <Button
               type="submit"
-              className="w-full"
+              className="w-full rounded-md"
               size="lg"
               disabled={isPending || !Number.isSafeInteger(amount) || amount <= 0 || amount > max}
             >
-              {withdrawing ? "Xác nhận rút" : "Tiếp tục trả nợ"} {amount > 0 && formatVnd(amount)}
+              {withdrawing ? "Xác nhận rút" : "Tiếp tục trả nợ"} {amount > 0 && <span className="font-mono tabular-nums">{formatVnd(amount)}</span>}
             </Button>
           </form>
         </DialogContent>
@@ -289,9 +294,9 @@ function HistoryPagination({
       ? Array.from({ length: last }, (_, i) => i + 1)
       : [...new Set([1, center - 1, center, center + 1, last])];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
       <span className="text-xs text-muted-foreground" aria-live="polite">
-        Hiển thị {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total} giao dịch
+        Hiển thị <span className="font-mono tabular-nums">{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}</span> giao dịch
       </span>
       <nav
         aria-label="Phân trang lịch sử giao dịch"
@@ -370,11 +375,11 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
         ? 10000
         : false,
   });
-  if (isLoading) return <div className="h-44 animate-pulse rounded-2xl bg-muted" />;
+  if (isLoading) return <div className="h-44 animate-pulse rounded-[10px] bg-muted" />;
   if (!w)
     return (
-      <Button variant="outline" onClick={() => void refetch()}>
-        Chưa tải được ví · Thử lại
+      <Button variant="outline" className="rounded-md" onClick={() => void refetch()}>
+        Chưa tải được ví — Thử lại
       </Button>
     );
   const refresh = (
@@ -392,12 +397,12 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
     </Button>
   );
   const history = (
-    <section className="@container min-w-0 rounded-2xl border bg-card p-4 shadow-xs sm:p-6">
+    <section className="@container min-w-0 rounded-[10px] border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Lịch sử giao dịch</h2>
+        <h2 className="font-serif text-base font-semibold text-foreground">Lịch sử giao dịch</h2>
         <Button
           variant="ghost"
-          className="gap-1 text-sm text-primary"
+          className="gap-1 rounded-md text-sm text-primary"
           aria-expanded={expanded}
           aria-controls="wallet-transactions"
           onClick={() => setExpanded(!expanded)}
@@ -416,11 +421,11 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
       <div id="wallet-transactions" hidden={!expanded} aria-busy={isFetching}>
         <div className="mt-4 mb-2 grid gap-2 @min-[24rem]:grid-cols-2 @min-[36rem]:grid-cols-[minmax(0,1fr)_12rem_13rem]">
           <label className="relative @min-[24rem]:col-span-2 @min-[36rem]:col-span-1">
-            <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+            <Search className="absolute top-3 left-3 size-4 text-muted-foreground" />
             <Input
               aria-label="Mã đơn"
               maxLength={60}
-              className="h-10 pl-9"
+              className="h-10 rounded-md pl-9 font-mono"
               placeholder="Tìm mã đơn"
               value={filters.bookingCode}
               onChange={(e) => update({ ...filters, page: 1, bookingCode: e.target.value })}
@@ -432,7 +437,7 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
           />
           <select
             aria-label="Loại giao dịch"
-            className="h-10 min-w-0 rounded-lg border border-input bg-card px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10 min-w-0 rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
             value={filters.kind}
             onChange={(e) => update({ ...filters, page: 1, kind: e.target.value })}
           >
@@ -445,7 +450,7 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
           </select>
         </div>
         <div
-          className={cn("divide-y text-sm transition-opacity", isPlaceholderData && "opacity-50")}
+          className={cn("divide-y divide-border text-sm transition-opacity", isPlaceholderData && "opacity-50")}
         >
           {!w.entries.length && (
             <div role="status" className="py-8 text-center text-muted-foreground">
@@ -460,14 +465,14 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
             const delta = row.after.balance - row.before.balance;
             return (
               <details key={row.id} className="group py-1">
-                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-2 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-primary/20 [&::-webkit-details-marker]:hidden">
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                      <span className="font-medium">{entryNames[row.kind]}</span>
+                      <span className="font-medium text-foreground">{entryNames[row.kind]}</span>
                       <span
                         className={cn(
-                          "ml-auto text-right font-semibold tabular-nums",
+                          "ml-auto text-right font-mono font-semibold tabular-nums",
                           delta > 0 && "text-success",
                           delta < 0 && "text-destructive",
                         )}
@@ -476,12 +481,17 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
                         {formatVnd(delta || row.amount)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground wrap-anywhere">
-                      {formatVnDateTime(row.createdAt)} {row.bookingCode && ` · ${row.bookingCode}`}{" "}
+                    <p className="mt-1 wrap-anywhere text-xs leading-relaxed text-muted-foreground">
+                      <span className="font-mono tabular-nums">{formatVnDateTime(row.createdAt)}</span>
+                      {row.bookingCode && (
+                        <>
+                          {" "}— <span className="font-mono">{row.bookingCode}</span>
+                        </>
+                      )}{" "}
                       <span className="block @min-[30rem]:inline">
-                        <span className="hidden @min-[30rem]:inline">· </span>
+                        <span className="hidden @min-[30rem]:inline">— </span>
                         {row.after.debt !== row.before.debt
-                          ? `Nợ ${formatVnd(row.before.debt)} → ${formatVnd(row.after.debt)}`
+                          ? <span className="font-mono tabular-nums">Nợ {formatVnd(row.before.debt)} → {formatVnd(row.after.debt)}</span>
                           : delta
                             ? "Đã ghi sổ"
                             : "Không đổi số dư"}
@@ -489,20 +499,20 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
                     </p>
                   </div>
                 </summary>
-                <div className="mt-3 grid gap-2 rounded-lg bg-muted/60 p-3 text-xs @min-[32rem]:grid-cols-2">
-                  <span>Giá trị giao dịch {formatVnd(row.amount)}</span>
-                  <span>Hoa hồng COD thực thu {formatVnd(row.codCollected)}</span>
+                <div className="mt-2 grid gap-2 rounded-md bg-muted/55 p-3 font-mono text-xs tabular-nums @min-[32rem]:grid-cols-2">
+                  <span><span className="font-sans text-muted-foreground">Giá trị giao dịch</span> {formatVnd(row.amount)}</span>
+                  <span><span className="font-sans text-muted-foreground">Hoa hồng COD thực thu</span> {formatVnd(row.codCollected)}</span>
                   <span>
-                    Số dư {formatVnd(row.before.balance)} → {formatVnd(row.after.balance)}
+                    <span className="font-sans text-muted-foreground">Số dư</span> {formatVnd(row.before.balance)} → {formatVnd(row.after.balance)}
                   </span>
                   <span>
-                    Tạm giữ {formatVnd(row.before.held)} → {formatVnd(row.after.held)}
+                    <span className="font-sans text-muted-foreground">Tạm giữ</span> {formatVnd(row.before.held)} → {formatVnd(row.after.held)}
                   </span>
                   <span>
-                    Nợ {formatVnd(row.before.debt)} → {formatVnd(row.after.debt)}
+                    <span className="font-sans text-muted-foreground">Nợ</span> {formatVnd(row.before.debt)} → {formatVnd(row.after.debt)}
                   </span>
                   <span>
-                    Giữ hạn mức {formatVnd(row.before.reserved)} → {formatVnd(row.after.reserved)}
+                    <span className="font-sans text-muted-foreground">Giữ hạn mức</span> {formatVnd(row.before.reserved)} → {formatVnd(row.after.reserved)}
                   </span>
                 </div>
               </details>
@@ -521,7 +531,7 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
   );
   return (
     <div className="min-w-0 space-y-5">
-      <section className="@container min-w-0 space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+      <section className="@container min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
         {providerId ? (
           <WalletOverview wallet={w} refresh={refresh} />
         ) : (
@@ -530,21 +540,22 @@ export function WalletLedger({ providerId, income }: { providerId?: string; inco
         {w.requests
           .filter((r) => r.status === "review")
           .map((r) => (
-            <p key={r.id} className="text-sm wrap-anywhere text-amber-700 dark:text-amber-300">
-              Cần đối soát giao dịch {r.id} · Đã nhận {formatVnd(r.received)}, trừ nợ{" "}
-              {formatVnd(r.applied)}.
+            <p key={r.id} className="wrap-anywhere rounded-md bg-warning-subtle/60 px-3 py-2 text-sm text-warning">
+              Cần đối soát giao dịch <span className="font-mono">{r.id}</span> — Đã nhận <span className="font-mono tabular-nums">{formatVnd(r.received)}</span>, trừ nợ{" "}
+              <span className="font-mono tabular-nums">{formatVnd(r.applied)}</span>.
             </p>
           ))}
         {w.holds.length > 0 && (
-          <details className="space-y-3 rounded-xl bg-muted/60 px-4 py-3">
+          <details className="space-y-3 rounded-md bg-muted/55 px-4 py-3">
             <summary className="cursor-pointer text-sm font-medium">
-              Khoản đang giữ theo đơn ({w.holds.length})
+              Khoản đang giữ theo đơn (<span className="font-mono tabular-nums">{w.holds.length}</span>)
             </summary>
             {w.holds.map((h) => (
-              <div className="flex flex-wrap justify-between gap-1 text-sm" key={h.bookingId}>
-                <strong>{h.bookingCode}</strong>
-                <span>
-                  Ví {formatVnd(h.cash)} · Hạn mức {formatVnd(h.credit)}
+              <div className="flex flex-wrap justify-between gap-2 text-sm" key={h.bookingId}>
+                <strong className="font-mono">{h.bookingCode}</strong>
+                <span className="flex flex-wrap gap-x-2 font-mono tabular-nums">
+                  <span>Ví {formatVnd(h.cash)}</span>
+                  <span>— Hạn mức {formatVnd(h.credit)}</span>
                 </span>
               </div>
             ))}

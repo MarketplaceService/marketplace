@@ -1,6 +1,7 @@
 "use client";
 
 import { LifecycleLine } from "@/components/booking/booking-lifecycle";
+import { StatusLabel } from "@/components/ui/status-label";
 import { BookingStatusBadge } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,6 @@ import {
   ArrowLeft,
   CalendarClock,
   Camera,
-  CheckCircle2,
   Loader2,
   MapPin,
   Plus,
@@ -60,20 +60,20 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
-        <div className="h-24 animate-pulse rounded-2xl bg-muted" />
-        <div className="h-80 animate-pulse rounded-2xl bg-muted" />
+      <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="h-24 animate-pulse rounded-[10px] bg-muted" />
+        <div className="h-80 animate-pulse rounded-[10px] bg-muted" />
       </div>
     );
   }
 
   if (isError || !booking) {
     return (
-      <div className="max-w-3xl w-full mx-auto px-4 sm:px-8 py-12">
-        <div className="rounded-2xl border border-destructive/30 bg-card p-8 text-center space-y-4">
+      <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+        <div className="space-y-4 rounded-[10px] border border-destructive/30 bg-card p-8 text-center">
           <AlertCircle className="mx-auto size-10 text-destructive" />
           <div className="space-y-1">
-            <h1 className="text-lg font-bold text-foreground">
+            <h1 className="font-serif text-lg font-semibold text-foreground">
               Không tải được thông tin đơn đặt lịch
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -88,14 +88,14 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
               type="button"
               variant="outline"
               onClick={() => void refetch()}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               <RefreshCw className="size-4" />
               Thử lại
             </Button>
             <Link
               href="/provider/inspections"
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
               Về danh sách nghiệm thu
             </Link>
@@ -107,15 +107,15 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
 
   if (booking.status !== "IN_PROGRESS") {
     return (
-      <div className="max-w-3xl w-full mx-auto px-4 sm:px-8 py-12">
-        <div className="rounded-2xl border border-border bg-card p-8 text-center space-y-4 shadow-xs">
+      <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+        <div className="space-y-4 rounded-[10px] border border-border bg-card p-8 text-center">
           <AlertCircle className="mx-auto size-10 text-warning" />
           <div className="space-y-1">
             <div className="flex justify-center">
               <BookingStatusBadge status={booking.status} />
             </div>
-            <h1 className="text-lg font-bold text-foreground">
-              Đơn #{booking.bookingCode} hiện không ở trạng thái Đang thực hiện
+            <h1 className="font-serif text-lg font-semibold text-foreground">
+              Đơn <span className="font-mono">#{booking.bookingCode}</span> hiện không ở trạng thái Đang thực hiện
             </h1>
             <p className="text-sm text-muted-foreground">
               Chỉ các đơn ở trạng thái Đang thực hiện mới có thể tải ảnh và nộp biên bản nghiệm thu.
@@ -124,14 +124,14 @@ export function InspectionFormView({ bookingId }: { bookingId: string }) {
           <div className="flex flex-wrap justify-center gap-3">
             <Link
               href="/provider/bookings"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
+              className="inline-flex h-10 items-center gap-1.5 rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
             >
               <ArrowLeft className="size-4" />
               Quay lại đơn hàng
             </Link>
             <Link
               href={`/provider/bookings/${booking.id}`}
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
               Xem chi tiết đơn
             </Link>
@@ -371,12 +371,12 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       onChange={() => {
         if (!hasEditedLocally) setHasEditedLocally(true);
       }}
-      className="max-w-5xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6"
+      className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8"
     >
       {hasRemoteInspectionConflict && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-[10px] border border-warning/35 bg-warning-subtle p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5 text-sm">
             <AlertCircle className="mt-0.5 size-5 shrink-0 text-warning" />
@@ -403,23 +403,23 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         </div>
       )}
       {/* Header */}
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <Link
           href="/provider/inspections"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Quay lại danh sách nghiệm thu
         </Link>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Biên bản nghiệm thu #{booking.bookingCode}
+          <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Biên bản nghiệm thu <span className="font-mono tabular-nums">#{booking.bookingCode}</span>
           </h1>
           <BookingStatusBadge status={booking.status} />
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="rounded-[10px] border border-border bg-card p-4">
         <LifecycleLine lifecycle={booking.lifecycle} className="text-sm" />
         <p className="mt-1 text-sm text-muted-foreground">
           Nộp đủ ảnh Trước/Sau thì khách có 24 giờ để nghiệm thu. Nội dung hoặc số tiền thay đổi mới
@@ -428,20 +428,22 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </div>
 
       {/* Tóm tắt thông tin đơn & giá niêm yết */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 className="font-serif text-lg font-semibold text-foreground">
               {booking.serviceTitleSnapshot}
             </h2>
-            <p className="text-sm text-muted-foreground">
-              Khách hàng:{" "}
-              <strong className="text-foreground">
-                {booking.customer.name}
-              </strong>{" "}
-              • {booking.serviceAddressSnapshot.phone}
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span>
+                Khách hàng:{" "}
+                <strong className="text-foreground">
+                  {booking.customer.name}
+                </strong>
+              </span>
+              <span className="font-mono tabular-nums">— {booking.serviceAddressSnapshot.phone}</span>
             </p>
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <p className="flex items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
               <CalendarClock className="size-3.5 text-primary" />
               {formatVnDateTime(booking.scheduledStartAt)}
             </p>
@@ -455,17 +457,17 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             </p>
           </div>
 
-          <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-left sm:text-right space-y-1">
+          <div className="space-y-1 text-left sm:text-right">
             <p className="text-xs font-medium text-muted-foreground">
               {extraMaterialsTotal > 0
                 ? "Tổng tiền đơn sau khi cộng vật tư"
                 : "Tổng tiền đơn hàng"}
             </p>
-            <p className="text-2xl font-bold text-primary tabular-nums">
+            <p className="font-mono text-2xl font-semibold text-primary tabular-nums">
               {formatVnd(projectedTotal)}
             </p>
             {extraMaterialsTotal > 0 && (
-              <p className="text-[11px] text-muted-foreground tabular-nums">
+              <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
                 Giá gốc {formatVnd(baseBookingTotal)} + Vật tư{" "}
                 <strong className="text-foreground">
                   {formatVnd(extraMaterialsTotal)}
@@ -476,8 +478,8 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         </div>
 
         {initialPhotos.length > 0 && (
-          <div className="border-t border-border pt-4 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="space-y-2 border-t border-border pt-4">
+            <p className="text-xs font-semibold text-muted-foreground">
               Ảnh hiện trạng ban đầu khách hàng đã gửi
             </p>
             <div className="flex flex-wrap gap-3">
@@ -487,7 +489,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                   href={img.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="size-20 overflow-hidden rounded-xl border border-border bg-muted block"
+                  className="block size-20 overflow-hidden rounded-md border border-border bg-muted"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -505,7 +507,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       {/* 2 vùng upload ảnh Before / After */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <PhotoUploadSideCard
-          title="Ảnh TRƯỚC KHI SỬA (Before)"
+          title="Ảnh trước khi sửa"
           subtitle="Chụp rõ tình trạng thiết bị/vị trí hỏng trước khi thao tác"
           badgeCount={beforePhotos.length}
           photos={beforePhotos}
@@ -518,7 +520,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         />
 
         <PhotoUploadSideCard
-          title="Ảnh SAU KHI SỬA (After)"
+          title="Ảnh sau khi sửa"
           subtitle="Chụp rõ kết quả đã hoàn thiện, sạch sẽ và vận hành ổn định"
           badgeCount={afterPhotos.length}
           photos={afterPhotos}
@@ -532,10 +534,10 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </div>
 
       {/* Thông số kiểm tra kỹ thuật */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-serif text-base font-semibold text-foreground">
               Thông số kiểm tra kỹ thuật (tùy chọn)
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -551,7 +553,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                 { label: "", value: "", status: "Đạt chuẩn" },
               ])
             }
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             <Plus className="size-4" />
             Thêm thông số
@@ -559,11 +561,11 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
         </div>
 
         {technicalSpecs.length > 0 && (
-          <div className="space-y-3">
+          <div className="divide-y divide-border border-t border-border">
             {technicalSpecs.map((spec, idx) => (
               <div
                 key={idx}
-                className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-background p-3 sm:grid-cols-12 items-center"
+                className="grid grid-cols-1 items-center gap-2 py-3 sm:grid-cols-12"
               >
                 <Input
                   value={spec.label}
@@ -575,7 +577,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                     )
                   }
                   placeholder="Tên thông số (VD: Nhiệt độ cửa gió)"
-                  className="sm:col-span-5 h-11"
+                  className="h-10 rounded-md sm:col-span-5"
                 />
                 <Input
                   value={spec.value}
@@ -587,7 +589,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                     )
                   }
                   placeholder="Giá trị đo (VD: 11°C)"
-                  className="sm:col-span-3 h-11"
+                  className="h-10 rounded-md font-mono tabular-nums sm:col-span-3"
                 />
                 <Input
                   value={spec.status ?? ""}
@@ -599,9 +601,9 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                     )
                   }
                   placeholder="Đánh giá (VD: Đạt chuẩn)"
-                  className="sm:col-span-3 h-11"
+                  className="h-10 rounded-md sm:col-span-3"
                 />
-                <div className="sm:col-span-1 flex justify-end">
+                <div className="flex justify-end sm:col-span-1">
                   <Button
                     type="button"
                     variant="ghost"
@@ -612,7 +614,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                         prev.filter((_, i) => i !== idx),
                       )
                     }
-                    className="min-h-[44px] min-w-[44px] text-destructive"
+                    className="size-10 rounded-md text-destructive hover:bg-destructive-subtle"
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -624,10 +626,10 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </section>
 
       {/* Vật tư phát sinh */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-serif text-base font-semibold text-foreground">
               Vật tư phát sinh (tùy chọn)
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -643,7 +645,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                 { name: "", quantity: "1", unitPrice: "0", reason: "" },
               ])
             }
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             <Plus className="size-4" />
             Thêm vật tư
@@ -652,26 +654,26 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
 
         <div
           role="note"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+          className="flex items-start gap-2.5 rounded-md bg-warning-subtle/60 p-3 text-xs text-foreground"
         >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
           <span>
             Chỉ thực hiện khi đã thỏa thuận với khách hàng tại chỗ —{" "}
-            <strong>
+            <strong className="font-semibold">
               chi phí vật tư sẽ được cộng trực tiếp vào tổng giá trị đơn hàng
             </strong>{" "}
             khi bạn gửi biên bản nghiệm thu (dự kiến:{" "}
-            <strong className="tabular-nums">{formatVnd(projectedTotal)}</strong>).
+            <strong className="font-mono tabular-nums">{formatVnd(projectedTotal)}</strong>).
           </span>
         </div>
 
         {extraMaterials.length > 0 && (
-          <div className="overflow-hidden rounded-xl border border-border bg-background">
-            <div className="hidden sm:grid sm:grid-cols-12 gap-2 border-b border-border bg-muted/50 px-3 py-2 text-xs font-semibold text-muted-foreground">
+          <div className="overflow-hidden rounded-md border border-border bg-background">
+            <div className="hidden gap-2 border-b border-border bg-muted/50 px-3 py-2 text-xs font-semibold text-muted-foreground sm:grid sm:grid-cols-12">
               <span className="sm:col-span-3">Tên vật tư</span>
               <span className="sm:col-span-2">SL</span>
               <span className="sm:col-span-2">Đơn giá</span>
-              <span className="sm:col-span-2 text-right">Thành tiền</span>
+              <span className="text-right sm:col-span-2">Thành tiền</span>
               <span className="sm:col-span-2">Lý do</span>
               <span className="sm:col-span-1" aria-hidden="true" />
             </div>
@@ -692,7 +694,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                     key={idx}
                     className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12 sm:items-center"
                   >
-                    <div className="sm:col-span-3 space-y-1 sm:space-y-0">
+                    <div className="space-y-1 sm:col-span-3 sm:space-y-0">
                       <Label
                         htmlFor={`material-name-${idx}`}
                         className="text-xs text-muted-foreground sm:sr-only"
@@ -710,10 +712,10 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                           )
                         }
                         placeholder="Tên vật tư"
-                        className="h-11"
+                        className="h-10 rounded-md"
                       />
                     </div>
-                    <div className="sm:col-span-2 space-y-1 sm:space-y-0">
+                    <div className="space-y-1 sm:col-span-2 sm:space-y-0">
                       <Label
                         htmlFor={`material-qty-${idx}`}
                         className="text-xs text-muted-foreground sm:sr-only"
@@ -736,10 +738,10 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                           )
                         }
                         placeholder="SL"
-                        className="h-11"
+                        className="h-10 rounded-md font-mono tabular-nums"
                       />
                     </div>
-                    <div className="sm:col-span-2 space-y-1 sm:space-y-0">
+                    <div className="space-y-1 sm:col-span-2 sm:space-y-0">
                       <Label
                         htmlFor={`material-price-${idx}`}
                         className="text-xs text-muted-foreground sm:sr-only"
@@ -762,16 +764,16 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                           )
                         }
                         placeholder="Đơn giá (đ)"
-                        className="h-11"
+                        className="h-10 rounded-md font-mono tabular-nums"
                       />
                     </div>
-                    <div className="sm:col-span-2 flex items-center justify-between sm:justify-end text-sm font-semibold text-foreground tabular-nums">
-                      <span className="text-xs font-normal text-muted-foreground sm:hidden">
+                    <div className="flex items-center justify-between font-mono text-sm font-semibold text-foreground tabular-nums sm:col-span-2 sm:justify-end">
+                      <span className="font-sans text-xs font-normal text-muted-foreground sm:hidden">
                         Thành tiền
                       </span>
                       <span>{formatVnd(lineTotal)}</span>
                     </div>
-                    <div className="sm:col-span-2 space-y-1 sm:space-y-0">
+                    <div className="space-y-1 sm:col-span-2 sm:space-y-0">
                       <Label
                         htmlFor={`material-reason-${idx}`}
                         className="text-xs text-muted-foreground sm:sr-only"
@@ -791,10 +793,10 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                           )
                         }
                         placeholder="Nhập lý do"
-                        className="h-11"
+                        className="h-10 rounded-md"
                       />
                     </div>
-                    <div className="sm:col-span-1 flex justify-end">
+                    <div className="flex justify-end sm:col-span-1">
                       <Button
                         type="button"
                         variant="ghost"
@@ -805,7 +807,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
                             prev.filter((_, i) => i !== idx),
                           )
                         }
-                        className="min-h-[44px] min-w-[44px] text-destructive"
+                        className="size-10 rounded-md text-destructive hover:bg-destructive-subtle"
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -818,7 +820,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
               <span className="font-medium text-muted-foreground">
                 Tổng vật tư phát sinh
               </span>
-              <span className="font-bold text-primary tabular-nums">
+              <span className="font-mono font-semibold text-foreground tabular-nums">
                 +{formatVnd(extraMaterialsTotal)}
               </span>
             </div>
@@ -827,7 +829,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
       </section>
 
       {/* Ghi chú bàn giao & Nút gửi */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <section className="space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
         <div className="space-y-2">
           <Label htmlFor="inspection-field-note">
             Ghi chú bàn giao &amp; hướng dẫn bảo dưỡng (tùy chọn)
@@ -839,21 +841,20 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             value={fieldNote}
             onChange={(e) => setFieldNote(e.target.value)}
             placeholder="Ví dụ: Đã vệ sinh dàn lạnh/dàn nóng, thông đường thoát nước và kiểm tra chạy thử ổn định 15 phút..."
-            className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            className="w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
           />
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">
             {beforePhotos.length >= 1 && afterPhotos.length >= 1 ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                <CheckCircle2 className="size-4" />
-                Đã đủ ảnh Trước ({beforePhotos.length}) &amp; Sau ({afterPhotos.length}) để gửi nghiệm thu
-              </span>
+              <StatusLabel tone="success">
+                Đủ ảnh trước ({beforePhotos.length}) và sau ({afterPhotos.length})
+              </StatusLabel>
             ) : (
-              <span>
-                Bắt buộc tải ít nhất 1 ảnh TRƯỚC và 1 ảnh SAU khi sửa để gửi cho khách hàng.
-              </span>
+              <StatusLabel tone="attention">
+                Cần ít nhất một ảnh trước và một ảnh sau khi sửa.
+              </StatusLabel>
             )}
           </p>
 
@@ -861,7 +862,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             type="submit"
             size="lg"
             disabled={!canSubmit}
-            className="min-h-[48px] px-6 rounded-xl text-sm font-semibold"
+            className="h-11 rounded-md px-6 text-sm font-semibold"
           >
             {isSubmitting ? (
               <>
@@ -871,7 +872,7 @@ function InspectionFormEditor({ booking }: { booking: BookingDetail }) {
             ) : (
               <>
                 <Send className="size-4" />
-                Gửi biên bản nghiệm thu cho Khách hàng
+                Gửi biên bản cho khách
               </>
             )}
           </Button>
@@ -901,17 +902,17 @@ function PhotoUploadSideCard({
   onRemove: (url: string) => void;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+    <section className="space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-foreground">{title}</h2>
+          <h2 className="font-serif text-base font-semibold text-foreground">{title}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
         </div>
         <span
           className={
             badgeCount >= 1
-              ? "rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary shrink-0"
-              : "rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 shrink-0"
+              ? "shrink-0 rounded-md bg-success-subtle px-2 py-0.5 font-mono text-xs font-medium text-success tabular-nums"
+              : "shrink-0 rounded-md bg-warning-subtle px-2 py-0.5 font-mono text-xs font-medium text-warning tabular-nums"
           }
         >
           {badgeCount} ảnh
@@ -932,7 +933,7 @@ function PhotoUploadSideCard({
         variant="outline"
         disabled={isUploading || photos.length >= MAX_PHOTOS_PER_SIDE}
         onClick={() => inputRef.current?.click()}
-        className="w-full min-h-[44px] border-dashed"
+        className="h-10 w-full rounded-md border-dashed"
       >
         {isUploading ? (
           <Loader2 className="size-4 animate-spin" />
@@ -947,7 +948,7 @@ function PhotoUploadSideCard({
           {photos.map((photo, index) => (
             <div
               key={`${photo.url}-${index}`}
-              className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+              className="relative aspect-square overflow-hidden rounded-md border border-border bg-muted"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -959,7 +960,7 @@ function PhotoUploadSideCard({
                 type="button"
                 onClick={() => onRemove(photo.url)}
                 aria-label={`Xóa ảnh ${index + 1}`}
-                className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-destructive transition-colors cursor-pointer"
+                className="absolute top-1.5 right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-md bg-band/85 text-band-foreground transition-colors hover:bg-destructive"
               >
                 <Trash2 className="size-3.5" />
               </button>

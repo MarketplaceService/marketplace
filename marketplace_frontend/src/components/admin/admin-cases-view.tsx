@@ -60,12 +60,12 @@ export function AdminCasesView() {
   const items = data?.items ?? [];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
+      <div className="mb-6 space-y-1">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Xác minh đơn
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Các đơn có lời báo trái ngược, tiền chưa rõ hoặc thiếu mốc thời gian. Mọi bước tự động của
           đơn tạm dừng tới khi hồ sơ được xử lý. Khiếu nại của khách nằm ở mục{" "}
           <Link href="/admin/disputes" className="font-medium text-primary hover:underline">
@@ -87,29 +87,31 @@ export function AdminCasesView() {
               setPage(1);
             }}
             className={cn(
-              "min-h-[40px] rounded-full border px-4 text-sm font-medium transition-colors",
+              "min-h-9 cursor-pointer rounded-md border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               status === tab.value
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card text-foreground hover:bg-muted",
             )}
           >
             {tab.label}
-            {data ? ` (${data.counts[tab.count]})` : ""}
+            {data && (
+              <span className="ml-1 font-mono tabular-nums">({data.counts[tab.count]})</span>
+            )}
           </button>
         ))}
       </div>
 
       {isLoading ? (
-        <div className="h-40 animate-pulse rounded-xl bg-muted" />
+        <div className="h-40 animate-pulse rounded-[10px] bg-muted" />
       ) : isError ? (
-        <div className="space-y-3 rounded-xl border border-destructive/30 bg-card p-8 text-center">
+        <div className="space-y-3 rounded-[10px] border border-destructive/30 bg-destructive-subtle/40 p-8 text-center">
           <p className="text-sm text-destructive">Không tải được hồ sơ xác minh.</p>
           <Button type="button" variant="outline" onClick={() => void refetch()}>
             Thử lại
           </Button>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-[10px] border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
           Không có hồ sơ nào trong mục này.
         </div>
       ) : (
@@ -134,7 +136,7 @@ export function AdminCasesView() {
           >
             Trước
           </Button>
-          <span className="text-sm text-muted-foreground">
+          <span className="font-mono text-sm text-muted-foreground tabular-nums">
             Trang {page}/{data.totalPages}
           </span>
           <Button
@@ -169,7 +171,7 @@ function CaseCard({
   return (
     <li
       className={cn(
-        "space-y-3 rounded-2xl border bg-card p-5 shadow-xs",
+        "space-y-3 rounded-[10px] border bg-card p-5",
         item.overdue ? "border-destructive/40" : "border-border",
       )}
     >
@@ -177,21 +179,27 @@ function CaseCard({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={adminBookingHref(item.bookingId, "cases")}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+            className="inline-flex items-center gap-1 rounded-md font-mono text-sm font-semibold text-primary tabular-nums hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             #{item.bookingCode}
             <ExternalLink className="size-3.5" />
           </Link>
           <BookingStatusBadge status={item.bookingStatus} />
         </div>
-        <span className="font-semibold tabular-nums text-foreground">
+        <span className="font-mono font-semibold tabular-nums text-foreground">
           {formatVnd(item.totalPrice)}
         </span>
       </div>
       <p className="text-sm font-medium text-foreground">{item.reason}</p>
-      <p className="text-sm text-muted-foreground">
-        Khách {item.customerName ?? "—"} · Thợ {item.providerName ?? "—"} · Mở lúc{" "}
-        {formatVnDateTime(item.openedAt)}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+        <span>Khách {item.customerName ?? "—"}</span>
+        <span>Thợ {item.providerName ?? "—"}</span>
+        <span>
+          Mở lúc{" "}
+          <span className="font-mono text-xs tabular-nums">
+            {formatVnDateTime(item.openedAt)}
+          </span>
+        </span>
       </p>
       {item.status === "OPEN" ? (
         <>
@@ -202,7 +210,11 @@ function CaseCard({
             )}
           >
             {item.overdue ? "Quá hạn cần xử lý từ " : "Hạn xử lý: "}
-            {item.overdue ? formatVnDateTime(item.dueAt) : <DeadlineText value={item.dueAt} />}
+            {item.overdue ? (
+              <span className="font-mono tabular-nums">{formatVnDateTime(item.dueAt)}</span>
+            ) : (
+              <DeadlineText value={item.dueAt} />
+            )}
           </p>
           {!item.actions.includes("RESUME") && (
             <p className="text-sm text-muted-foreground">
@@ -214,9 +226,13 @@ function CaseCard({
               <Button
                 key={action}
                 type="button"
-                variant={action === "CANCEL" ? "destructive" : "outline"}
+                variant="outline"
                 onClick={() => onAction(action)}
-                className="min-h-[44px]"
+                className={cn(
+                  "min-h-10 rounded-md",
+                  action === "CANCEL" &&
+                    "border-destructive/40 text-destructive hover:bg-destructive-subtle hover:text-destructive",
+                )}
               >
                 {ACTIONS[action].label}
               </Button>
@@ -224,10 +240,17 @@ function CaseCard({
           </div>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {RESOLUTION_LABELS[item.resolution ?? ""] ?? "Đã xử lý"} · {item.resolvedByName ?? "—"}
-          {item.resolvedAt ? ` · ${formatVnDateTime(item.resolvedAt)}` : ""}
-          {item.resolutionNote ? ` · ${item.resolutionNote}` : ""}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">
+            {RESOLUTION_LABELS[item.resolution ?? ""] ?? "Đã xử lý"}
+          </span>
+          <span>{item.resolvedByName ?? "—"}</span>
+          {item.resolvedAt && (
+            <span className="font-mono text-xs tabular-nums">
+              {formatVnDateTime(item.resolvedAt)}
+            </span>
+          )}
+          {item.resolutionNote && <span>— {item.resolutionNote}</span>}
         </p>
       )}
     </li>
@@ -256,8 +279,8 @@ function ResolveDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {meta.label}: #{item.bookingCode}
+          <DialogTitle className="font-serif text-lg">
+            {meta.label}: <span className="font-mono tabular-nums">#{item.bookingCode}</span>
           </DialogTitle>
           <DialogDescription>{meta.body}</DialogDescription>
         </DialogHeader>
@@ -269,7 +292,7 @@ function ResolveDialog({
             maxLength={1000}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
         <DialogFooter>
@@ -278,7 +301,7 @@ function ResolveDialog({
             variant="outline"
             disabled={isPending}
             onClick={onClose}
-            className="min-h-[44px]"
+            className="min-h-10 rounded-md"
           >
             Quay lại
           </Button>
@@ -289,7 +312,7 @@ function ResolveDialog({
             onClick={() =>
               mutate({ id: item.id, action, note: note.trim() }, { onSuccess: onClose })
             }
-            className="min-h-[44px]"
+            className="min-h-10 rounded-md"
           >
             {isPending && <Loader2 className="size-4 animate-spin" />}
             {meta.label}
