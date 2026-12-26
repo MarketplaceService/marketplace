@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { ReportFormDialog } from "@/components/report/report-form-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -79,11 +80,11 @@ export function ProviderPublicView({
 
   if (isLoading) {
     return (
-      <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8">
-        <div className="h-40 animate-pulse rounded-2xl bg-muted" />
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="h-96 animate-pulse rounded-2xl bg-muted lg:col-span-5" />
-          <div className="h-96 animate-pulse rounded-2xl bg-muted lg:col-span-7" />
+      <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="h-40 animate-pulse rounded-[10px] bg-muted" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="h-96 animate-pulse rounded-[10px] bg-muted lg:col-span-5" />
+          <div className="h-96 animate-pulse rounded-[10px] bg-muted lg:col-span-7" />
         </div>
       </div>
     );
@@ -110,7 +111,7 @@ export function ProviderPublicView({
   const area = provider.serviceArea;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <nav
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"
@@ -128,74 +129,53 @@ export function ProviderPublicView({
         <span className="font-medium text-foreground">{provider.displayName}</span>
       </nav>
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-          <div className="relative shrink-0 self-start">
-            <Avatar className="size-24 border-2 border-primary/30 shadow-xs">
-              {provider.avatarUrl && (
-                <AvatarImage
-                  src={provider.avatarUrl}
-                  alt={provider.displayName}
-                />
-              )}
-              <AvatarFallback className="bg-primary/10 text-3xl font-bold text-primary">
-                {provider.displayName.charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span
-              className="absolute -right-1 -bottom-1 flex size-7 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground"
-              title="Đã đối chiếu chứng chỉ và hồ sơ lý lịch"
-            >
-              <BadgeCheck className="size-4" />
-            </span>
-          </div>
+          <Avatar className="size-20 shrink-0 self-start rounded-[10px] border border-border sm:size-24">
+            {provider.avatarUrl && (
+              <AvatarImage
+                src={provider.avatarUrl}
+                alt={provider.displayName}
+                className="rounded-[10px] object-cover"
+              />
+            )}
+            <AvatarFallback className="rounded-[10px] bg-muted text-2xl font-semibold text-foreground sm:text-3xl">
+              {provider.displayName.charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-bold text-foreground">
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {provider.displayName}
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-semibold text-success">
-                <BadgeCheck className="size-3.5" />
-                Đã xác minh hồ sơ &amp; chứng chỉ
-              </span>
-              <span
-                className={
-                  provider.isOnline
-                    ? "inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
-                    : "inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-                }
-              >
-                <span
-                  className={
-                    provider.isOnline
-                      ? "size-2 rounded-full bg-primary"
-                      : "size-2 rounded-full bg-muted-foreground"
-                  }
-                />
+              <StatusLabel tone="success">Đã xác minh hồ sơ và chứng chỉ</StatusLabel>
+              <StatusLabel tone={provider.isOnline ? "success" : "neutral"}>
                 {provider.isOnline ? "Sẵn sàng nhận việc" : "Đang tạm nghỉ"}
-              </span>
+              </StatusLabel>
             </div>
 
             <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
               {category && (
                 <li className="flex items-center gap-1.5">
-                  <Wrench className="size-4 shrink-0 text-primary" />
+                  <Wrench className="size-4 shrink-0 text-muted-foreground" />
                   <span>{category}</span>
                 </li>
               )}
               {provider.experienceYears !== null && (
                 <li className="flex items-center gap-1.5">
-                  <BadgeCheck className="size-4 shrink-0 text-primary" />
-                  <span>{provider.experienceYears} năm kinh nghiệm</span>
+                  <BadgeCheck className="size-4 shrink-0 text-muted-foreground" />
+                  <span>
+                    <span className="font-mono tabular-nums">{provider.experienceYears}</span> năm kinh nghiệm
+                  </span>
                 </li>
               )}
               {area && (
                 <li className="flex items-center gap-1.5">
-                  <MapPin className="size-4 shrink-0 text-primary" />
+                  <MapPin className="size-4 shrink-0 text-muted-foreground" />
                   <span>
                     {area.areaName ? `${area.areaName} — ` : ""}Bán kính phục vụ{" "}
-                    {formatKm(area.radiusKm)} km
+                    <span className="font-mono tabular-nums">{formatKm(area.radiusKm)}</span> km
                   </span>
                 </li>
               )}
@@ -203,16 +183,16 @@ export function ProviderPublicView({
                 <Star
                   className={
                     provider.reviewCount > 0
-                      ? "size-4 shrink-0 fill-amber-500 text-amber-500"
+                      ? "size-4 shrink-0 fill-tertiary text-tertiary"
                       : "size-4 shrink-0 text-muted-foreground"
                   }
                 />
                 {provider.reviewCount > 0 ? (
                   <span>
-                    <strong className="text-foreground">
+                    <strong className="font-mono text-foreground tabular-nums">
                       {provider.ratingAverage.toFixed(1)} / 5.0
                     </strong>{" "}
-                    <span>({provider.reviewCount} đánh giá)</span>
+                    <span>(<span className="font-mono tabular-nums">{provider.reviewCount}</span> đánh giá)</span>
                   </span>
                 ) : (
                   <span>Chưa có đánh giá</span>
@@ -221,18 +201,18 @@ export function ProviderPublicView({
             </ul>
 
             {provider.bio && (
-              <p className="text-sm leading-relaxed text-foreground/80">
+              <p className="max-w-3xl text-sm leading-relaxed text-foreground/85">
                 {provider.bio}
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button
                 type="button"
                 variant="outline"
                 disabled={isOpeningChat}
                 onClick={handleDirectChat}
-                className="min-h-[42px] gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                className="h-10 gap-2 rounded-md border-border text-foreground hover:bg-muted"
               >
                 {isOpeningChat ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -247,10 +227,10 @@ export function ProviderPublicView({
                   type="button"
                   variant="ghost"
                   onClick={handleOpenReportProvider}
-                  className="min-h-[42px] gap-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  className="h-10 gap-1.5 rounded-md text-xs font-medium text-muted-foreground hover:bg-destructive-subtle hover:text-destructive"
                 >
                   <Flag className="size-3.5" />
-                  Báo cáo nhà cung cấp
+                  Báo cáo thợ
                 </Button>
               )}
             </div>
@@ -258,25 +238,25 @@ export function ProviderPublicView({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        {/* Cột trái 5 cột: Radar uy tín 5 chiều + Danh sách đánh giá */}
-        <section className="space-y-6 lg:col-span-5">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Cột phải trên desktop, ưu tiên lên đầu trên mobile 375px: Chọn dịch vụ, giá & lịch đặt */}
+        <section className="order-1 lg:order-2 lg:col-span-7 lg:sticky lg:top-20">
+          <SlotPicker
+            providerId={provider.id}
+            serviceId={serviceId}
+            isOnline={provider.isOnline}
+            services={provider.services}
+          />
+        </section>
+
+        {/* Cột trái trên desktop: Radar uy tín 5 chiều + Danh sách đánh giá */}
+        <section className="order-2 space-y-6 lg:order-1 lg:col-span-5">
           <ProviderRadarCard radar={radar} isLoading={radarLoading} />
           <ProviderReviewsCard
             data={reviewsData}
             isLoading={reviewsLoading}
             page={reviewsPage}
             onPageChange={setReviewsPage}
-          />
-        </section>
-
-        {/* Cột phải 7 cột: Chọn dịch vụ & Khung giờ đặt lịch */}
-        <section className="lg:col-span-7">
-          <SlotPicker
-            providerId={provider.id}
-            serviceId={serviceId}
-            isOnline={provider.isOnline}
-            services={provider.services}
           />
         </section>
       </div>

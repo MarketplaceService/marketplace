@@ -6,14 +6,11 @@ import {
   HAS_WEBGL,
   watchBaseMap,
 } from "@/components/map/map-config";
+import { MapZoomButtons, RadiusControls, useMapRings } from "@/components/map/map-rings";
 import type { NearbyServiceItem } from "@/types/discovery.types";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import {
-  LocateFixed,
-  Minus,
-  Plus,
-} from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
@@ -37,15 +34,11 @@ function createUserIcon(label: string): L.DivIcon {
     className: "",
     html: `
       <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-        <div style="position:relative; display:flex; align-items:center; justify-content:center;">
-          <span style="position:absolute; width:34px; height:34px; border-radius:50%; background:rgba(5,150,105,0.25); animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;"></span>
-          <div style="width:28px; height:28px; border-radius:50%; background:#059669; color:white; border:2.5px solid white; box-shadow:0 3px 8px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-          </div>
+        <div style="width:28px; height:28px; border-radius:6px; background:#1A4D3E; color:#F7FAF8; border:2px solid #FFFFFF; box-shadow:0 1px 4px rgba(21,28,24,0.22); display:flex; align-items:center; justify-content:center;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </div>
-        <div style="margin-top:4px; padding:2px 8px; border-radius:9999px; background:rgba(15,23,42,0.92); color:white; font-size:11px; font-weight:600; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.25); display:flex; align-items:center; gap:4px; backdrop-filter:blur(4px);">
-          <span style="width:6px; height:6px; border-radius:50%; background:#10b981;"></span>
-          <span>${escapeHtml(label)}</span>
+        <div style="margin-top:4px; padding:2px 8px; border-radius:6px; background:#172721; color:#F5F7F5; font-size:11px; font-weight:600; white-space:nowrap; border:1px solid #2B3833;">
+          ${escapeHtml(label)}
         </div>
       </div>
     `,
@@ -82,8 +75,6 @@ export default function NearbyProvidersMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
-  const freeCircleRef = useRef<L.Circle | null>(null);
-  const sweepCircleRef = useRef<L.Circle | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const markerPosMapRef = useRef<Map<string, L.LatLngTuple>>(new Map());
 
@@ -156,25 +147,6 @@ export default function NearbyProvidersMap({
       zIndexOffset: 800,
     }).addTo(map);
 
-    // Vòng tròn 1: Miễn phí 3km (nét liền)
-    const freeCircle = L.circle(start, {
-      color: "#059669",
-      fillColor: "#10b981",
-      fillOpacity: 0.08,
-      weight: 2,
-      radius: 3000,
-    }).addTo(map);
-
-    // Vòng tròn 2: Quét bán kính (nét đứt)
-    const sweepCircle = L.circle(start, {
-      color: "#059669",
-      fillColor: "#059669",
-      fillOpacity: 0.03,
-      weight: 2,
-      dashArray: "6, 6",
-      radius: radiusKm * 1000,
-    }).addTo(map);
-
     // Layer chứa các Marker Nhà cung cấp
     const markersLayer = L.layerGroup().addTo(map);
 
@@ -207,8 +179,6 @@ export default function NearbyProvidersMap({
 
     mapRef.current = map;
     userMarkerRef.current = userMarker;
-    freeCircleRef.current = freeCircle;
-    sweepCircleRef.current = sweepCircle;
     markersLayerRef.current = markersLayer;
 
     return () => {
@@ -219,35 +189,24 @@ export default function NearbyProvidersMap({
       map.remove();
       mapRef.current = null;
       userMarkerRef.current = null;
-      freeCircleRef.current = null;
-      sweepCircleRef.current = null;
       markersLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const rings = useMapRings(mapRef, centerLat, centerLng, radiusKm);
+
   // Cập nhật vị trí tâm bản đồ khi tọa độ thay đổi
   useEffect(() => {
     const map = mapRef.current;
     const userMarker = userMarkerRef.current;
-    const freeCircle = freeCircleRef.current;
-    const sweepCircle = sweepCircleRef.current;
-    if (!map || !userMarker || !freeCircle || !sweepCircle) return;
+    if (!map || !userMarker) return;
     if (!Number.isFinite(centerLat) || !Number.isFinite(centerLng)) return;
 
     const pos: L.LatLngTuple = [centerLat, centerLng];
     userMarker.setLatLng(pos);
-    freeCircle.setLatLng(pos);
-    sweepCircle.setLatLng(pos);
     map.panTo(pos);
   }, [centerLat, centerLng]);
-
-  // Cập nhật bán kính quét độc lập, tránh kéo bản đồ về tâm khi user đang xem marker khác
-  useEffect(() => {
-    const sweepCircle = sweepCircleRef.current;
-    if (!sweepCircle) return;
-    sweepCircle.setRadius(radiusKm * 1000);
-  }, [radiusKm]);
 
   // Cập nhật nhãn icon vị trí khách hàng khi địa chỉ mặc định/GPS thay đổi
   useEffect(() => {
@@ -298,78 +257,58 @@ export default function NearbyProvidersMap({
       );
       const avatarContentHtml = item.provider.avatar
         ? `<img src="${escapeHtml(item.provider.avatar)}" alt="${escapeHtml(item.provider.displayName)}" style="width: 100%; height: 100%; object-fit: cover;" />`
-        : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#ecfdf5;color:#006948;font-weight:700;font-size:${isSelected ? "16px" : "14px"};">${avatarInitial}</div>`;
+        : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#E3ECE8;color:#1A4D3E;font-weight:700;font-size:${isSelected ? "15px" : "13px"};">${avatarInitial}</div>`;
 
       const pinHtml = `
         <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%); cursor:pointer;">
           <div style="
             margin-bottom: 4px;
             padding: 3px 8px;
-            border-radius: 9999px;
+            border-radius: 6px;
             font-size: 11px;
-            font-weight: 700;
+            font-weight: 600;
             white-space: nowrap;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
             display: flex;
             align-items: center;
-            gap: 5px;
-            transition: all 0.2s ease;
-            background: ${isSelected ? "#059669" : "rgba(255,255,255,0.95)"};
-            color: ${isSelected ? "#ffffff" : "#0f172a"};
-            border: 1px solid ${isSelected ? "#047857" : "#e2e8f0"};
-            transform: ${isSelected ? "scale(1.08)" : "scale(1)"};
+            gap: 6px;
+            transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+            background: ${isSelected ? "#1A4D3E" : "#FFFFFF"};
+            color: ${isSelected ? "#F7FAF8" : "#151C18"};
+            border: 1px solid ${isSelected ? "#123B2F" : "#D4DDD7"};
+            transform: ${isSelected ? "scale(1.04)" : "scale(1)"};
           ">
-            <span style="
-              width: 7px;
-              height: 7px;
-              border-radius: 50%;
-              background: ${item.provider.isOnline ? "#10b981" : "#94a3b8"};
-            "></span>
             <span>${escapeHtml(item.provider.displayName)}</span>
-            <span style="opacity: 0.65;">•</span>
+            <span style="
+              width: 1px;
+              height: 10px;
+              background: ${isSelected ? "rgba(247,250,248,0.35)" : "#D4DDD7"};
+            "></span>
             <span style="
               font-weight: 700;
+              font-variant-numeric: tabular-nums;
               color: ${
                 isSelected
-                  ? "#ffffff"
+                  ? "#F7FAF8"
                   : item.distance.isFreeShipping
-                    ? "#059669"
-                    : "#b45309"
+                    ? "#1A4D3E"
+                    : "#B3671F"
               };
             ">
-              ${item.distance.distanceKm}km
+              ${item.distance.distanceKm} km
             </span>
           </div>
 
-          <div style="position: relative;">
-              <div style="
-                width: ${isSelected ? "42px" : "36px"};
-                height: ${isSelected ? "42px" : "36px"};
-                border-radius: 50%;
-                overflow: hidden;
-                border: ${isSelected ? "3px solid #059669" : "2.5px solid #ffffff"};
-                box-shadow: 0 3px 10px rgba(0,0,0,0.25);
-                transition: all 0.2s ease;
-                background: #f1f5f9;
-              ">
-                ${avatarContentHtml}
-              </div>
-            <span style="
-              position: absolute;
-              top: -3px;
-              right: -3px;
-              width: 16px;
-              height: 16px;
-              border-radius: 50%;
-              background: #d97706;
-              color: white;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 9px;
-              font-weight: bold;
-              box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-            ">★</span>
+          <div style="
+            width: ${isSelected ? "40px" : "34px"};
+            height: ${isSelected ? "40px" : "34px"};
+            border-radius: 6px;
+            overflow: hidden;
+            border: ${isSelected ? "2px solid #1A4D3E" : "2px solid #FFFFFF"};
+            box-shadow: 0 1px 4px rgba(21,28,24,0.22);
+            transition: transform 150ms ease, border-color 150ms ease;
+            background: #EBF0EC;
+          ">
+            ${avatarContentHtml}
           </div>
         </div>
       `;
@@ -408,8 +347,8 @@ export default function NearbyProvidersMap({
 
   if (!HAS_WEBGL) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-xl border border-border bg-muted p-6 text-center text-sm text-muted-foreground">
-        Trình duyệt không hỗ trợ WebGL2 để hiển thị bản đồ vector. Tọa độ: {centerLat}, {centerLng} - Bán kính {radiusKm}km.
+      <div className="flex h-full w-full items-center justify-center rounded-[10px] border border-border bg-muted p-6 text-center text-sm text-muted-foreground">
+        Trình duyệt không hỗ trợ WebGL2 để hiển thị bản đồ vector. Tọa độ: <span className="font-mono tabular-nums">{centerLat}, {centerLng}</span> — Bán kính <span className="font-mono tabular-nums">{radiusKm}</span> km.
       </div>
     );
   }
@@ -419,50 +358,16 @@ export default function NearbyProvidersMap({
       {/* Container Leaflet map */}
       <div ref={containerRef} className="isolate h-full w-full" />
 
-      {/* Chú thích bản đồ (Góc dưới trái) */}
-      <div className="absolute bottom-6 left-6 z-20 hidden md:block">
-        <div className="bg-card/90 backdrop-blur-md border border-border rounded-xl px-3.5 py-2 shadow-sm text-xs text-muted-foreground flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 bg-emerald-600 rounded-full" />
-            <span className="text-[11px] font-medium text-foreground">
-              Vùng ≤ 3km miễn phí di chuyển
-            </span>
-          </div>
-          <div className="h-3 w-px bg-border" />
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 border-b-2 border-dashed border-emerald-600" />
-            <span className="text-[11px] font-medium text-foreground">
-              Bán kính quét ({radiusKm}km)
-            </span>
-          </div>
-        </div>
-      </div>
+      <RadiusControls {...rings} />
 
       {/* Điều khiển thu phóng & định vị (Góc dưới phải) */}
       <div className="absolute bottom-6 right-6 z-20 flex flex-col gap-2">
-        <div className="bg-card rounded-xl shadow-md border border-border flex flex-col divide-y divide-border overflow-hidden">
-          <button
-            type="button"
-            onClick={() => mapRef.current?.zoomIn()}
-            className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Phóng to"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => mapRef.current?.zoomOut()}
-            className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Thu nhỏ"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-        </div>
+        <MapZoomButtons mapRef={mapRef} />
         {onRequestMyLocation && (
           <button
             type="button"
             onClick={onRequestMyLocation}
-            className="w-9 h-9 bg-card rounded-xl shadow-md border border-border flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
             title="Vị trí của tôi"
           >
             <LocateFixed className="h-4 w-4" />

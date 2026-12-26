@@ -18,10 +18,10 @@ export function DeleteAccountSection() {
   const deleteAccount = useDeleteAccount();
 
   return (
-    <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center">
+    <div className="flex flex-col items-start justify-between gap-4 rounded-[10px] border border-destructive/25 bg-destructive-subtle/40 p-5 sm:flex-row sm:items-center sm:p-6">
       <div>
-        <h4 className="flex items-center gap-2 font-bold text-destructive">
-          <AlertTriangle className="h-5 w-5" />
+        <h4 className="flex items-center gap-2 font-serif text-base font-semibold text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
           Xóa tài khoản
         </h4>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -30,8 +30,8 @@ export function DeleteAccountSection() {
         </p>
       </div>
       <Button
-        variant="destructive"
-        className="shrink-0"
+        variant="outline"
+        className="shrink-0 rounded-md border-destructive/40 text-destructive hover:bg-destructive-subtle hover:text-destructive"
         onClick={() => setOpen(true)}
       >
         Yêu cầu xóa tài khoản
@@ -43,7 +43,7 @@ export function DeleteAccountSection() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xác nhận xóa tài khoản</DialogTitle>
+            <DialogTitle className="font-serif text-lg font-semibold">Xác nhận xóa tài khoản</DialogTitle>
             <DialogDescription>
               Tài khoản sẽ bị vô hiệu hóa và bạn sẽ được đăng xuất ngay lập tức. Bạn
               không thể đăng ký lại bằng email này.
@@ -52,12 +52,14 @@ export function DeleteAccountSection() {
           <DialogFooter>
             <Button
               variant="outline"
+              className="rounded-md"
               onClick={() => setOpen(false)}
             >
               Hủy bỏ
             </Button>
             <Button
               variant="destructive"
+              className="rounded-md"
               disabled={deleteAccount.isPending}
               onClick={() =>
                 deleteAccount.mutate(undefined, { onSettled: () => setOpen(false) })

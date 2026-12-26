@@ -65,13 +65,15 @@ export function SocialAuthButtons({
     <Field className="grid grid-cols-3 gap-4">
       <Button
         variant="outline"
+        className="min-h-11"
         type="button"
-        onClick={() => toast.info("Đăng nhập Apple sắp ra mắt!")}
+        onClick={() => toast.info("Đăng nhập Apple sắp ra mắt")}
       >
         <AppleIcon /> <span className="sr-only">Đăng nhập bằng Apple</span>
       </Button>
       <Button
         variant="outline"
+        className="min-h-11"
         type="button"
         disabled={isGoogleLoading}
         onClick={() => onGoogleSignIn()}
@@ -80,8 +82,9 @@ export function SocialAuthButtons({
       </Button>
       <Button
         variant="outline"
+        className="min-h-11"
         type="button"
-        onClick={() => toast.info("Đăng nhập Meta sắp ra mắt!")}
+        onClick={() => toast.info("Đăng nhập Meta sắp ra mắt")}
       >
         <MetaIcon /> <span className="sr-only">Đăng nhập bằng Meta</span>
       </Button>

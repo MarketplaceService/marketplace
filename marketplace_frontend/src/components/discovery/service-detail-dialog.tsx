@@ -91,27 +91,27 @@ export function ServiceDetailDialog({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-band/60 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="min-h-full flex items-center justify-center p-4">
-        <div className="relative w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border text-left space-y-5 z-10 animate-in fade-in zoom-in-95 duration-150">
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div className="relative z-10 max-h-[90dvh] w-full max-w-xl space-y-5 overflow-y-auto rounded-xl border border-border bg-card p-5 text-left sm:p-6 animate-in fade-in zoom-in-95 duration-150">
           {/* Header Modal */}
-          <div className="flex items-start justify-between pb-3 border-b border-border">
+          <div className="flex items-start justify-between border-b border-border pb-3">
             <div className="flex-1 pr-3">
               {showLoading ? (
                 <div className="space-y-2">
-                  <div className="h-4 w-24 bg-muted rounded-full animate-pulse" />
-                  <div className="h-6 w-3/4 bg-muted rounded animate-pulse" />
+                  <div className="h-4 w-24 animate-pulse rounded-md bg-muted" />
+                  <div className="h-6 w-3/4 animate-pulse rounded-md bg-muted" />
                 </div>
               ) : (
                 <>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 mb-1.5">
+                  <span className="mb-1.5 inline-block rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
                     {activeService?.category?.name || "Dịch vụ dân sinh"}
                   </span>
-                  <h3 className="font-serif text-xl font-bold text-foreground">
+                  <h3 className="font-serif text-xl font-semibold text-foreground">
                     {activeService?.title || "Chi tiết dịch vụ"}
                   </h3>
                 </>
@@ -120,38 +120,38 @@ export function ServiceDetailDialog({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition cursor-pointer"
+              className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               title="Đóng modal"
             >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
           {showLoading ? (
             <div className="space-y-4 py-2">
-              <div className="flex items-center gap-3.5 p-3 rounded-xl bg-muted/50 border border-border">
-                <div className="w-12 h-12 rounded-full bg-muted animate-pulse shrink-0" />
+              <div className="flex items-center gap-3.5 py-2">
+                <div className="h-11 w-11 shrink-0 animate-pulse rounded-md bg-muted" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-4 w-32 bg-muted rounded animate-pulse" />
-                  <div className="h-3 w-48 bg-muted rounded animate-pulse" />
+                  <div className="h-4 w-32 animate-pulse rounded-md bg-muted" />
+                  <div className="h-3 w-48 animate-pulse rounded-md bg-muted" />
                 </div>
               </div>
-              <div className="space-y-2">
-                <div className="h-3 w-28 bg-muted rounded animate-pulse" />
-                <div className="h-4 w-full bg-muted rounded animate-pulse" />
-                <div className="h-4 w-5/6 bg-muted rounded animate-pulse" />
+              <div className="space-y-2 border-t border-border pt-4">
+                <div className="h-3 w-28 animate-pulse rounded-md bg-muted" />
+                <div className="h-4 w-full animate-pulse rounded-md bg-muted" />
+                <div className="h-4 w-5/6 animate-pulse rounded-md bg-muted" />
               </div>
-              <div className="grid grid-cols-3 gap-3 h-16 bg-muted/40 rounded-xl animate-pulse" />
+              <div className="h-16 animate-pulse rounded-md bg-muted/60" />
             </div>
           ) : showError || !activeService ? (
-            <div className="py-8 text-center space-y-2">
-              <p className="text-sm text-destructive font-medium">
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-sm font-medium text-destructive">
                 Không thể tải thông tin dịch vụ. Vui lòng thử lại sau.
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-muted text-foreground text-xs font-semibold hover:bg-muted/80 transition"
+                className="cursor-pointer rounded-md border border-border bg-background px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
               >
                 Đóng
               </button>
@@ -159,33 +159,34 @@ export function ServiceDetailDialog({
           ) : (
             <>
               {/* Thông tin Nhà cung cấp phụ trách */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3 rounded-xl bg-muted/40 border border-border">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <Avatar className="size-12 shrink-0 ring-1 ring-border">
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar className="size-11 shrink-0 rounded-md border border-border">
                     <AvatarImage
                       src={activeService.provider?.avatar ?? undefined}
                       alt={activeService.provider?.displayName}
+                      className="rounded-md object-cover"
                     />
-                    <AvatarFallback className="bg-primary/10 text-primary font-bold">
+                    <AvatarFallback className="rounded-md bg-accent font-semibold text-accent-foreground">
                       {activeService.provider?.displayName?.charAt(0) || "T"}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-foreground text-sm truncate">
+                      <span className="truncate text-sm font-semibold text-foreground">
                         {activeService.provider?.displayName}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 text-xs shrink-0 ${
+                        className={`inline-flex shrink-0 items-center gap-1 text-xs ${
                           activeService.provider?.reviewCount > 0
-                            ? "text-amber-500 font-bold"
-                            : "text-muted-foreground font-medium"
+                            ? "font-mono font-semibold text-foreground tabular-nums"
+                            : "font-medium text-muted-foreground"
                         }`}
                       >
                         <Star
-                          className={`w-3.5 h-3.5 ${
+                          className={`h-3.5 w-3.5 ${
                             activeService.provider?.reviewCount > 0
-                              ? "fill-amber-500 text-amber-500"
+                              ? "fill-tertiary text-tertiary"
                               : "text-muted-foreground/70"
                           }`}
                         />
@@ -195,15 +196,20 @@ export function ServiceDetailDialog({
                             : "Chưa có đánh giá"}
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-success-subtle px-2 py-0.5 text-[11px] font-medium text-success">
+                        <ShieldCheck className="h-3 w-3" />
                         Đã xác minh
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                      {activeService.provider?.experienceYears || 0} năm kinh nghiệm
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
+                      <span>
+                        <span className="font-mono tabular-nums">{activeService.provider?.experienceYears || 0}</span> năm kinh nghiệm
+                      </span>
                       {activeService.provider?.serviceAreas?.[0]?.areaName && (
-                        <> • {activeService.provider.serviceAreas[0].areaName}</>
+                        <>
+                          <span className="h-3 w-px bg-border" aria-hidden="true" />
+                          <span className="truncate">{activeService.provider.serviceAreas[0].areaName}</span>
+                        </>
                       )}
                     </p>
                   </div>
@@ -212,83 +218,75 @@ export function ServiceDetailDialog({
                   <Link
                     href={`/providers/${activeService.provider.id}?serviceId=${activeService.id}`}
                     onClick={onClose}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-primary/30 bg-background hover:bg-primary/5 text-primary text-xs font-semibold transition shrink-0"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                   >
                     <span>Xem hồ sơ</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 )}
               </div>
 
               {/* Mô tả công việc chi tiết */}
-              <div className="space-y-1.5">
-                <h4 className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
+              <div className="space-y-1.5 border-t border-border pt-4">
+                <h4 className="text-sm font-semibold text-foreground">
                   Mô tả công việc chi tiết
                 </h4>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-line">
+                <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
                   {activeService.description ||
                     "Nhà cung cấp chưa cập nhật mô tả chi tiết cho dịch vụ này."}
                 </p>
               </div>
 
-              {/* Bảng 3 thông số: Giá cơ bản, Hình thức tính giá, Thời lượng ước tính */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-xl border border-border bg-card text-center">
+              {/* Tóm tắt 3 thông số chi phí căn cột */}
+              <div className="grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-3">
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Giá cơ bản
                   </span>
-                  <p className="font-bold text-primary text-sm">
+                  <p className="font-mono text-base font-semibold text-primary tabular-nums">
                     {formatCurrency(activeService.basePrice)}
                   </p>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Hình thức tính giá
                   </span>
-                  <p className="font-semibold text-foreground text-sm">
+                  <p className="text-sm font-semibold text-foreground">
                     {getPriceUnitLabel(activeService.priceUnit)}
                   </p>
                 </div>
-                <div className="space-y-0.5 col-span-2 sm:col-span-1">
-                  <span className="text-[11px] text-muted-foreground">
+                <div className="col-span-2 space-y-0.5 sm:col-span-1">
+                  <span className="text-xs text-muted-foreground">
                     Thời lượng ước tính
                   </span>
-                  <p className="font-semibold text-foreground text-sm flex items-center justify-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                  <p className="flex items-center gap-1 font-mono text-sm font-semibold text-foreground tabular-nums">
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>{activeService.durationMinutes} phút</span>
                   </p>
                 </div>
               </div>
 
-              {/* Banner quy chuẩn phụ phí di chuyển S18.2 */}
-              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/70 text-xs text-muted-foreground space-y-1.5">
-                <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
-                  <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Quy tắc phụ phí di chuyển minh bạch:</span>
+              {/* Quy chuẩn phụ phí di chuyển S18.2 (khối phẳng không viền card) */}
+              <div className="space-y-1.5 border-t border-border pt-4 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Info className="h-4 w-4 shrink-0 text-primary" />
+                  <span>Quy tắc phụ phí di chuyển</span>
                 </div>
-                <p className="pl-5 text-foreground/80">
-                  • Cự ly &le; 3km:{" "}
-                  <strong className="text-foreground font-semibold">
-                    Miễn phí (0đ)
-                  </strong>
-                  .
-                </p>
-                <p className="pl-5 text-foreground/80">
-                  • Cự ly &gt; 3km:{" "}
-                  <strong className="text-foreground font-semibold">
-                    +5.000đ/km
-                  </strong>{" "}
-                  cho phần cự ly vượt, cộng trực tiếp vào tổng tiền khi xác nhận
-                  đặt lịch.
-                </p>
+                <ul className="space-y-1 pl-5.5 text-foreground/85">
+                  <li className="list-disc">
+                    Cự ly ≤ <span className="font-mono tabular-nums">3</span> km: <strong className="font-semibold text-success">Miễn phí (0đ)</strong>.
+                  </li>
+                  <li className="list-disc">
+                    Cự ly &gt; <span className="font-mono tabular-nums">3</span> km: <strong className="font-mono font-semibold text-foreground tabular-nums">+5.000đ/km</strong> cho phần vượt, cộng trực tiếp khi xác nhận đặt lịch.
+                  </li>
+                </ul>
               </div>
 
               {/* Nút hành động Modal */}
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
+              <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl border border-border text-muted-foreground hover:bg-muted hover:text-foreground text-sm font-medium transition cursor-pointer"
+                  className="cursor-pointer rounded-md border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
                 >
                   Đóng
                 </button>
@@ -296,10 +294,10 @@ export function ServiceDetailDialog({
                   <Link
                     href={`/providers/${activeService.provider?.id}?serviceId=${activeService.id}`}
                     onClick={onClose}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold shadow-xs transition cursor-pointer"
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                   >
                     <span>Chọn khung giờ đặt lịch</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
                 )}
               </div>

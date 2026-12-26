@@ -230,26 +230,26 @@ function GeoMapViewInner({
   };
 
   return (
-    <main className="h-[calc(100vh-4rem)] w-full flex flex-col lg:flex-row overflow-hidden relative bg-background select-none">
+    <main className="relative flex h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden bg-background select-none lg:flex-row">
       {/* ========================================================================= */}
       {/* CỘT TRÁI: BỘ LỌC ĐA TIÊU CHÍ (S17.2) & DANH SÁCH NHÀ CUNG CẤP            */}
       {/* ========================================================================= */}
-      <aside className="w-full lg:w-[420px] h-[52%] lg:h-full order-2 lg:order-1 flex flex-col bg-card border-t lg:border-t-0 lg:border-r border-border shrink-0 z-20 shadow-sm overflow-hidden">
+      <aside className="order-2 z-20 flex h-[52%] w-full shrink-0 flex-col overflow-hidden border-t border-border bg-card lg:order-1 lg:h-full lg:w-[420px] lg:border-t-0 lg:border-r">
         {/* Khối Bộ lọc */}
-        <div className="p-4 sm:p-5 border-b border-border space-y-3.5 bg-card">
+        <div className="space-y-3 border-b border-border bg-card p-4 sm:p-5">
           <div>
-            <h1 className="font-semibold text-lg sm:text-xl text-foreground tracking-tight">
-              Nhà cung cấp gần bạn
+            <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              Thợ gần bạn
             </h1>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-              <span className="truncate max-w-[200px]" title={centerLabel}>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+              <span className="max-w-[210px] truncate" title={centerLabel}>
                 {centerLabel}
               </span>
-              <span>•</span>
+              <span className="h-3 w-px bg-border" aria-hidden="true" />
               <button
                 type="button"
                 onClick={handleRequestMyLocation}
-                className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary hover:underline"
               >
                 <LocateFixed className="h-3 w-3" />
                 <span>Cập nhật GPS</span>
@@ -259,19 +259,19 @@ function GeoMapViewInner({
 
           {/* Ô tìm kiếm từ khóa S17.2 */}
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Tìm theo tên thợ hoặc dịch vụ..."
-              className="w-full pl-9 pr-8 py-2 text-xs border border-border rounded-lg bg-muted/30 text-foreground placeholder:text-muted-foreground focus:bg-card focus:outline-none focus:border-primary transition"
+              className="w-full rounded-md border border-input bg-background py-2 pr-8 pl-9 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
             />
             {keyword && (
               <button
                 type="button"
                 onClick={() => setKeyword("")}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                className="absolute top-2.5 right-2.5 cursor-pointer text-muted-foreground hover:text-foreground"
                 title="Xóa tìm kiếm"
               >
                 <X className="h-4 w-4" />
@@ -279,12 +279,12 @@ function GeoMapViewInner({
             )}
           </div>
 
-          {/* Dropdown: Danh mục dịch vụ */}
-          <div>
+          {/* Nhóm chọn danh mục, mức giá và kinh nghiệm */}
+          <div className="space-y-2">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full text-xs border border-border rounded-lg px-3 py-2 bg-card text-foreground focus:outline-none focus:border-primary cursor-pointer"
+              className="w-full cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
             >
               <option value="">Tất cả danh mục</option>
               {categoryOptions.map((cat) => (
@@ -293,49 +293,48 @@ function GeoMapViewInner({
                 </option>
               ))}
             </select>
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={priceRange}
+                onChange={(e) =>
+                  setPriceRange(
+                    e.target.value as "all" | "under_200" | "200_500" | "over_500",
+                  )
+                }
+                className="w-full cursor-pointer rounded-md border border-input bg-background px-2.5 py-2 text-xs text-foreground transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
+              >
+                <option value="all">Mọi mức giá</option>
+                <option value="under_200">Dưới 200.000đ</option>
+                <option value="200_500">200.000đ - 500.000đ</option>
+                <option value="over_500">Trên 500.000đ</option>
+              </select>
+
+              <select
+                value={minExperienceYears}
+                onChange={(e) => setMinExperienceYears(Number(e.target.value))}
+                className="w-full cursor-pointer rounded-md border border-input bg-background px-2.5 py-2 text-xs text-foreground transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
+              >
+                <option value={0}>Mọi kinh nghiệm</option>
+                <option value={3}>≥ 3 năm KN</option>
+                <option value={5}>≥ 5 năm KN</option>
+              </select>
+            </div>
           </div>
 
-          {/* Grid 2 Select: Mức giá & Kinh nghiệm */}
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              value={priceRange}
-              onChange={(e) =>
-                setPriceRange(
-                  e.target.value as "all" | "under_200" | "200_500" | "over_500",
-                )
-              }
-              className="w-full text-xs border border-border rounded-lg px-2.5 py-1.5 bg-card text-foreground focus:outline-none focus:border-primary cursor-pointer"
-            >
-              <option value="all">Mọi mức giá</option>
-              <option value="under_200">Dưới 200.000đ</option>
-              <option value="200_500">200.000đ - 500.000đ</option>
-              <option value="over_500">Trên 500.000đ</option>
-            </select>
-
-            <select
-              value={minExperienceYears}
-              onChange={(e) => setMinExperienceYears(Number(e.target.value))}
-              className="w-full text-xs border border-border rounded-lg px-2.5 py-1.5 bg-card text-foreground focus:outline-none focus:border-primary cursor-pointer"
-            >
-              <option value={0}>Mọi kinh nghiệm</option>
-              <option value={3}>≥ 3 năm KN</option>
-              <option value={5}>≥ 5 năm KN</option>
-            </select>
-          </div>
-
-          {/* Nút sắp xếp nhanh */}
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-[11px] font-medium text-muted-foreground">
-              Sắp xếp:
+          {/* Thanh sắp xếp nhanh */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <span className="text-xs font-medium text-muted-foreground">
+              Sắp xếp
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="grid grid-cols-3 gap-1 rounded-md bg-muted p-1">
               <button
                 type="button"
                 onClick={() => setSort("distance")}
-                className={`rounded-full text-xs px-3 py-1 transition-all ${
+                className={`cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors ${
                   sort === "distance"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "bg-muted text-muted-foreground font-medium border border-border hover:border-foreground/30"
+                    ? "bg-card font-semibold text-primary border border-border"
+                    : "border border-transparent font-medium text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Gần nhất
@@ -343,10 +342,10 @@ function GeoMapViewInner({
               <button
                 type="button"
                 onClick={() => setSort("rating")}
-                className={`rounded-full text-xs px-3 py-1 transition-all ${
+                className={`cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors ${
                   sort === "rating"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "bg-muted text-muted-foreground font-medium border border-border hover:border-foreground/30"
+                    ? "bg-card font-semibold text-primary border border-border"
+                    : "border border-transparent font-medium text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Đánh giá cao
@@ -354,10 +353,10 @@ function GeoMapViewInner({
               <button
                 type="button"
                 onClick={() => setSort("price")}
-                className={`rounded-full text-xs px-3 py-1 transition-all ${
+                className={`cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors ${
                   sort === "price"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "bg-muted text-muted-foreground font-medium border border-border hover:border-foreground/30"
+                    ? "bg-card font-semibold text-primary border border-border"
+                    : "border border-transparent font-medium text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Giá thấp nhất
@@ -367,45 +366,45 @@ function GeoMapViewInner({
         </div>
 
         {/* Danh sách cuộn các Thẻ Dịch vụ */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground">
+            <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              <p className="text-xs">Đang quét tìm nhà cung cấp quanh đây...</p>
+              <p className="text-xs">Đang quét tìm thợ quanh đây...</p>
             </div>
           ) : isError ? (
-            <div className="p-6 text-center text-muted-foreground bg-muted/40 rounded-xl border border-dashed border-border mt-2">
+            <div className="mt-2 rounded-[10px] border border-dashed border-border bg-muted/40 p-6 text-center text-muted-foreground">
               <p className="text-sm font-semibold text-foreground">
                 Đã xảy ra lỗi khi tải dữ liệu
               </p>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Vui lòng thử lại sau giây lát.
               </p>
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="mt-3 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 shadow-xs inline-flex items-center gap-1.5"
+                className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Thử lại</span>
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="p-6 text-center text-muted-foreground bg-muted/30 rounded-2xl border border-dashed border-border mt-2">
-              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2 text-muted-foreground">
-                <MapPinOff className="h-6 w-6" />
+            <div className="mt-2 rounded-[10px] border border-dashed border-border bg-muted/30 p-6 text-center text-muted-foreground">
+              <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                <MapPinOff className="h-5 w-5" />
               </div>
               <p className="text-sm font-semibold text-foreground">
-                Không tìm thấy nhà cung cấp nào
+                Không tìm thấy thợ nào
               </p>
-              <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
+              <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
                 Hãy thử tăng bán kính quét trên bản đồ hoặc điều chỉnh lại các
                 tiêu chí bộ lọc.
               </p>
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 shadow-xs transition"
+                className="mt-4 cursor-pointer rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 Đặt lại bộ lọc &amp; Tăng bán kính
               </button>
@@ -422,10 +421,10 @@ function GeoMapViewInner({
                   key={item.service.id}
                   id={`provider-card-${item.service.id}`}
                   onClick={() => handleSelectService(item.service.id)}
-                  className={`group rounded-2xl p-4 cursor-pointer transition-all duration-200 border ${
+                  className={`group cursor-pointer rounded-[10px] border p-4 transition-colors ${
                     isSelected
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-md"
-                      : "bg-card border-border hover:border-primary/50 hover:shadow-xs"
+                      ? "border-primary bg-accent/35"
+                      : "border-border bg-card hover:border-primary/40"
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -434,69 +433,72 @@ function GeoMapViewInner({
                       href={providerProfileHref}
                       onClick={(e) => e.stopPropagation()}
                       title="Xem hồ sơ thợ"
-                      className="shrink-0 hover:opacity-90 transition"
+                      className="shrink-0 transition-opacity hover:opacity-90"
                     >
-                      <Avatar className="h-12 w-12 border border-border">
+                      <Avatar className="h-11 w-11 rounded-md border border-border">
                         <AvatarImage
                           src={item.provider.avatar ?? undefined}
                           alt={item.provider.displayName}
-                          className="object-cover"
+                          className="rounded-md object-cover"
                         />
-                        <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">
+                        <AvatarFallback className="rounded-md bg-muted text-sm font-semibold text-foreground">
                           {(item.provider.displayName.trim().charAt(0) || "?").toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                     </Link>
 
                     {/* Nội dung thông tin thợ & dịch vụ */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <h3 className="font-semibold text-foreground text-sm truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate text-sm font-semibold text-foreground">
                           <Link
                             href={providerProfileHref}
                             onClick={(e) => e.stopPropagation()}
-                            className="hover:text-primary hover:underline text-left truncate block max-w-full"
+                            className="block max-w-full truncate text-left hover:text-primary hover:underline"
                           >
                             {item.provider.displayName}
                           </Link>
                         </h3>
-                        <div
-                          className={`flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border shrink-0 ${
-                            item.provider.reviewCount > 0
-                              ? "text-amber-900 bg-amber-50 border-amber-200/70 font-semibold"
-                              : "text-muted-foreground bg-muted/70 border-border font-medium"
-                          }`}
-                        >
+                        <div className="flex shrink-0 items-center gap-1 text-xs font-medium">
                           <Star
-                            className={`h-3 w-3 ${
+                            className={`h-3.5 w-3.5 ${
                               item.provider.reviewCount > 0
-                                ? "fill-amber-500 text-amber-500"
-                                : "text-muted-foreground/70"
+                                ? "fill-tertiary text-tertiary"
+                                : "text-muted-foreground/60"
                             }`}
                           />
-                          <span>
+                          <span className={item.provider.reviewCount > 0 ? "font-mono tabular-nums text-foreground" : "text-muted-foreground"}>
                             {item.provider.reviewCount > 0
                               ? `${item.provider.ratingAverage.toFixed(1)} (${item.provider.reviewCount})`
-                              : "Chưa có đánh giá"}
+                              : "Mới"}
                           </span>
                         </div>
                       </div>
 
-                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {item.service.title}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2 text-xs">
-                        <span className="inline-flex items-center gap-1 text-muted-foreground font-medium">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                        <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
                           <Navigation className="h-3.5 w-3.5 text-primary" />
-                          <span>Cách {item.distance.distanceKm} km</span>
+                          <span className="font-mono tabular-nums">{item.distance.distanceKm} km</span>
                         </span>
-                        {!isFreeShipping && (
+                        <span className="h-3 w-px bg-border" aria-hidden="true" />
+                        <span className="font-mono text-muted-foreground tabular-nums">
+                          {item.service.durationMinutes} phút
+                        </span>
+                        {!isFreeShipping ? (
                           <>
-                            <span className="text-muted-foreground/60">•</span>
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-50 text-amber-800 border-amber-200">
-                              +{feeFormatted}
+                            <span className="h-3 w-px bg-border" aria-hidden="true" />
+                            <span className="font-medium text-foreground">
+                              Phí <span className="font-mono tabular-nums">{feeFormatted}</span>
                             </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="h-3 w-px bg-border" aria-hidden="true" />
+                            <span className="font-medium text-success">Miễn phí di chuyển</span>
                           </>
                         )}
                       </div>
@@ -504,36 +506,36 @@ function GeoMapViewInner({
                   </div>
 
                   {/* Phần giá & Nút đặt lịch */}
-                  <div className="mt-3.5 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <div className="min-w-0">
                       {!isFreeShipping && (
-                        <span className="text-[11px] text-muted-foreground block">
-                          Giá gốc: {formatVND(item.service.basePrice)}
+                        <span className="block text-[11px] text-muted-foreground">
+                          Giá gốc <span className="font-mono tabular-nums">{formatVND(item.service.basePrice)}</span>
                         </span>
                       )}
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">Tạm tính:</span>
-                        <span className="font-bold text-foreground text-sm">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="whitespace-nowrap text-xs text-muted-foreground">Tạm tính</span>
+                        <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
                           {formatVND(item.distance.estimatedTotal)}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setDetailServiceId(item.service.id);
                         }}
-                        className="px-2.5 py-1.5 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold transition cursor-pointer"
+                        className="cursor-pointer rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         Chi tiết
                       </button>
                       <Link
                         href={providerProfileHref}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 active:scale-95 text-primary-foreground text-xs font-semibold shadow-xs transition whitespace-nowrap"
+                        className="inline-flex items-center whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                       >
                         Đặt lịch
                       </Link>
@@ -549,29 +551,24 @@ function GeoMapViewInner({
       {/* ========================================================================= */}
       {/* CỘT PHẢI: BẢN ĐỒ VECTOR LEAFLET + MAPLIBRE & SLIDER BÁN KÍNH               */}
       {/* ========================================================================= */}
-      <section className="w-full h-[48%] lg:h-full lg:flex-1 order-1 lg:order-2 relative overflow-hidden bg-muted/10">
+      <section className="order-1 relative h-[48%] w-full overflow-hidden bg-muted/20 lg:order-2 lg:h-full lg:flex-1">
         {/* Floating Radius Control Bar (Thanh trượt bán kính nổi phía trên) */}
-        <div className="absolute top-4 left-4 right-4 sm:left-6 sm:right-6 max-w-xl mx-auto z-20 pointer-events-auto">
-          <div className="bg-card/95 backdrop-blur-md rounded-2xl shadow-md border border-border px-4 sm:px-5 py-3 flex items-center justify-between gap-3 sm:gap-4">
+        <div className="pointer-events-auto absolute top-3 right-3 left-3 z-20 mx-auto max-w-2xl sm:top-4 sm:right-6 sm:left-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-card/95 px-3.5 py-2.5 sm:flex-nowrap sm:gap-3 sm:px-4">
             {/* Chỉ báo số lượng theo bán kính */}
-            <div className="flex items-center gap-2 min-w-max">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600" />
-              </span>
-              <span className="text-xs font-semibold text-foreground">
-                {items.length} dịch vụ trong vùng
-              </span>
+            <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+              <span className="font-mono tabular-nums">{items.length}</span>
+              <span>dịch vụ trong vùng</span>
             </div>
 
-            <div className="h-6 w-px bg-border" />
+            <div className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
 
             {/* Thanh trượt bán kính 2km - 20km */}
-            <div className="flex-1 flex items-center gap-2.5">
-              <span className="text-[11px] text-muted-foreground font-medium">
+            <div className="flex min-w-[160px] flex-1 items-center gap-2">
+              <span className="font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
                 2km
               </span>
-              <div className="flex-1 relative flex items-center">
+              <div className="relative flex flex-1 items-center">
                 <input
                   type="range"
                   min={2}
@@ -579,17 +576,20 @@ function GeoMapViewInner({
                   step={1}
                   value={radius}
                   onChange={(e) => setRadius(Number(e.target.value))}
-                  className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                  aria-label="Bán kính tìm thợ theo km"
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-md bg-muted accent-primary"
                 />
               </div>
-              <div className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded-md px-2 py-0.5 min-w-[54px] text-center">
+              <div className="min-w-[54px] rounded-md border border-primary/25 bg-accent px-2 py-0.5 text-center font-mono text-xs font-semibold text-accent-foreground tabular-nums">
                 {radius} km
               </div>
             </div>
 
             {/* Công thức tính phí di chuyển S18.2 */}
-            <div className="hidden md:flex items-center text-[11px] text-muted-foreground bg-muted/50 rounded-full px-2.5 py-1 whitespace-nowrap font-medium border border-border">
-              <span>≤ 3km: 0đ • Sau 3km: +5.000đ/km</span>
+            <div className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-muted/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground md:flex">
+              <span>≤ <span className="font-mono tabular-nums">3</span>km: <span className="font-mono tabular-nums">0đ</span></span>
+              <span className="h-3 w-px bg-border" aria-hidden="true" />
+              <span>Sau <span className="font-mono tabular-nums">3</span>km: +<span className="font-mono tabular-nums">5.000đ</span>/km</span>
             </div>
           </div>
         </div>

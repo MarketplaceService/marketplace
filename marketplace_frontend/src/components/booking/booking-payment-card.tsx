@@ -21,28 +21,16 @@ import {
   isCashUnconfirmed,
 } from "@/lib/payment";
 import { FREE_TRAVEL_KM, formatVnd } from "@/lib/travel-fee";
-import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type {
   BookingDetail,
   BookingPaymentSummary,
   PaymentMode,
 } from "@/types/booking.types";
-import {
-  AlertTriangle,
-  Banknote,
-  CheckCircle2,
-  ChevronDown,
-  CreditCard,
-  FlaskConical,
-  Loader2,
-  ReceiptText,
-  ShieldCheck,
-  Undo2,
-} from "lucide-react";
+import { ChevronDown, CreditCard, Loader2 } from "lucide-react";
 
-const NOTE_BOX = "rounded-xl border p-3 text-xs leading-relaxed";
-const INFO_BOX = "space-y-3 rounded-xl border border-border bg-muted/40 p-3";
+const NOTE_BOX = "space-y-1 border-t border-border pt-3 text-sm leading-relaxed wrap-anywhere";
+const INFO_BOX = "space-y-3 border-t border-border pt-3";
 
 const MANUAL_REVIEW_TEXT: Record<string, string> = {
   paid_after_booking_closed: "sau khi đơn đã đóng",
@@ -52,32 +40,21 @@ const MANUAL_REVIEW_TEXT: Record<string, string> = {
 
 export function PaymentModeBadge({ mode }: { mode: PaymentMode }) {
   if (mode !== "DEMO") return null;
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/70 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:border-violet-700/60 dark:bg-violet-950/40 dark:text-violet-300">
-      <FlaskConical className="size-3" />
-      Mô phỏng
-    </span>
-  );
+  return <span className="text-xs font-medium text-muted-foreground">Mô phỏng</span>;
 }
 
 function PaidNote({ payment }: { payment: BookingPaymentSummary }) {
   const isDemo = payment.mode === "DEMO";
   return (
-    <div
-      className={cn(
-        NOTE_BOX,
-        "space-y-1 border-emerald-300/70 bg-emerald-50 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200",
-      )}
-    >
+    <div className={NOTE_BOX}>
       <p className="flex items-center gap-1.5 text-sm font-semibold">
-        <CheckCircle2 className="size-4" />
         {isDemo ? "Đã thanh toán (mô phỏng)" : "Đã thanh toán"}
         {payment.paidAt ? ` lúc ${formatVnDateTime(payment.paidAt)}` : ""}
       </p>
       {payment.transactionId && (
         <p className="font-mono break-all">Mã giao dịch: {payment.transactionId}</p>
       )}
-      {isDemo && <p>Chế độ DEMO: không có tiền thật được chuyển.</p>}
+      {isDemo && <p>Không chuyển tiền thật.</p>}
     </div>
   );
 }
@@ -85,13 +62,7 @@ function PaidNote({ payment }: { payment: BookingPaymentSummary }) {
 function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
   const reason = payment.paymentDetails?.manualReviewReason;
   return (
-    <div
-      className={cn(
-        NOTE_BOX,
-        "flex items-start gap-2 border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200",
-      )}
-    >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+    <div className={NOTE_BOX}>
       <span>
         Servigo đã nhận{" "}
         {formatVnd(
@@ -101,7 +72,7 @@ function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
         )}
         {payment.mode === "DEMO" ? " (mô phỏng)" : ""}{" "}
         {(reason && MANUAL_REVIEW_TEXT[reason]) ?? "ngoài luồng thông thường"}. Khoản này đang chờ
-        admin xử lý thủ công, đơn không được mở lại.
+        Admin xử lý thủ công, đơn không được mở lại.
       </span>
     </div>
   );
@@ -110,14 +81,8 @@ function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
 function RefundedPaymentNote({ payment }: { payment: BookingPaymentSummary }) {
   const refundNote = payment.paymentDetails?.refundNote;
   return (
-    <div
-      className={cn(
-        NOTE_BOX,
-        "space-y-1 border-sky-300/70 bg-sky-50 text-sky-900 dark:border-sky-700/60 dark:bg-sky-950/40 dark:text-sky-200",
-      )}
-    >
+    <div className={NOTE_BOX}>
       <p className="flex items-start gap-2 font-semibold">
-        <Undo2 className="mt-0.5 size-4 shrink-0" />
         <span>
           Khoản thanh toán {formatVnd(payment.amount)} đã được ghi nhận hoàn tiền
           {payment.mode === "DEMO" ? " (mô phỏng)" : " trong hệ thống"}
@@ -147,14 +112,16 @@ function PaymentHistory({ payments }: { payments: BookingPaymentSummary[] }) {
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
   return (
-    <details className="group rounded-xl border border-border">
-      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-foreground">
-        Lịch sử giao dịch ({payments.length})
+    <details className="group border-t border-border pt-2">
+      <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground">
+        <span>
+          Lịch sử giao dịch (<span className="font-mono tabular-nums">{payments.length}</span>)
+        </span>
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <ol className="divide-y divide-border border-t border-border">
+      <ol className="divide-y divide-border pt-1">
         {ordered.map((item) => (
-          <li key={item.id} className="space-y-1 px-3 py-2.5">
+          <li key={item.id} className="space-y-1 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 {getPaymentMethodLabel(item.paymentMethod, item.mode)}
@@ -162,9 +129,12 @@ function PaymentHistory({ payments }: { payments: BookingPaymentSummary[] }) {
               </span>
               <PaymentStatusBadge status={item.status} />
             </div>
-            <p className="text-xs text-muted-foreground">
-              {formatVnd(item.amount)} · tạo lúc {formatVnDateTime(item.createdAt)}
-              {item.paidAt ? ` · trả lúc ${formatVnDateTime(item.paidAt)}` : ""}
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <span className="font-mono font-medium text-foreground tabular-nums">{formatVnd(item.amount)}</span>
+              <span>— tạo lúc <span className="font-mono tabular-nums">{formatVnDateTime(item.createdAt)}</span></span>
+              {item.paidAt && (
+                <span>— trả lúc <span className="font-mono tabular-nums">{formatVnDateTime(item.paidAt)}</span></span>
+              )}
             </p>
             <PaymentNote payment={item} />
           </li>
@@ -190,20 +160,18 @@ function StartOnlinePayment({
   const isDemo = serverMode === "DEMO";
 
   return (
-    <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+    <div className="space-y-3 border-t border-border pt-3">
       <p className="text-sm text-foreground">
         Thợ đã nhận đơn. Thanh toán ngay để thợ bắt đầu làm.
       </p>
       {onlineEnabled ? (
         <>
           {isDemo ? (
-            <p className="flex items-start gap-1.5 text-xs font-medium text-violet-800 dark:text-violet-300">
-              <FlaskConical className="mt-0.5 size-3.5 shrink-0" />
+            <p className="flex items-start gap-1.5 text-xs font-medium text-muted-foreground">
               Máy chủ chạy chế độ DEMO: không sử dụng tiền thật.
             </p>
           ) : (
-            <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <p className="flex items-start gap-1.5 rounded-md bg-warning-subtle/60 px-3 py-2 text-xs font-medium text-warning">
               Giao dịch chuyển khoản thật qua PayOS: tiền được trừ khỏi tài khoản ngân hàng của bạn.
             </p>
           )}
@@ -213,12 +181,10 @@ function StartOnlinePayment({
               size="sm"
               disabled={isPending}
               onClick={() => pay({ bookingId, method: "payos", redirect: false })}
-              className="min-h-[40px]"
+              className="h-10 rounded-md"
             >
               {isPending && variables?.method === "payos" ? (
                 <Loader2 className="size-4 animate-spin" />
-              ) : isDemo ? (
-                <FlaskConical className="size-4" />
               ) : (
                 <CreditCard className="size-4" />
               )}
@@ -494,28 +460,14 @@ export function BookingPaymentCard({
       text = "Đơn đã kết thúc khi khách chưa thanh toán.";
     }
 
-    return (
-      <p
-        className={cn(
-          NOTE_BOX,
-          "border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200",
-        )}
-      >
-        {text}
-      </p>
-    );
+    return <p className={NOTE_BOX}>{text}</p>;
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+    <section className="min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-5">
       {/* Cột phải của trang thợ hẹp: nhãn xuống dòng thay vì bóp tiêu đề */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex shrink-0 items-center gap-2">
-          <ReceiptText className="size-4 text-primary" />
-          <h2 className="text-base font-semibold text-foreground whitespace-nowrap">
-            Chi tiết thanh toán
-          </h2>
-        </div>
+        <h2 className="font-serif text-base font-semibold text-foreground">Chi tiết thanh toán</h2>
         {payment ? (
           <span className="flex flex-wrap items-center gap-1.5">
             <PaymentModeBadge mode={payment.mode} />
@@ -525,8 +477,7 @@ export function BookingPaymentCard({
             />
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-            <Banknote className="size-3.5" />
+          <span className="text-xs text-muted-foreground">
             Thanh toán khi nghiệm thu
           </span>
         )}
@@ -535,18 +486,18 @@ export function BookingPaymentCard({
       <div className="space-y-2.5 text-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">
-            Giá dịch vụ ({durationMinutes} phút)
+            Giá dịch vụ (<span className="font-mono tabular-nums">{durationMinutes}</span> phút)
           </span>
-          <span className="font-medium text-foreground">
+          <span className="font-mono font-medium text-foreground tabular-nums">
             {formatVnd(serviceSubtotal)}
           </span>
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">
-            Phí di chuyển ({distanceKm} km, miễn phí ≤ {FREE_TRAVEL_KM} km)
+            Phí di chuyển (<span className="font-mono tabular-nums">{distanceKm} km</span>, miễn phí ≤ <span className="font-mono tabular-nums">{FREE_TRAVEL_KM}</span> km)
           </span>
-          <span className="font-medium text-foreground">
+          <span className="shrink-0 font-mono font-medium text-foreground tabular-nums">
             {distanceFee === 0 ? "Miễn phí" : formatVnd(distanceFee)}
           </span>
         </div>
@@ -554,7 +505,7 @@ export function BookingPaymentCard({
         {extraMaterialsTotal > 0 && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Vật tư phát sinh</span>
-            <span className="font-medium text-foreground tabular-nums">
+            <span className="font-mono font-medium text-foreground tabular-nums">
               +{formatVnd(extraMaterialsTotal)}
             </span>
           </div>
@@ -563,36 +514,36 @@ export function BookingPaymentCard({
         {payment && (
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Phương thức thanh toán</span>
-            <span className="font-medium text-foreground text-right">
+            <span className="text-right font-medium text-foreground">
               {getPaymentMethodLabel(payment.paymentMethod, payment.mode)}
             </span>
           </div>
         )}
 
-        <div className="border-t border-border pt-2.5 flex items-baseline justify-between">
-          <span className="font-bold text-foreground">Tổng thanh toán</span>
-          <span className="text-xl font-bold text-primary tabular-nums">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-2.5">
+          <span className="font-semibold text-foreground">Tổng thanh toán</span>
+          <span className="font-mono text-xl font-semibold text-primary tabular-nums">
             {formatVnd(booking.totalPrice)}
           </span>
         </div>
 
         {extraBalanceDue > 0 && paidOnlineAmount !== null && (
-          <div className="rounded-xl border border-amber-300/70 bg-amber-50/80 p-3 text-xs space-y-1 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <div className="space-y-2 border-t border-border pt-3 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span>Đã thanh toán online trước</span>
-              <span className="font-semibold tabular-nums">
+              <span className="font-mono font-semibold tabular-nums">
                 {formatVnd(paidOnlineAmount)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 font-semibold">
               <span>Phụ phí vật tư trả trực tiếp cho thợ</span>
-              <span className="tabular-nums">{formatVnd(extraBalanceDue)}</span>
+              <span className="font-mono tabular-nums">{formatVnd(extraBalanceDue)}</span>
             </div>
           </div>
         )}
       </div>
 
-      {cashText && <p className={cn(NOTE_BOX, "border-border bg-muted/40 text-foreground")}>{cashText}</p>}
+      {cashText && <p className={NOTE_BOX}>{cashText}</p>}
 
       {payment &&
         (canManagePayment
@@ -602,9 +553,8 @@ export function BookingPaymentCard({
       <PaymentHistory payments={booking.payments} />
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground leading-relaxed">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
         <span>
-          Giá dịch vụ và phí di chuyển được chốt rõ từ lúc đặt lịch. Vật tư phát sinh (nếu có) chỉ được cộng khi thợ kê khai minh bạch trong biên bản nghiệm thu và khách xác nhận.
+          Giá dịch vụ và phí di chuyển được chốt khi đặt lịch. Vật tư phát sinh chỉ được cộng khi thợ kê khai trong biên bản và khách xác nhận.
         </span>
       </p>
     </section>

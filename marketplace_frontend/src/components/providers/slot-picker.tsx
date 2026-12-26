@@ -17,15 +17,7 @@ import {
 } from "@/lib/vn-time";
 import type { PublicProviderServiceItem } from "@/services/provider.services";
 import type { AvailableSlot, SlotStatus } from "@/services/schedule.services";
-import {
-  AlertCircle,
-  CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
-  CirclePlus,
-  Clock,
-  LockKeyhole,
-} from "lucide-react";
+import { AlertCircle, CalendarCheck, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -34,10 +26,10 @@ const MAX_DAYS_AHEAD = 30;
 const DAYS_PER_PAGE = 7;
 const DEFAULT_SLOT_MINUTES = 60;
 
-const STATUS_LEGEND: { status: SlotStatus; label: string; dotClass: string }[] = [
-  { status: "AVAILABLE", label: "Còn trống", dotClass: "bg-primary" },
-  { status: "HELD", label: "Tạm giữ", dotClass: "bg-warning" },
-  { status: "BOOKED", label: "Đã kín", dotClass: "bg-muted-foreground/50" },
+const STATUS_LEGEND: { status: SlotStatus; label: string; swatchClass: string }[] = [
+  { status: "AVAILABLE", label: "Còn trống", swatchClass: "border-border bg-card text-foreground" },
+  { status: "HELD", label: "Tạm giữ", swatchClass: "border-warning/30 bg-warning-subtle text-warning" },
+  { status: "BOOKED", label: "Đã kín", swatchClass: "border-border bg-muted text-muted-foreground" },
 ];
 
 const PRICE_UNIT_LABELS: Record<"FIXED" | "HOURLY" | "FROM", string> = {
@@ -136,18 +128,21 @@ export function SlotPicker({
     router.push(bookUrl);
   };
 
+  const selectedPrice =
+    matchedProviderService?.basePrice ??
+    (selectedService?.provider?.id === providerId ? selectedService.basePrice : null);
   const selectedDayLabel = `${DAY_NAMES[dayOfWeekOf(selectedDate)]}, ${formatDateOnly(selectedDate)}`;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+    <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
       {!isOnline && (
         <div
           role="alert"
-          className="mb-5 flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
+          className="mb-5 flex items-start gap-3 rounded-md border border-warning/30 bg-warning-subtle/60 p-3.5 text-sm text-foreground"
         >
-          <AlertCircle className="mt-0.5 size-5 shrink-0 text-warning" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" />
           <div>
-            <p className="font-semibold">Thợ hiện đang tạm nghỉ nhận việc</p>
+            <p className="font-semibold text-warning">Thợ hiện đang tạm nghỉ nhận việc</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Bạn vẫn có thể xem lịch dự kiến bên dưới nhưng hiện chưa thể gửi yêu cầu đặt lịch mới cho thợ này.
             </p>
@@ -157,7 +152,7 @@ export function SlotPicker({
 
       {services.length > 0 && (
         <div className="mb-5 border-b border-border pb-5">
-          <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="mb-2.5 text-xs font-semibold text-muted-foreground">
             Chọn dịch vụ cần đặt
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -174,19 +169,21 @@ export function SlotPicker({
                   }}
                   aria-pressed={isPicked}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors",
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-md border p-3 text-left transition-colors",
                     isPicked
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/20"
-                      : "border-border hover:bg-muted/60",
+                      ? "border-primary bg-accent/40"
+                      : "border-border bg-card hover:border-primary/40 hover:bg-muted/40",
                   )}
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {PRICE_UNIT_LABELS[item.priceUnit]} • {item.durationMinutes} phút
+                    <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>{PRICE_UNIT_LABELS[item.priceUnit]}</span>
+                      <span className="h-3 w-px bg-border" aria-hidden="true" />
+                      <span className="font-mono tabular-nums">{item.durationMinutes} phút</span>
                     </p>
                   </div>
-                  <span className="shrink-0 text-sm font-bold text-primary">
+                  <span className="shrink-0 font-mono text-sm font-semibold text-primary tabular-nums">
                     {formatVnd(item.basePrice)}
                   </span>
                 </button>
@@ -198,18 +195,17 @@ export function SlotPicker({
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Chọn ngày &amp; khung giờ phục vụ</h2>
+          <h2 className="font-serif text-lg font-semibold text-foreground sm:text-xl">Chọn ngày và giờ</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Khung giờ trống được tính theo lịch làm việc và ngày nghỉ của thợ
           </p>
         </div>
-        <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+        <ul className="flex flex-wrap gap-1.5 text-[11px] font-medium">
           {STATUS_LEGEND.map((item) => (
             <li
               key={item.status}
-              className="flex items-center gap-1.5"
+              className={cn("rounded-md border px-2 py-0.5", item.swatchClass)}
             >
-              <span className={cn("size-2.5 rounded-full", item.dotClass)} />
               {item.label}
             </li>
           ))}
@@ -218,8 +214,8 @@ export function SlotPicker({
 
       <div className="mt-5">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Chọn ngày phục vụ (tháng {selectedDate.slice(5, 7)}/{selectedDate.slice(0, 4)})
+          <p className="text-xs font-semibold text-muted-foreground">
+            Chọn ngày phục vụ (tháng <span className="font-mono tabular-nums">{selectedDate.slice(5, 7)}/{selectedDate.slice(0, 4)}</span>)
           </p>
           <div className="flex gap-1">
             <Button
@@ -229,6 +225,7 @@ export function SlotPicker({
               disabled={pageStart <= today}
               onClick={() => movePage(-1)}
               aria-label="Tuần trước"
+              className="rounded-md"
             >
               <ChevronLeft />
             </Button>
@@ -239,6 +236,7 @@ export function SlotPicker({
               disabled={addDays(pageStart, DAYS_PER_PAGE) > lastDay}
               onClick={() => movePage(1)}
               aria-label="Tuần sau"
+              className="rounded-md"
             >
               <ChevronRight />
             </Button>
@@ -254,21 +252,21 @@ export function SlotPicker({
                 onClick={() => selectDate(date)}
                 aria-pressed={isSelected}
                 className={cn(
-                  "cursor-pointer rounded-xl border px-1 py-2.5 text-center transition-colors",
+                  "cursor-pointer rounded-md border px-1 py-2 text-center transition-colors",
                   isSelected
-                    ? "border-primary bg-primary text-primary-foreground shadow-xs ring-2 ring-primary/20"
-                    : "border-border hover:bg-muted",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card hover:bg-muted",
                 )}
               >
                 <span
                   className={cn(
                     "block text-[11px] font-medium",
-                    isSelected ? "text-primary-foreground/80" : "text-muted-foreground",
+                    isSelected ? "text-primary-foreground/85" : "text-muted-foreground",
                   )}
                 >
                   {DAY_SHORT_NAMES[dayOfWeekOf(date)]}
                 </span>
-                <span className="block text-base font-bold">{date.slice(8, 10)}</span>
+                <span className="block font-mono text-sm font-semibold tabular-nums sm:text-base">{date.slice(8, 10)}</span>
               </button>
             );
           })}
@@ -277,19 +275,21 @@ export function SlotPicker({
 
       <div className="mt-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Khung giờ khả dụng • {selectedDayLabel}
+          <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-muted-foreground">
+            <span>Khung giờ khả dụng</span>
+            <span className="h-3 w-px bg-border" aria-hidden="true" />
+            <span className="text-foreground">{selectedDayLabel}</span>
           </p>
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Clock className="size-3.5" />
-            Thời lượng: {durationMinutes} phút
+            Thời lượng: <span className="font-mono tabular-nums">{durationMinutes}</span> phút
           </span>
         </div>
 
         {selectedSlotUnavailable && (
           <div
             role="alert"
-            className="mb-3 flex items-start gap-2.5 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm text-foreground"
+            className="mb-3 flex items-start gap-2.5 rounded-md border border-warning/30 bg-warning-subtle/60 p-3.5 text-sm text-foreground"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" />
             <div>
@@ -308,16 +308,16 @@ export function SlotPicker({
             {Array.from({ length: 6 }, (_, index) => (
               <div
                 key={index}
-                className="h-16 animate-pulse rounded-xl bg-muted"
+                className="h-14 animate-pulse rounded-md bg-muted"
               />
             ))}
           </div>
         ) : isError ? (
-          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             Không tải được khung giờ, bạn hãy thử lại sau.
           </p>
         ) : slots.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             Thợ không nhận lịch vào ngày này hoặc đã hết khung giờ trống. Bạn hãy chọn ngày khác.
           </p>
         ) : (
@@ -338,26 +338,32 @@ export function SlotPicker({
       </div>
 
       <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarCheck className="size-4 text-primary" />
+        <div className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
+          <CalendarCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           {selectedSlot ? (
-            <span>
-              Đã chọn{" "}
-              <strong className="text-foreground">
-                {selectedSlot.startTime} - {selectedSlot.endTime}
-              </strong>{" "}
-              • {selectedDayLabel}
-            </span>
+            <div className="min-w-0">
+              <p className="text-foreground">
+                <strong className="font-mono font-semibold tabular-nums">
+                  {selectedSlot.startTime} - {selectedSlot.endTime}
+                </strong>{" "}
+                <span className="text-muted-foreground">{selectedDayLabel}</span>
+              </p>
+              {selectedPrice !== null && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Giá dịch vụ: <span className="font-mono font-semibold text-primary tabular-nums">{formatVnd(selectedPrice)}</span>
+                </p>
+              )}
+            </div>
           ) : (
             <span>Chọn một khung giờ còn trống để tiếp tục</span>
           )}
-        </p>
+        </div>
         <Button
           type="button"
           size="lg"
           disabled={!isOnline || !selectedSlot || !activeServiceId || isAuthLoading}
           onClick={handleContinue}
-          className="px-4"
+          className="shrink-0 rounded-md px-5"
         >
           {!isOnline
             ? "Thợ đang tạm nghỉ"
@@ -383,9 +389,9 @@ function SlotCard({
 
   if (slot.status === "BOOKED") {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 p-3 text-muted-foreground">
+      <div className="flex items-center justify-between rounded-md border border-border bg-muted p-3 text-muted-foreground opacity-65">
         <div>
-          <p className="text-sm font-semibold line-through">{range}</p>
+          <p className="font-mono text-sm font-semibold line-through tabular-nums">{range}</p>
           <p className="text-xs">Đã kín lịch</p>
         </div>
       </div>
@@ -394,12 +400,11 @@ function SlotCard({
 
   if (slot.status === "HELD") {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-warning/40 bg-warning/10 p-3 text-warning">
+      <div className="flex items-center justify-between rounded-md border border-warning/30 bg-warning-subtle/70 p-3 text-warning">
         <div>
-          <p className="text-sm font-semibold">{range}</p>
+          <p className="font-mono text-sm font-semibold tabular-nums">{range}</p>
           <p className="text-xs">Đang tạm giữ</p>
         </div>
-        <LockKeyhole className="size-4" />
       </div>
     );
   }
@@ -410,17 +415,18 @@ function SlotCard({
       onClick={onSelect}
       aria-pressed={isSelected}
       className={cn(
-        "flex cursor-pointer items-center justify-between rounded-xl p-3 text-left text-primary transition-colors",
+        "flex cursor-pointer items-center rounded-md border p-3 text-left transition-colors",
         isSelected
-          ? "border-2 border-primary bg-primary/10 ring-2 ring-primary/20"
-          : "border border-primary/30 bg-primary/5 hover:bg-primary/10",
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-card text-foreground hover:border-primary/60 hover:bg-muted/50",
       )}
     >
       <div>
-        <p className="text-sm font-semibold">{range}</p>
-        <p className="text-xs">{isSelected ? "Đang chọn" : "Sẵn sàng phục vụ"}</p>
+        <p className="font-mono text-sm font-semibold tabular-nums">{range}</p>
+        <p className={cn("text-xs", isSelected ? "text-primary-foreground/85" : "text-muted-foreground")}>
+          {isSelected ? "Đang chọn" : "Còn trống"}
+        </p>
       </div>
-      <CirclePlus className="size-4" />
     </button>
   );
 }

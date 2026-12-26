@@ -27,11 +27,11 @@ export function ChatImageLightbox({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-band/85 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[90vh] max-w-4xl flex-col overflow-hidden rounded-2xl bg-card shadow-2xl"
+        className="relative flex max-h-[90dvh] max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-card"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border bg-card px-4 py-3">
@@ -46,7 +46,7 @@ export function ChatImageLightbox({
               href={imageUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <ExternalLink className="size-3.5" />
               Mở gốc
@@ -55,19 +55,19 @@ export function ChatImageLightbox({
               type="button"
               onClick={onClose}
               aria-label="Đóng xem ảnh"
-              className="cursor-pointer rounded-lg p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <X className="size-5" />
             </button>
           </div>
         </div>
 
-        <div className="flex max-h-[75vh] items-center justify-center overflow-auto bg-slate-950 p-3">
+        <div className="flex max-h-[75dvh] items-center justify-center overflow-auto bg-band p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageUrl}
             alt={caption || "Ảnh hiện trường"}
-            className="max-h-[70vh] max-w-full rounded-lg object-contain shadow-sm"
+            className="max-h-[70dvh] max-w-full rounded-md object-contain"
           />
         </div>
 
@@ -76,7 +76,7 @@ export function ChatImageLightbox({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg border border-border bg-muted px-3 py-1 font-medium text-foreground transition hover:bg-muted/80"
+            className="cursor-pointer rounded-md border border-border bg-muted px-3 py-1 font-medium text-foreground transition-colors hover:bg-muted/80"
           >
             Đóng
           </button>

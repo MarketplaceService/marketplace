@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +16,7 @@ import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingDetail, RefundRequest } from "@/types/booking.types";
-import { Clock, Loader2, ShieldAlert, Undo2, XCircle } from "lucide-react";
+import { Loader2, ShieldAlert, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 const REFUNDABLE_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
@@ -30,33 +31,33 @@ export function refundApprovedMessage(refund: Pick<RefundRequest, "paymentMode">
 function RefundStatusLine({ refund }: { refund: RefundRequest }) {
   if (refund.status === "requested") {
     return (
-      <p className="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-200">
-        <Clock className="mt-0.5 size-4 shrink-0" />
-        {refund.requestedBySystem ? "Hệ thống đã mở" : "Đang chờ admin xét duyệt"} yêu cầu hoàn{" "}
-        {formatVnd(refund.amount)}. Hạn xử lý {formatVnDateTime(refund.dueAt)}.
-        {refund.overdue ? " Đã quá hạn, toàn bộ quản trị viên được nhắc mỗi 24 giờ." : ""}
-      </p>
+      <StatusLabel tone={refund.overdue ? "error" : "attention"} className="text-sm wrap-anywhere">
+        <span>
+          {refund.requestedBySystem ? "Hệ thống đã mở" : "Đang chờ admin xét duyệt"} yêu cầu hoàn{" "}
+          <span className="font-mono tabular-nums">{formatVnd(refund.amount)}</span>. Hạn xử lý{" "}
+          <span className="font-mono tabular-nums">{formatVnDateTime(refund.dueAt)}</span>.
+          {refund.overdue ? " Đã quá hạn, toàn bộ quản trị viên được nhắc mỗi 24 giờ." : ""}
+        </span>
+      </StatusLabel>
     );
   }
   if (refund.status === "rejected") {
     return (
-      <p className="flex items-start gap-2 text-sm text-destructive">
-        <XCircle className="mt-0.5 size-4 shrink-0" />
+      <StatusLabel tone="neutral" className="text-sm wrap-anywhere">
         <span>
           Admin đã từ chối yêu cầu hoàn tiền
           {refund.reviewNote ? `: ${refund.reviewNote}` : "."}
         </span>
-      </p>
+      </StatusLabel>
     );
   }
   return (
-    <p className="flex items-start gap-2 text-sm text-emerald-900 dark:text-emerald-200">
-      <Undo2 className="mt-0.5 size-4 shrink-0" />
+    <StatusLabel tone="success" className="text-sm wrap-anywhere">
       <span>
         {refundApprovedMessage(refund)}
         {refund.reviewNote ? ` Ghi chú: ${refund.reviewNote}` : ""}
       </span>
-    </p>
+    </StatusLabel>
   );
 }
 
@@ -110,19 +111,22 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-3">
+    <section className="space-y-3 rounded-[10px] border border-border bg-card p-5">
       <div className="flex items-center gap-2">
-        <Undo2 className="size-4 text-primary" />
-        <h2 className="text-base font-semibold text-foreground">Hoàn tiền</h2>
+        <Undo2 className="size-4 text-muted-foreground" />
+        <h2 className="font-serif text-base font-semibold text-foreground">Hoàn tiền</h2>
       </div>
 
       {isLoading ? (
-        <div className="h-10 animate-pulse rounded-xl bg-muted" />
+        <div className="h-10 animate-pulse rounded-md bg-muted" />
       ) : latest ? (
-        <div className="space-y-1.5 rounded-xl border border-border bg-muted/40 p-3">
+        <div className="space-y-1.5 rounded-md bg-muted/55 p-3">
           <RefundStatusLine refund={latest} />
-          <p className="text-xs text-muted-foreground">
-            Gửi lúc {formatVnDateTime(latest.createdAt)} · Lý do: {latest.reason}
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span>
+              Gửi lúc <span className="font-mono tabular-nums">{formatVnDateTime(latest.createdAt)}</span>
+            </span>
+            <span>— Lý do: {latest.reason}</span>
           </p>
         </div>
       ) : (
@@ -149,7 +153,7 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
             setError(null);
             setOpen(true);
           }}
-          className="w-full min-h-[44px] rounded-xl"
+          className="h-10 w-full rounded-md"
         >
           Gửi yêu cầu hoàn tiền
         </Button>
@@ -163,9 +167,14 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Yêu cầu hoàn tiền đơn #{booking.bookingCode}</DialogTitle>
+            <DialogTitle className="font-serif text-lg font-semibold">
+              Yêu cầu hoàn tiền đơn <span className="font-mono">#{booking.bookingCode}</span>
+            </DialogTitle>
             <DialogDescription>
-              Yêu cầu hoàn toàn bộ {formatVnd(paidOnline[0]?.amount ?? booking.totalPrice)}
+              Yêu cầu hoàn toàn bộ{" "}
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                {formatVnd(paidOnline[0]?.amount ?? booking.totalPrice)}
+              </span>
               {isDemo ? " (giao dịch mô phỏng)" : " đã thanh toán qua PayOS"}. Admin sẽ xem ảnh
               nghiệm thu, ghi chú của đơn rồi quyết định.
             </DialogDescription>
@@ -183,7 +192,7 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
               }}
               placeholder="Mô tả vấn đề bạn gặp phải..."
               className={cn(
-                "w-full rounded-xl border bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                "w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20",
                 error ? "border-destructive" : "border-input",
               )}
             />
@@ -195,7 +204,7 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
               variant="outline"
               disabled={isPending}
               onClick={() => setOpen(false)}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               Đóng
             </Button>
@@ -203,7 +212,7 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
               type="button"
               disabled={isPending}
               onClick={submit}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
               Gửi yêu cầu
