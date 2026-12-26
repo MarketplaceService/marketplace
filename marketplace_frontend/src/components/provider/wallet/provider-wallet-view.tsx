@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { WalletLedger } from "./wallet-ledger";
 import { PaymentStatusBadge } from "@/components/booking/booking-status-badge";
 import {
@@ -18,15 +19,7 @@ import { cn } from "@/lib/utils";
 import { formatVnDateTime, todayInVietnam } from "@/lib/vn-time";
 import { bookingServices } from "@/services/booking.services";
 import type { PaymentMethod, ProviderWalletTransaction } from "@/types/booking.types";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Download,
-  FileSpreadsheet,
-  Loader2,
-  RefreshCw,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Download, Loader2, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -59,7 +52,7 @@ const PAYMENT_FILTERS: { value: PaymentMethod | null; label: string }[] = [
 function SettlementNote({ tx }: { tx: ProviderWalletTransaction }) {
   if (tx.settlementStatus === "CASH_DIRECT") return null;
   const text = {
-    RECORDED_SIMULATED: "Đã quyết toán (mô phỏng)",
+    RECORDED_SIMULATED: "Đã quyết toán",
     REFUND_BLOCKED: "Tạm dừng quyết toán vì hoàn tiền",
     UNDER_REVIEW: "Tạm dừng quyết toán để xác minh",
     PENDING: tx.settlementDueAt
@@ -80,10 +73,10 @@ function escapeCsvCell(value: string | number): string {
 export function ProviderWalletView() {
   const { data: policy, isLoading, refetch } = useProviderCommissionPolicy();
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          Ví &amp; Thu nhập
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Ví và thu nhập
         </h1>
         <Dialog>
           <DialogTrigger
@@ -96,13 +89,13 @@ export function ProviderWalletView() {
           >
             <Info /> Xem chính sách hoa hồng
             {policy?.upcomingPolicy && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                Sắp thay đổi · {policy.upcomingPolicy.rate}%
-              </span>
+              <StatusLabel tone="attention">
+                Sắp thay đổi — <span className="font-mono tabular-nums">{policy.upcomingPolicy.rate}%</span>
+              </StatusLabel>
             )}
           </DialogTrigger>
           <DialogContent className="max-h-[85dvh] overflow-y-auto p-6 sm:max-w-md">
-            <DialogTitle className="pr-6 text-lg font-bold">Chính sách hoa hồng</DialogTitle>
+            <DialogTitle className="pr-6 font-serif text-lg font-semibold">Chính sách hoa hồng</DialogTitle>
             <DialogDescription>
               Tỷ lệ được chốt khi khách đặt đơn và áp dụng cho cả PayOS lẫn thanh toán trực tiếp
               trên đơn mới.
@@ -110,8 +103,8 @@ export function ProviderWalletView() {
             {isLoading ? (
               <p>Đang tải chính sách…</p>
             ) : !policy ? (
-              <Button variant="outline" onClick={() => void refetch()}>
-                Chưa tải được chính sách · Thử lại
+              <Button variant="outline" className="rounded-md" onClick={() => void refetch()}>
+                Chưa tải được chính sách — Thử lại
               </Button>
             ) : (
               <>
@@ -120,15 +113,17 @@ export function ProviderWalletView() {
                     item && (
                       <section
                         key={item.id}
-                        className="space-y-1.5 rounded-xl border bg-muted/40 p-4"
+                        className="space-y-1.5 rounded-md bg-muted/55 p-4"
                       >
                         <div className="flex items-center justify-between gap-3 font-semibold">
-                          <h2>{item.isActive ? "Mức hiện hành" : "Mức sắp áp dụng"}</h2>
-                          <strong className="text-xl text-primary">{item.rate}%</strong>
+                          <h2 className="font-serif text-base font-semibold">{item.isActive ? "Mức hiện hành" : "Mức sắp áp dụng"}</h2>
+                          <strong className="font-mono text-xl text-primary tabular-nums">{item.rate}%</strong>
                         </div>
-                        <p>Hiệu lực từ {formatVnDateTime(item.effectiveAt)}</p>
-                        <p className="text-muted-foreground wrap-anywhere">
-                          Lý do thay đổi · {item.reason}
+                        <p className="text-sm">
+                          Hiệu lực từ <span className="font-mono tabular-nums">{formatVnDateTime(item.effectiveAt)}</span>
+                        </p>
+                        <p className="wrap-anywhere text-sm text-muted-foreground">
+                          Lý do thay đổi — {item.reason}
                         </p>
                       </section>
                     ),
@@ -138,7 +133,7 @@ export function ProviderWalletView() {
                   vật tư được miễn hoa hồng.
                 </p>
                 <p className="text-muted-foreground">
-                  Mọi thay đổi tỷ lệ được thông báo trước ít nhất {policy.minNoticeDays} ngày. Tiền
+                  Mọi thay đổi tỷ lệ được thông báo trước ít nhất <span className="font-mono tabular-nums">{policy.minNoticeDays}</span> ngày. Tiền
                   quyết toán PayOS tự động trả nợ trước khi phần còn lại có thể rút. Tiền khách trả
                   trực tiếp không vào ví.
                 </p>
@@ -279,7 +274,7 @@ function IncomeStatistics() {
             setSelectedMonth(e.target.value);
             setPage(1);
           }}
-          className="h-11 max-sm:grow rounded-xl border border-input bg-card px-3.5 text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          className="h-10 rounded-md border border-input bg-card px-3 text-sm font-medium text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20 max-sm:grow"
         >
           {monthOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -293,7 +288,7 @@ function IncomeStatistics() {
           variant="outline"
           disabled={isExporting || isLoading}
           onClick={() => void handleExportCsv()}
-          className="min-h-11 px-4 max-sm:grow"
+          className="h-10 rounded-md px-4 max-sm:grow"
         >
           {isExporting ? (
             <Loader2 className="size-4 animate-spin" />
@@ -304,9 +299,9 @@ function IncomeStatistics() {
         </Button>
       </div>
       {isLoading ? (
-        <div className="h-64 animate-pulse rounded-2xl bg-muted" />
+        <div className="h-64 animate-pulse rounded-[10px] bg-muted" />
       ) : isError || !data ? (
-        <div className="rounded-2xl border border-destructive/30 bg-card p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-[10px] border border-destructive/30 bg-card p-8 text-center">
           <p className="text-sm font-medium text-destructive">
             Không tải được dữ liệu ví thu nhập.
           </p>
@@ -314,7 +309,7 @@ function IncomeStatistics() {
             type="button"
             variant="outline"
             onClick={() => void refetch()}
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             <RefreshCw className="size-4" />
             Thử lại
@@ -322,28 +317,35 @@ function IncomeStatistics() {
         </div>
       ) : (
         <>
-          <section className="space-y-2 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
-            <h2 className="text-sm font-semibold">Thu nhập {label.toLowerCase()}</h2>
-            <p className="text-3xl font-bold tabular-nums text-primary">
+          <section className="space-y-2 rounded-[10px] border border-border bg-card p-5 sm:p-6">
+            <h2 className="font-serif text-sm font-semibold text-foreground">Thu nhập {label.toLowerCase()}</h2>
+            <p className="wrap-anywhere font-mono text-3xl font-semibold text-primary tabular-nums">
               {formatVnd(data.summary.completedNetThisMonth)}
             </p>
-            <p className="text-sm text-muted-foreground">
-              {data.summary.completedCountThisMonth} đơn hoàn thành · Đã trừ{" "}
-              {formatVnd(data.summary.completedCommissionThisMonth)} hoa hồng
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span>
+                <span className="font-mono tabular-nums">{data.summary.completedCountThisMonth}</span> đơn hoàn thành
+              </span>
+              <span>
+                — Đã trừ <span className="font-mono tabular-nums">{formatVnd(data.summary.completedCommissionThisMonth)}</span> hoa hồng
+              </span>
             </p>
             {data.summary.unconfirmedCashThisMonth > 0 && (
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                Chưa tính {formatVnd(data.summary.unconfirmedCashThisMonth)} tiền mặt chưa được xác nhận.
-                Mở đơn và bấm &quot;Đã thu đủ tiền&quot; nếu bạn đã nhận.
+              <p className="rounded-md bg-warning-subtle px-3 py-2 text-xs font-medium text-warning">
+                Chưa tính{" "}
+                <span className="font-mono tabular-nums">
+                  {formatVnd(data.summary.unconfirmedCashThisMonth)}
+                </span>{" "}
+                tiền mặt chưa được xác nhận. Mở đơn và bấm &quot;Đã thu đủ tiền&quot; nếu bạn đã nhận.
               </p>
             )}
           </section>
 
           {/* Biểu đồ cột 6 tháng gần nhất (SVG/Tailwind thuần) */}
-          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xs space-y-4">
+          <section className="space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold text-foreground">
+                <h2 className="font-serif text-lg font-semibold text-foreground">
                   Doanh thu trước hoa hồng trong 6 tháng gần nhất
                 </h2>
                 <p className="text-xs text-muted-foreground">
@@ -352,7 +354,7 @@ function IncomeStatistics() {
               </div>
             </div>
 
-            <div className="grid grid-cols-6 gap-1 sm:gap-4 items-end h-56 pt-8 pb-2 border-b border-border">
+            <div className="grid h-56 grid-cols-6 items-end gap-1 border-b border-border pt-8 pb-2 sm:gap-4">
               {chart.map((bar) => {
                 const heightPct =
                   bar.revenue > 0 ? Math.max(8, Math.round((bar.revenue / maxRevenue) * 100)) : 3;
@@ -361,25 +363,25 @@ function IncomeStatistics() {
                   <div
                     key={bar.month}
                     tabIndex={0}
-                    className="group relative flex min-w-0 h-full flex-col items-center justify-end gap-2 focus:outline-none"
+                    className="group relative flex h-full min-w-0 flex-col items-center justify-end gap-2 focus:outline-none"
                   >
                     {/* Tooltip khi hover/focus */}
-                    <div className="pointer-events-none absolute -top-8 group-first:left-0 group-last:right-0 z-10 hidden whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white shadow-md group-hover:block group-focus:block">
+                    <div className="pointer-events-none absolute -top-8 z-10 hidden whitespace-nowrap rounded-md border border-border bg-band px-2.5 py-1 font-mono text-[11px] font-medium text-band-foreground tabular-nums group-first:left-0 group-last:right-0 group-hover:block group-focus:block">
                       {formatVnd(bar.revenue)} ({bar.completedCount} đơn)
                     </div>
 
-                    <span className="hidden lg:block text-[11px] font-semibold text-muted-foreground">
+                    <span className="hidden font-mono text-[11px] font-semibold text-muted-foreground tabular-nums lg:block">
                       {bar.revenue > 0 ? formatVnd(bar.revenue) : "0 đ"}
                     </span>
 
                     <div
                       className={cn(
-                        "w-full max-w-[52px] rounded-t-xl transition-all duration-200",
+                        "w-full max-w-[52px] rounded-t-md transition-colors duration-150",
                         bar.revenue === 0
                           ? "bg-muted"
                           : isSelectedMonth
-                            ? "bg-primary shadow-xs"
-                            : "bg-primary/65 group-hover:bg-primary",
+                            ? "bg-primary"
+                            : "bg-primary/45 group-hover:bg-primary/80",
                       )}
                       style={{ height: `${heightPct}%` }}
                     />
@@ -388,7 +390,7 @@ function IncomeStatistics() {
               })}
             </div>
 
-            <div className="grid grid-cols-6 gap-1 sm:gap-4 text-center">
+            <div className="grid grid-cols-6 gap-1 text-center sm:gap-4">
               {chart.map((bar) => (
                 <button
                   key={bar.month}
@@ -398,9 +400,9 @@ function IncomeStatistics() {
                     setPage(1);
                   }}
                   className={cn(
-                    "cursor-pointer rounded-lg py-1 text-xs font-semibold transition-colors",
+                    "cursor-pointer rounded-md py-1 font-mono text-xs font-semibold tabular-nums transition-colors",
                     bar.month === selectedMonth
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-accent text-accent-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -414,15 +416,14 @@ function IncomeStatistics() {
           </section>
 
           {/* Bảng sao kê giao dịch */}
-          <section className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
+          <section className="overflow-hidden rounded-[10px] border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-6">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="size-5 text-primary" />
-                <h2 className="text-base font-semibold text-foreground sm:text-lg">
-                  Chi tiết thu nhập · {label}
+                <h2 className="font-serif text-base font-semibold text-foreground sm:text-lg">
+                  Chi tiết thu nhập — {label}
                 </h2>
               </div>
-              <span className="text-xs text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
                 Tổng {data.transactions.total} đơn hoàn thành
               </span>
             </div>
@@ -430,7 +431,7 @@ function IncomeStatistics() {
             <div
               role="group"
               aria-label="Lọc theo phương thức thanh toán"
-              className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 sm:px-6"
+              className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-3 sm:px-6"
             >
               <span className="mr-1 text-xs font-semibold text-muted-foreground">Thanh toán:</span>
               {PAYMENT_FILTERS.map((filter) => {
@@ -445,7 +446,7 @@ function IncomeStatistics() {
                       setPage(1);
                     }}
                     className={cn(
-                      "min-h-[32px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors",
+                      "h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition-colors",
                       active
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -458,7 +459,7 @@ function IncomeStatistics() {
             </div>
 
             {transactions.length === 0 ? (
-              <div className="p-10 text-center space-y-2">
+              <div className="space-y-2 p-10 text-center">
                 <p className="text-sm font-semibold text-foreground">
                   {paymentFilter
                     ? `Không có đơn trả bằng ${getPaymentMethodLabel(paymentFilter).toLowerCase()} hoàn thành trong ${label.toLowerCase()}`
@@ -472,35 +473,35 @@ function IncomeStatistics() {
             ) : (
               <div className="@container overflow-x-auto">
                 <table className="w-full text-left text-sm @max-[62rem]:block">
-                  <thead className="@max-[62rem]:sr-only bg-muted/50 text-xs text-muted-foreground border-b border-border">
+                  <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground @max-[62rem]:sr-only">
                     <tr>
                       <th className="px-3 py-3 font-semibold">Mã đơn</th>
                       <th className="px-3 py-3 font-semibold">Dịch vụ &amp; Khách hàng</th>
                       <th className="px-3 py-3 font-semibold">Hoàn tất lúc</th>
                       <th className="px-3 py-3 font-semibold">Thanh toán</th>
-                      <th className="px-3 py-3 font-semibold text-right">Doanh thu gốc</th>
-                      <th className="px-3 py-3 font-semibold text-right">Hoa hồng</th>
-                      <th className="px-3 py-3 font-semibold text-right">Thực nhận</th>
+                      <th className="px-3 py-3 text-right font-semibold">Doanh thu gốc</th>
+                      <th className="px-3 py-3 text-right font-semibold">Hoa hồng</th>
+                      <th className="px-3 py-3 text-right font-semibold">Thực nhận</th>
                     </tr>
                   </thead>
-                  <tbody className="@max-[62rem]:block divide-y divide-border">
+                  <tbody className="divide-y divide-border @max-[62rem]:block">
                     {transactions.map((tx) => (
                       <tr
                         key={tx.id}
-                        className="hover:bg-muted/30 transition-colors @max-[62rem]:grid @max-[62rem]:gap-2 @max-[62rem]:p-4 @max-[62rem]:wrap-anywhere"
+                        className="transition-colors hover:bg-muted/30 @max-[62rem]:grid @max-[62rem]:gap-2 @max-[62rem]:p-4 @max-[62rem]:wrap-anywhere"
                       >
-                        <td className="@min-[62rem]:px-3 @min-[62rem]:py-4 font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                        <td className="whitespace-nowrap font-mono text-xs font-semibold text-foreground tabular-nums @min-[62rem]:px-3 @min-[62rem]:py-4">
                           #{tx.bookingCode}
                         </td>
                         <td className="@min-[62rem]:px-3 @min-[62rem]:py-4">
                           <p className="font-medium text-foreground">{tx.serviceTitle}</p>
                           <p className="text-xs text-muted-foreground">Khách: {tx.customerName}</p>
                         </td>
-                        <td className="@min-[62rem]:px-3 @min-[62rem]:py-4 text-xs text-muted-foreground whitespace-nowrap">
-                          <span className="@min-[62rem]:hidden">Hoàn tất </span>
+                        <td className="whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums @min-[62rem]:px-3 @min-[62rem]:py-4">
+                          <span className="font-sans @min-[62rem]:hidden">Hoàn tất </span>
                           {formatVnDateTime(tx.completedAt)}
                         </td>
-                        <td className="@min-[62rem]:px-3 @min-[62rem]:py-4 whitespace-nowrap">
+                        <td className="whitespace-nowrap @min-[62rem]:px-3 @min-[62rem]:py-4">
                           {tx.latestPayment ? (
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-semibold text-foreground">
@@ -521,22 +522,22 @@ function IncomeStatistics() {
                             </span>
                           )}
                         </td>
-                        <td className="@max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4 text-right text-muted-foreground whitespace-nowrap tabular-nums">
-                          <span className="@min-[62rem]:hidden text-muted-foreground">
+                        <td className="whitespace-nowrap text-right font-mono text-muted-foreground tabular-nums @max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4">
+                          <span className="font-sans text-muted-foreground @min-[62rem]:hidden">
                             Doanh thu gốc
                           </span>
                           {formatVnd(tx.totalPrice)}
                         </td>
-                        <td className="@max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4 text-right text-xs font-medium text-destructive whitespace-nowrap tabular-nums">
-                          <span className="@min-[62rem]:hidden text-muted-foreground">
+                        <td className="whitespace-nowrap text-right font-mono text-xs font-medium text-destructive tabular-nums @max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4">
+                          <span className="font-sans text-muted-foreground @min-[62rem]:hidden">
                             Hoa hồng
                           </span>
                           {tx.commissionAmount > 0
                             ? `-${formatVnd(tx.commissionAmount)} (${tx.commissionRate}%)`
                             : "0 đ"}
                         </td>
-                        <td className="@max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4 text-right font-bold text-primary whitespace-nowrap tabular-nums">
-                          <span className="@min-[62rem]:hidden text-muted-foreground">
+                        <td className="whitespace-nowrap text-right font-mono font-semibold text-foreground tabular-nums @max-[62rem]:flex @max-[62rem]:flex-wrap @max-[62rem]:justify-between @max-[62rem]:gap-x-2 @min-[62rem]:px-3 @min-[62rem]:py-4">
+                          <span className="font-sans text-muted-foreground @min-[62rem]:hidden">
                             Thực nhận
                           </span>
                           {formatVnd(tx.netAmount)}
@@ -551,7 +552,7 @@ function IncomeStatistics() {
             {totalPages > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-4">
                 <p className="text-sm text-muted-foreground">
-                  Trang <strong className="text-foreground">{page}</strong> / {totalPages}
+                  Trang <strong className="font-mono text-foreground tabular-nums">{page}</strong> / <span className="font-mono tabular-nums">{totalPages}</span>
                 </p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -559,7 +560,7 @@ function IncomeStatistics() {
                     variant="outline"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="min-h-[44px]"
+                    className="h-9 rounded-md"
                   >
                     <ChevronLeft className="size-4" />
                     Trước
@@ -569,7 +570,7 @@ function IncomeStatistics() {
                     variant="outline"
                     disabled={page >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="min-h-[44px]"
+                    className="h-9 rounded-md"
                   >
                     Sau
                     <ChevronRight className="size-4" />

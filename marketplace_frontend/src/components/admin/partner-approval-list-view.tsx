@@ -1,19 +1,17 @@
 "use client";
 
+import { VerificationStatus } from "./verification-status";
+import { SummaryCount } from "./summary-count";
 import { useCategories } from "@/hooks/use-discovery";
 import { useAdminProviders } from "@/hooks/use-provider";
 import {
-  BadgeCheck,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Eye,
   FileCheck,
-  FolderOpen,
   Loader2,
   RefreshCw,
   Search,
-  XCircle,
 } from "lucide-react";
 import { useState } from "react";
 import { PartnerApprovalDetailView } from "./partner-approval-detail-view";
@@ -75,90 +73,31 @@ export function PartnerApprovalListView() {
   };
 
   return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8">
+    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
       {/* 1. Page Title */}
-      <div className="mb-7">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-          Danh Sách Hồ Sơ Nhà Cung Cấp
+      <div className="mb-6 space-y-1">
+        <h1 className="font-serif text-2xl font-semibold text-foreground sm:text-3xl">
+          Hồ sơ thợ
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Theo dõi hàng đợi xét duyệt, lọc trạng thái Chờ duyệt / Đã duyệt / Đã từ chối và mở thẩm định chi tiết.
+        <p className="text-sm text-muted-foreground">
+          Thẩm định giấy tờ định danh, chuyên môn và vùng phục vụ trước khi cấp quyền nhận đơn.
         </p>
       </div>
 
       {/* 2. STAT CARDS */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
-        {/* Card 1: Tổng */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-2xs hover:shadow-xs transition flex flex-col justify-between">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
-            <span>Tổng hồ sơ đăng ký</span>
-            <FolderOpen className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <div className="text-3xl font-display font-bold text-foreground tabular-nums">
-              {stats.total}
-            </div>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-              Tất cả
-            </span>
-          </div>
-        </div>
-
-        {/* Card 2: Chờ duyệt */}
-        <div className="rounded-xl border border-amber-200 bg-amber-50/20 p-5 shadow-2xs hover:shadow-xs transition flex flex-col justify-between">
-          <div className="flex items-center justify-between text-amber-700 text-xs font-semibold">
-            <span>Chờ xét duyệt</span>
-            <Clock className="h-5 w-5 text-amber-600 animate-pulse" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <div className="text-3xl font-display font-bold text-amber-900 tabular-nums">
-              {stats.pending}
-            </div>
-            <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-              Cần thẩm định
-            </span>
-          </div>
-        </div>
-
-        {/* Card 3: Đã phê duyệt */}
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/20 p-5 shadow-2xs hover:shadow-xs transition flex flex-col justify-between">
-          <div className="flex items-center justify-between text-emerald-700 text-xs font-semibold">
-            <span>Đã phê duyệt</span>
-            <BadgeCheck className="h-5 w-5 text-emerald-600" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <div className="text-3xl font-display font-bold text-emerald-950 tabular-nums">
-              {stats.approved}
-            </div>
-            <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-              Đã cấp quyền
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Đã từ chối */}
-        <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-5 shadow-2xs hover:shadow-xs transition flex flex-col justify-between">
-          <div className="flex items-center justify-between text-destructive text-xs font-semibold">
-            <span>Đã từ chối</span>
-            <XCircle className="h-5 w-5 text-destructive" />
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <div className="text-3xl font-display font-bold text-destructive tabular-nums">
-              {stats.rejected}
-            </div>
-            <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">
-              Yêu cầu bổ sung
-            </span>
-          </div>
-        </div>
+      <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SummaryCount label="Tổng hồ sơ đăng ký" value={stats.total} />
+        <SummaryCount label="Chờ duyệt" value={stats.pending} />
+        <SummaryCount label="Đã duyệt" value={stats.approved} />
+        <SummaryCount label="Đã từ chối" value={stats.rejected} />
       </section>
 
       {/* 3. FILTERS BAR */}
-      <section className="rounded-xl border border-border bg-card p-4 mb-6 shadow-2xs space-y-4">
-        <div className="flex flex-col lg:flex-row gap-3">
+      <section className="mb-6 space-y-3 rounded-[10px] border border-border bg-card p-4">
+        <div className="flex flex-col gap-3 lg:flex-row">
           {/* Search box */}
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={searchTerm}
@@ -166,20 +105,21 @@ export function PartnerApprovalListView() {
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm theo tên hiển thị, họ tên, email, SĐT, mã hồ sơ #01a1d4f3..."
-              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-4 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              placeholder="Tìm theo tên hiển thị, họ tên, email, SĐT, mã hồ sơ #01a1d4f3…"
+              className="h-10 w-full rounded-md border border-input bg-background pr-4 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Category dropdown */}
             <select
+              aria-label="Lọc theo ngành nghề"
               value={selectedCategory}
               onChange={(e) => {
                 setSelectedCategory(e.target.value);
                 setPage(1);
               }}
-              className="h-10 min-w-[200px] rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:border-primary focus:outline-none cursor-pointer"
+              className="h-10 min-w-[200px] cursor-pointer rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Ngành nghề: Tất cả</option>
               {categoryOptions.map((cat) => (
@@ -194,16 +134,17 @@ export function PartnerApprovalListView() {
               type="button"
               onClick={handleResetFilters}
               title="Đặt lại bộ lọc"
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              aria-label="Đặt lại bộ lọc"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <RefreshCw className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Status Pills */}
+        {/* Status Filter */}
         <div className="flex items-center gap-2 overflow-x-auto border-t border-border pt-3">
-          <span className="mr-2 text-xs font-semibold text-muted-foreground shrink-0">
+          <span className="mr-1 shrink-0 text-xs font-medium text-muted-foreground">
             Trạng thái:
           </span>
           {[
@@ -219,10 +160,10 @@ export function PartnerApprovalListView() {
                 setSelectedStatus(pill.id);
                 setPage(1);
               }}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition shrink-0 ${
+              className={`shrink-0 cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selectedStatus === pill.id
-                  ? "bg-primary text-primary-foreground shadow-2xs"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               }`}
             >
               {pill.label}
@@ -232,18 +173,18 @@ export function PartnerApprovalListView() {
       </section>
 
       {/* 4. TABLE */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs">
+      <div className="overflow-hidden rounded-[10px] border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <thead className="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="px-2.5 py-3">Nhà cung cấp</th>
-                <th className="px-2.5 py-3">Liên hệ &amp; KN</th>
-                <th className="px-2.5 py-3">Chuyên môn</th>
-                <th className="px-2.5 py-3">Tài liệu</th>
-                <th className="px-2.5 py-3">Ngày ĐK</th>
-                <th className="px-2.5 py-3">Trạng thái</th>
-                <th className="px-2.5 py-3 text-right">Thao tác</th>
+                <th className="px-4 py-3">Thợ</th>
+                <th className="px-3 py-3">Liên hệ và KN</th>
+                <th className="px-3 py-3">Chuyên môn</th>
+                <th className="px-3 py-3">Tài liệu</th>
+                <th className="px-3 py-3">Ngày ĐK</th>
+                <th className="px-3 py-3">Trạng thái</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -251,7 +192,7 @@ export function PartnerApprovalListView() {
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-muted-foreground">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-                    <p className="mt-2 text-xs">Đang tải danh sách hồ sơ...</p>
+                    <p className="mt-2 text-xs">Đang tải danh sách hồ sơ…</p>
                   </td>
                 </tr>
               ) : items.length === 0 ? (
@@ -266,22 +207,22 @@ export function PartnerApprovalListView() {
                   return (
                     <tr
                       key={item.id}
-                      className="hover:bg-muted/30 transition-colors"
+                      className="transition-colors hover:bg-muted/40"
                     >
                       {/* Cột 1: Nhà cung cấp */}
-                      <td className="px-2.5 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs ring-1 ring-border">
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-accent text-xs font-semibold text-accent-foreground">
                             {item.displayName ? item.displayName[0].toUpperCase() : "P"}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-foreground text-xs truncate max-w-[130px]">
+                            <p className="max-w-[160px] truncate text-xs font-semibold text-foreground">
                               {item.displayName}
                             </p>
-                            <p className="text-muted-foreground text-[11px] truncate max-w-[130px]">
-                              {item.user?.email || item.user?.name || "Kỹ thuật viên"}
+                            <p className="max-w-[160px] truncate text-[11px] text-muted-foreground">
+                              {item.user?.email || item.user?.name || "Thợ"}
                             </p>
-                            <span className="font-mono text-[10px] text-muted-foreground">
+                            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                               #{item.id.slice(0, 8)}
                             </span>
                           </div>
@@ -289,63 +230,50 @@ export function PartnerApprovalListView() {
                       </td>
 
                       {/* Cột 2: SĐT & Kinh nghiệm */}
-                      <td className="px-2.5 py-3.5 whitespace-nowrap">
-                        <p className="font-semibold text-foreground tabular-nums">
+                      <td className="px-3 py-3.5 whitespace-nowrap">
+                        <p className="font-mono font-semibold text-foreground tabular-nums">
                           {item.phone || "—"}
                         </p>
-                        <p className="text-muted-foreground text-[11px]">
-                          {item.experienceYears ?? 0} năm KN
+                        <p className="text-[11px] text-muted-foreground">
+                          <span className="font-mono tabular-nums">{item.experienceYears ?? 0}</span>{" "}
+                          năm KN
                         </p>
                       </td>
 
                       {/* Cột 3: Ngành nghề & Vùng */}
-                      <td className="px-2.5 py-3.5">
-                        <p className="font-medium text-foreground truncate max-w-[130px]">
+                      <td className="px-3 py-3.5">
+                        <p className="max-w-[150px] truncate font-medium text-foreground">
                           {item.categoryName || item.categoryId || "Chưa cập nhật"}
                         </p>
-                        <p className="text-muted-foreground text-[11px] whitespace-nowrap">
+                        <p className="font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
                           {area?.radiusKm ? `${area.radiusKm} km` : "5.0 km"}
                         </p>
                       </td>
 
                       {/* Cột 4: Tài liệu KYC */}
-                      <td className="px-2.5 py-3.5 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                      <td className="px-3 py-3.5 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-accent px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap text-accent-foreground tabular-nums">
                           <FileCheck className="h-3 w-3 shrink-0" />
                           <span>{item.documents?.length ?? 0}/4</span>
                         </span>
                       </td>
 
                       {/* Cột 5: Ngày đăng ký */}
-                      <td className="px-2.5 py-3.5 whitespace-nowrap text-muted-foreground tabular-nums">
+                      <td className="px-3 py-3.5 font-mono whitespace-nowrap text-muted-foreground tabular-nums">
                         {item.createdAt ? new Date(item.createdAt).toLocaleDateString("vi-VN") : "Hôm nay"}
                       </td>
 
                       {/* Cột 6: Trạng thái */}
-                      <td className="px-2.5 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold border ${
-                            item.verificationStatus === "APPROVED"
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                              : item.verificationStatus === "REJECTED"
-                              ? "border-destructive/30 bg-destructive/10 text-destructive"
-                              : "border-amber-200 bg-amber-50 text-amber-800"
-                          }`}
-                        >
-                          {item.verificationStatus === "APPROVED"
-                            ? "Đã duyệt"
-                            : item.verificationStatus === "REJECTED"
-                            ? "Đã từ chối"
-                            : "Chờ duyệt"}
-                        </span>
+                      <td className="px-3 py-3.5 whitespace-nowrap">
+                        <VerificationStatus status={item.verificationStatus} />
                       </td>
 
                       {/* Cột 7: Thao tác */}
-                      <td className="px-2.5 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setSelectedProviderId(item.id)}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors shadow-2xs cursor-pointer"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Eye className="h-3.5 w-3.5 shrink-0" />
                           <span>Xét duyệt</span>
@@ -360,28 +288,28 @@ export function PartnerApprovalListView() {
         </div>
 
         {/* 4. THANH PHÂN TRANG (PAGINATION FOOTER) */}
-        <div className="px-5 py-3.5 bg-card border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-border bg-card px-5 py-3.5 text-xs text-muted-foreground sm:flex-row">
           <div className="flex items-center gap-3">
             <span>
               Hiển thị{" "}
-              <strong className="font-semibold text-foreground tabular-nums">
+              <strong className="font-mono font-semibold text-foreground tabular-nums">
                 {totalFiltered === 0 ? 0 : (page - 1) * pageSize + 1}
               </strong>
               –
-              <strong className="font-semibold text-foreground tabular-nums">
+              <strong className="font-mono font-semibold text-foreground tabular-nums">
                 {Math.min(page * pageSize, totalFiltered)}
               </strong>{" "}
               trong tổng số{" "}
-              <strong className="font-semibold text-foreground tabular-nums">
+              <strong className="font-mono font-semibold text-foreground tabular-nums">
                 {totalFiltered}
               </strong>{" "}
               hồ sơ
             </span>
-            <div className="h-4 w-px bg-border hidden sm:block" />
+            <div className="hidden h-4 w-px bg-border sm:block" />
             <div className="flex items-center gap-1.5">
               <label
                 htmlFor="page-size-select"
-                className="text-xs text-muted-foreground hidden sm:inline"
+                className="hidden text-xs text-muted-foreground sm:inline"
               >
                 Hiển thị:
               </label>
@@ -392,7 +320,7 @@ export function PartnerApprovalListView() {
                   setPageSize(Number(e.target.value));
                   setPage(1);
                 }}
-                className="px-2.5 py-1 rounded-lg border border-border bg-card text-xs font-medium text-foreground focus:border-primary focus:ring-1 focus:ring-primary outline-none cursor-pointer"
+                className="cursor-pointer rounded-md border border-input bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value={5}>5 / trang</option>
                 <option value={10}>10 / trang</option>
@@ -408,7 +336,7 @@ export function PartnerApprovalListView() {
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="h-8 w-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                 title="Trang trước"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -426,9 +354,9 @@ export function PartnerApprovalListView() {
                       key={p}
                       type="button"
                       onClick={() => setPage(p)}
-                      className={`h-8 min-w-[32px] px-2 rounded-lg text-xs font-semibold tabular-nums flex items-center justify-center transition cursor-pointer ${
+                      className={`flex h-8 min-w-[32px] cursor-pointer items-center justify-center rounded-md px-2 font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isActive
-                          ? "border border-primary bg-primary text-primary-foreground shadow-2xs"
+                          ? "border border-primary bg-primary text-primary-foreground"
                           : "border border-border text-foreground hover:bg-muted"
                       }`}
                     >
@@ -440,9 +368,9 @@ export function PartnerApprovalListView() {
                   return (
                     <span
                       key={p}
-                      className="px-1 text-muted-foreground text-xs"
+                      className="px-1 text-xs text-muted-foreground"
                     >
-                      ...
+                      …
                     </span>
                   );
                 }
@@ -453,7 +381,7 @@ export function PartnerApprovalListView() {
                 type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="h-8 w-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                 title="Trang kế tiếp"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -466,14 +394,14 @@ export function PartnerApprovalListView() {
       {/* 5. APPRAISAL MODAL (SCREEN 10) */}
       {selectedProviderId && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in sm:p-6"
           onClick={() => setSelectedProviderId(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Thẩm định hồ sơ đối tác"
-            className="w-full max-w-4xl max-h-[92vh] overflow-hidden rounded-2xl bg-card border border-border shadow-2xl animate-in zoom-in-95"
+            className="max-h-[92dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-xl border border-border bg-card"
             onClick={(e) => e.stopPropagation()}
           >
             <PartnerApprovalDetailView

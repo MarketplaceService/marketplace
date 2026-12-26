@@ -15,7 +15,7 @@ import { UserRole } from 'src/shared/types/user-role.enum';
 import { ListSettlementsQueryDto } from '../dto/refund.dto';
 import { SettlementService } from './settlement.service';
 
-@ApiTags('Quản trị - Quyết toán thợ mô phỏng (admin/provider-settlements)')
+@ApiTags('Quản trị - Quyết toán thợ (admin/provider-settlements)')
 @ApiBearerAuth()
 @RequireRoles(UserRole.ADMIN)
 @Controller('admin/provider-settlements')
@@ -30,7 +30,7 @@ export class AdminSettlementController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Các quyết toán đã ghi nhận (mô phỏng)' })
+  @ApiOperation({ summary: 'Các quyết toán đã ghi nhận' })
   recorded(@Query() query: ListSettlementsQueryDto) {
     return this.settlementService.listRecorded(query);
   }
@@ -39,7 +39,7 @@ export class AdminSettlementController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Ghi nhận quyết toán mô phỏng: ghi có ví sau khấu trừ hoa hồng, không chuyển khoản thật',
+      'Ghi nhận quyết toán cho thợ: ghi có ví sau khấu trừ hoa hồng',
   })
   record(
     @Req() req: AuthenticatedRequest,
@@ -52,7 +52,7 @@ export class AdminSettlementController {
   }
 }
 
-@ApiTags('Quyết toán thợ mô phỏng (provider)')
+@ApiTags('Quyết toán thợ (provider)')
 @ApiBearerAuth()
 @RequireRoles(UserRole.PROVIDER)
 @Controller('provider/bookings/:bookingId/settlement')
@@ -61,7 +61,7 @@ export class ProviderSettlementController {
 
   @Get()
   @ApiOperation({
-    summary: 'Trạng thái quyết toán (mô phỏng) của đơn mình nhận',
+    summary: 'Trạng thái quyết toán của đơn mình nhận',
   })
   get(
     @Req() req: AuthenticatedRequest,

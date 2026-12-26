@@ -102,12 +102,12 @@ export function AdminProfileForm({ profile }: { profile: UserProfile }) {
   return (
     <section
       aria-labelledby="admin-personal-heading"
-      className="rounded-xl border border-border bg-card p-6 shadow-2xs"
+      className="rounded-[10px] border border-border bg-card p-6"
     >
       <div className="mb-6 border-b border-border pb-4">
         <h2
           id="admin-personal-heading"
-          className="text-lg font-semibold text-foreground"
+          className="font-serif text-lg font-semibold text-foreground"
         >
           Thông tin cá nhân
         </h2>
@@ -155,9 +155,9 @@ export function AdminProfileForm({ profile }: { profile: UserProfile }) {
                   id="admin-profile-phone"
                   type="tel"
                   autoComplete="tel"
-                  placeholder="0912345678"
                   aria-invalid={!!errors.phone}
                   readOnly={updateProfile.isPending}
+                  className="font-mono tabular-nums"
                   {...field}
                 />
               )}

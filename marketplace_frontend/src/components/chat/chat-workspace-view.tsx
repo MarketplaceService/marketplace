@@ -152,7 +152,7 @@ export function ChatWorkspaceView({
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] w-full overflow-hidden bg-background">
+    <div className="flex h-[calc(100dvh-4rem)] w-full overflow-hidden bg-background">
       <ConversationListSidebar
         conversations={conversations}
         counts={counts}

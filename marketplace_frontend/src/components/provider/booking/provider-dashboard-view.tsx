@@ -22,25 +22,63 @@ import {
   useRejectBooking,
   useStartBooking,
 } from "@/hooks/use-provider-bookings";
+import { formatBookingAddress } from "@/lib/booking-address";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingSummaryItem } from "@/types/booking.types";
 import {
   ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  CircleDollarSign,
   ClipboardCheck,
-  Clock,
   Loader2,
-  MapPin,
   Play,
   RefreshCw,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+
+function AppointmentSummary({ item, today = false }: { item: BookingSummaryItem; today?: boolean }) {
+  return (
+    <div className="wrap-anywhere space-y-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="min-w-0 grow basis-48 text-base font-semibold leading-snug text-foreground">
+          <Link href={`/provider/bookings/${item.id}`} className="hover:text-primary hover:underline">
+            {item.serviceTitleSnapshot}
+          </Link>
+        </h3>
+        <span className="font-mono text-base font-semibold text-foreground tabular-nums">
+          {formatVnd(item.totalPrice)}
+        </span>
+      </div>
+      <div className="space-y-1.5 text-sm leading-relaxed">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <time dateTime={item.scheduledStartAt} className="font-mono font-medium text-foreground tabular-nums">
+            {formatVnDateTime(item.scheduledStartAt)}
+          </time>
+          {today && <BookingStatusBadge status={item.status} />}
+        </div>
+        <p className="text-muted-foreground">
+          {formatBookingAddress(item.addressSummary)}
+          {!today && (
+            <span className="whitespace-nowrap font-mono tabular-nums">
+              {" "}— {item.addressSummary.distanceKm} km
+            </span>
+          )}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-2">
+          <span>
+            <span className="text-muted-foreground">Khách</span> {item.customer.name}
+          </span>
+          {today && item.addressSummary.phone && (
+            <span className="font-mono text-muted-foreground tabular-nums">
+              — {item.addressSummary.phone}
+            </span>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export function ProviderDashboardView() {
   const { data: myProfile } = useMyProviderProfile();
@@ -115,132 +153,108 @@ export function ProviderDashboardView() {
   };
 
   return (
-    <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
-      {/* Tiêu đề & điều hướng nhanh */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-            Bảng điều khiển Nhà cung cấp
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Phản hồi nhanh yêu cầu đặt lịch mới, theo dõi ca làm hôm nay và doanh thu thực nhận.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/provider/bookings"
-            className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted transition-colors"
-          >
-            Tất cả đơn đặt lịch
-            <ArrowRight className="size-4" />
-          </Link>
-        </div>
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Tổng quan
+        </h1>
+        <Link
+          href="/provider/bookings"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        >
+          Tất cả đơn
+          <ArrowRight className="size-4 text-muted-foreground" />
+        </Link>
       </div>
 
       {/* 3 KPI Cards có phân cấp trọng tâm */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         <div
           className={cn(
-            "rounded-2xl border p-6 shadow-xs md:col-span-5 flex flex-col justify-between gap-3",
+            "flex min-w-0 flex-col gap-2 rounded-[10px] border p-4 sm:p-5 md:col-span-5",
             (counts?.pending ?? 0) > 0
-              ? "border-primary/40 bg-primary/5"
+              ? "border-primary/40 bg-accent/25"
               : "border-border bg-card",
           )}
         >
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">
+            <span className="text-sm font-medium">
               Đơn chờ xác nhận
             </span>
-            <Clock className="size-5 text-primary" />
           </div>
           <div>
             {pendingLoading ? (
-              <div className="h-9 w-24 animate-pulse rounded bg-muted" />
+              <div className="h-9 w-24 animate-pulse rounded-md bg-muted" />
             ) : (
-              <div className="text-3xl font-bold text-foreground">
+              <div
+                className={cn(
+                  "font-mono text-2xl font-semibold tabular-nums",
+                  (counts?.pending ?? 0) > 0 ? "text-primary" : "text-foreground",
+                )}
+              >
                 {counts?.pending ?? 0} đơn
               </div>
             )}
-            <p className="mt-1 text-xs text-muted-foreground">
-              Phản hồi sớm giúp giữ uy tín và không bỏ lỡ lịch hẹn của khách
-            </p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-xs md:col-span-3 flex flex-col justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-border bg-card p-4 sm:p-5 md:col-span-3">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">
+            <span className="text-sm font-medium">
               Lịch hẹn hôm nay
             </span>
-            <CalendarDays className="size-5 text-primary" />
           </div>
           <div>
             {todayLoading ? (
-              <div className="h-8 w-20 animate-pulse rounded bg-muted" />
+              <div className="h-8 w-20 animate-pulse rounded-md bg-muted" />
             ) : (
-              <div className="text-2xl font-bold text-foreground">
+              <div className="font-mono text-2xl font-semibold text-foreground tabular-nums">
                 {counts?.today ?? 0} ca
               </div>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              {counts?.inProgress ?? 0} đang thực hiện
+              <span className="font-mono tabular-nums">{counts?.inProgress ?? 0}</span> đang thực hiện
             </p>
           </div>
         </div>
 
         <Link
           href="/provider/wallet"
-          className="rounded-2xl border border-border bg-card p-6 shadow-xs md:col-span-4 flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors"
+          className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-border bg-card p-4 transition-colors hover:border-primary/40 sm:p-5 md:col-span-4"
         >
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">
+            <span className="text-sm font-medium">
               Thực nhận tháng này
             </span>
-            <CircleDollarSign className="size-5 text-primary" />
           </div>
           <div>
             {walletLoading ? (
-              <div className="h-8 w-36 animate-pulse rounded bg-muted" />
+              <div className="h-8 w-36 animate-pulse rounded-md bg-muted" />
             ) : (
-              <div className="text-2xl font-bold text-primary">
+              <div className="wrap-anywhere font-mono text-2xl font-semibold text-primary tabular-nums">
                 {formatVnd(walletData?.summary.completedNetThisMonth ?? 0)}
               </div>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              {walletData?.summary.completedCountThisMonth ?? 0} đơn đã nghiệm thu • Xem ví &amp; sao kê
+              <span className="font-mono tabular-nums">{walletData?.summary.completedCountThisMonth ?? 0}</span> đơn đã nghiệm thu
             </p>
           </div>
         </Link>
       </div>
 
       {/* 2 khối công việc chính */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Khối 1: Yêu cầu mới cần phản hồi */}
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4 lg:col-span-6">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-foreground">
-                Yêu cầu mới cần phản hồi
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Các đơn đang giữ chỗ tạm thời, chờ bạn xác nhận hoặc từ chối
-              </p>
-            </div>
-            <Link
-              href="/provider/bookings"
-              className="text-xs font-semibold text-primary hover:underline"
-            >
-              Xem tất cả
-            </Link>
-          </div>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Khối 1: Yêu cầu mới */}
+        <section className="min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-5 lg:col-span-6">
+          <h2 className="font-serif text-lg font-semibold text-foreground">Yêu cầu chờ xác nhận</h2>
 
           {pendingLoading ? (
             <div className="space-y-3">
-              <div className="h-28 animate-pulse rounded-xl bg-muted" />
-              <div className="h-28 animate-pulse rounded-xl bg-muted" />
+              <div className="h-28 animate-pulse rounded-md bg-muted" />
+              <div className="h-28 animate-pulse rounded-md bg-muted" />
             </div>
           ) : pendingError ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 rounded-md bg-destructive-subtle/50 p-3.5">
               <p className="text-sm text-destructive">
                 Không tải được yêu cầu đặt lịch mới.
               </p>
@@ -248,6 +262,7 @@ export function ProviderDashboardView() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="rounded-md"
                 onClick={() => void refetchPending()}
               >
                 <RefreshCw className="size-3.5" />
@@ -255,87 +270,43 @@ export function ProviderDashboardView() {
               </Button>
             </div>
           ) : pendingItems.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-2">
-              <CheckCircle2 className="mx-auto size-8 text-primary/70" />
-              <p className="text-sm font-semibold text-foreground">
-                Không có yêu cầu nào đang chờ xác nhận
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Yêu cầu đặt lịch mới từ khách hàng sẽ xuất hiện tại đây ngay khi phát sinh.
-              </p>
-            </div>
+            <p className="border-t border-border pt-5 text-sm text-muted-foreground">Không có đơn chờ xác nhận</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-5">
               {pendingItems.map((item) => {
                 const isRowBusy = activeActionId === item.id && isConfirming;
                 return (
-                  <article
-                    key={item.id}
-                    className="rounded-xl border border-border bg-background p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-muted-foreground">
-                            #{item.bookingCode}
-                          </span>
-                          <BookingStatusBadge status={item.status} />
-                        </div>
-                        <h3 className="mt-1 font-semibold text-foreground truncate">
-                          {item.serviceTitleSnapshot}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          Khách hàng: <strong className="text-foreground">{item.customer.name}</strong>
-                        </p>
-                      </div>
-                      <span className="text-base font-bold text-primary shrink-0">
-                        {formatVnd(item.totalPrice)}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1 text-xs text-muted-foreground">
-                      <p className="flex items-center gap-1.5 text-foreground font-medium">
-                        <CalendarDays className="size-3.5 text-primary" />
-                        {formatVnDateTime(item.scheduledStartAt)}
-                      </p>
-                      <p className="flex items-start gap-1.5">
-                        <MapPin className="mt-0.5 size-3.5 shrink-0" />
-                        <span className="line-clamp-1">
-                          {item.addressSummary.addressLine1},{" "}
-                          {item.addressSummary.ward},{" "}
-                          {item.addressSummary.city} ({item.addressSummary.distanceKm} km)
-                        </span>
-                      </p>
-                    </div>
-
+                  <article key={item.id} className="space-y-4 border-t border-border pt-5">
+                    <AppointmentSummary item={item} />
                     <LifecycleLine lifecycle={item.lifecycle} />
                     <CodAvailability fee={item.commissionBreakdown} summary />
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/provider/bookings/${item.id}`}
+                        className="mr-auto inline-flex h-10 items-center text-sm font-medium text-foreground hover:text-primary hover:underline"
+                      >
+                        Chi tiết
+                      </Link>
                       <Button
                         type="button"
-                        variant="destructive"
-                        disabled={isRowBusy}
+                        variant="outline"
+                        disabled={isRowBusy || !item.lifecycle.actions.includes("CONFIRM")}
                         onClick={() => {
                           setRejectTarget(item);
                           setRejectReason("");
                           setRejectError(null);
                         }}
-                        className="min-h-[44px]"
+                        className="h-10 rounded-md border-destructive/40 text-destructive hover:bg-destructive-subtle hover:text-destructive"
                       >
-                        <XCircle className="size-4" />
                         Từ chối
                       </Button>
                       <Button
                         type="button"
-                        disabled={isRowBusy || !!item.commissionBreakdown?.cod?.missing}
+                        disabled={isRowBusy || !!item.commissionBreakdown?.cod?.missing || !item.lifecycle.actions.includes("CONFIRM")}
                         onClick={() => handleConfirm(item.id)}
-                        className="min-h-[44px]"
+                        className="h-10 rounded-md"
                       >
-                        {isRowBusy ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="size-4" />
-                        )}
+                        {isRowBusy && <Loader2 className="size-4 animate-spin" />}
                         Nhận đơn
                       </Button>
                     </div>
@@ -346,20 +317,13 @@ export function ProviderDashboardView() {
           )}
         </section>
 
-        {/* Khối 2: Lịch làm việc hôm nay */}
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4 lg:col-span-6">
+        {/* Khối 2: Lịch hôm nay */}
+        <section className="min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-foreground">
-                Lịch làm việc hôm nay
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Đơn đã nhận hoặc đang thực hiện trong ngày hôm nay (giờ Việt Nam)
-              </p>
-            </div>
+            <h2 className="font-serif text-lg font-semibold text-foreground">Lịch hôm nay</h2>
             <Link
               href="/provider/inspections"
-              className="text-xs font-semibold text-primary hover:underline"
+              className="text-sm font-medium text-primary hover:underline"
             >
               Chờ nghiệm thu
             </Link>
@@ -367,11 +331,11 @@ export function ProviderDashboardView() {
 
           {todayLoading ? (
             <div className="space-y-3">
-              <div className="h-28 animate-pulse rounded-xl bg-muted" />
-              <div className="h-28 animate-pulse rounded-xl bg-muted" />
+              <div className="h-28 animate-pulse rounded-md bg-muted" />
+              <div className="h-28 animate-pulse rounded-md bg-muted" />
             </div>
           ) : todayError ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 rounded-md bg-destructive-subtle/50 p-3.5">
               <p className="text-sm text-destructive">
                 Không tải được lịch làm việc hôm nay.
               </p>
@@ -379,6 +343,7 @@ export function ProviderDashboardView() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="rounded-md"
                 onClick={() => void refetchToday()}
               >
                 <RefreshCw className="size-3.5" />
@@ -386,65 +351,19 @@ export function ProviderDashboardView() {
               </Button>
             </div>
           ) : todayItems.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-2">
-              <CalendarDays className="mx-auto size-8 text-muted-foreground" />
-              <p className="text-sm font-semibold text-foreground">
-                Chưa có lịch hẹn nào trong hôm nay
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Các đơn bạn đã xác nhận với thời gian hẹn trong hôm nay sẽ xuất hiện tại đây.
-              </p>
-            </div>
+            <p className="border-t border-border pt-5 text-sm text-muted-foreground">Hôm nay chưa có lịch hẹn</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-5">
               {todayItems.map((item) => {
                 const isRowBusy = activeActionId === item.id && isStarting;
                 return (
-                  <article
-                    key={item.id}
-                    className="rounded-xl border border-border bg-background p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-muted-foreground">
-                            #{item.bookingCode}
-                          </span>
-                          <BookingStatusBadge status={item.status} />
-                        </div>
-                        <h3 className="mt-1 font-semibold text-foreground truncate">
-                          {item.serviceTitleSnapshot}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          Khách hàng: <strong className="text-foreground">{item.customer.name}</strong> •{" "}
-                          {item.addressSummary.phone}
-                        </p>
-                      </div>
-                      <span className="text-sm font-bold text-primary shrink-0">
-                        {formatVnd(item.totalPrice)}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1 text-xs text-muted-foreground">
-                      <p className="flex items-center gap-1.5 text-foreground font-medium">
-                        <Clock className="size-3.5 text-primary" />
-                        {formatVnDateTime(item.scheduledStartAt)}
-                      </p>
-                      <p className="flex items-start gap-1.5">
-                        <MapPin className="mt-0.5 size-3.5 shrink-0" />
-                        <span className="line-clamp-1">
-                          {item.addressSummary.addressLine1},{" "}
-                          {item.addressSummary.ward},{" "}
-                          {item.addressSummary.city}
-                        </span>
-                      </p>
-                      <LifecycleLine lifecycle={item.lifecycle} />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
+                  <article key={item.id} className="space-y-4 border-t border-border pt-5">
+                    <AppointmentSummary item={item} today />
+                    <LifecycleLine lifecycle={item.lifecycle} />
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/provider/bookings/${item.id}`}
-                        className="inline-flex min-h-[44px] items-center rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                        className="mr-auto inline-flex h-10 items-center text-sm font-medium text-foreground hover:text-primary hover:underline"
                       >
                         Chi tiết
                       </Link>
@@ -452,9 +371,9 @@ export function ProviderDashboardView() {
                       {item.status === "CONFIRMED" && (
                         <Button
                           type="button"
-                          disabled={isRowBusy}
+                          disabled={isRowBusy || !item.lifecycle.actions.includes("START")}
                           onClick={() => handleStart(item.id)}
-                          className="min-h-[44px]"
+                          className="h-10 rounded-md"
                         >
                           {isRowBusy ? (
                             <Loader2 className="size-4 animate-spin" />
@@ -468,7 +387,7 @@ export function ProviderDashboardView() {
                       {item.status === "IN_PROGRESS" && (
                         <Link
                           href={`/provider/inspections/${item.id}`}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                         >
                           <ClipboardCheck className="size-4" />
                           {item.hasInspectionReport
@@ -494,8 +413,8 @@ export function ProviderDashboardView() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              Từ chối đơn #{rejectTarget?.bookingCode}
+            <DialogTitle className="font-serif text-lg font-semibold">
+              Từ chối đơn <span className="font-mono">#{rejectTarget?.bookingCode}</span>
             </DialogTitle>
             <DialogDescription>
               Khung giờ sẽ tự động mở lại ngay sau khi bạn từ chối. Vui lòng nhập lý do rõ ràng cho khách hàng.
@@ -514,7 +433,7 @@ export function ProviderDashboardView() {
               }}
               placeholder="Ví dụ: Đã có lịch sửa chữa đột xuất ngoài khu vực vào khung giờ này..."
               className={cn(
-                "w-full rounded-xl border bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                "w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20",
                 rejectError ? "border-destructive" : "border-input",
               )}
             />
@@ -528,7 +447,7 @@ export function ProviderDashboardView() {
               variant="outline"
               disabled={isRejecting}
               onClick={() => setRejectTarget(null)}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               Đóng
             </Button>
@@ -537,7 +456,7 @@ export function ProviderDashboardView() {
               variant="destructive"
               disabled={isRejecting}
               onClick={handleRejectSubmit}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               {isRejecting ? (
                 <>

@@ -28,7 +28,6 @@ import {
   Pipette,
   PlayCircle,
   Refrigerator,
-  ShieldCheck,
   Sparkles,
   Star,
   Timer,
@@ -42,6 +41,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/components/ui/avatar";
+import { BrandLogo } from "@/components/header/brand-logo";
 import { ServiceDetailDialog } from "./service-detail-dialog";
 
 // 8 Danh mục chuẩn làm fallback khi API chưa sẵn sàng hoặc rỗng
@@ -595,7 +595,7 @@ function BeforeAfterSlider() {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(percent)}
-      className="before-after-container relative w-full h-56 rounded-2xl border border-[#E2E8F0] overflow-hidden cursor-ew-resize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006948]"
+      className="before-after-container relative w-full h-56 rounded-2xl border border-[#D4DDD7] overflow-hidden cursor-ew-resize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A4D3E]"
     >
       {/* Ảnh SAU KHI SỬA */}
       {!afterError ? (
@@ -607,14 +607,14 @@ function BeforeAfterSlider() {
           onError={() => setAfterError(true)}
         />
       ) : (
-        <div className="absolute inset-0 bg-[#ECFDF5] flex flex-col items-center justify-center text-center p-4">
-          <CheckCircle2 className="w-8 h-8 text-[#006948] mb-1.5" />
-          <span className="text-xs font-semibold text-[#006948]">
+        <div className="absolute inset-0 bg-[#E3ECE8] flex flex-col items-center justify-center text-center p-4">
+          <CheckCircle2 className="w-8 h-8 text-[#1A4D3E] mb-1.5" />
+          <span className="text-xs font-semibold text-[#1A4D3E]">
             Đã vệ sinh, thay linh kiện &amp; kiểm tra vận hành
           </span>
         </div>
       )}
-      <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#10B981] text-white font-semibold text-[10px] z-10 shadow-xs">
+      <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#2D6E59] text-white font-semibold text-[10px] z-10 shadow-xs">
         SAU KHI SỬA
       </span>
 
@@ -637,18 +637,18 @@ function BeforeAfterSlider() {
           />
         ) : (
           <div
-            className="h-full bg-slate-200 flex flex-col items-center justify-center text-center p-4"
+            className="h-full bg-muted flex flex-col items-center justify-center text-center p-4"
             style={{
               width: containerWidth > 0 ? `${containerWidth}px` : "100%",
             }}
           >
-            <Wrench className="w-8 h-8 text-slate-500 mb-1.5" />
-            <span className="text-xs font-semibold text-slate-600">
+            <Wrench className="w-8 h-8 text-muted-foreground mb-1.5" />
+            <span className="text-xs font-semibold text-foreground/80">
               Hiện trạng rò rỉ / bám bẩn ban đầu
             </span>
           </div>
         )}
-        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#EF4444] text-white font-semibold text-[10px] z-10 shadow-xs">
+        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#A12626] text-white font-semibold text-[10px] z-10 shadow-xs">
           TRƯỚC KHI SỬA
         </span>
       </div>
@@ -852,7 +852,7 @@ export function GuestLandingView() {
 
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(0, 105, 72, ${p.alpha})`;
+        ctx.fillStyle = `rgba(26, 77, 62, ${p.alpha})`;
         ctx.fill();
       }
       animId = window.requestAnimationFrame(draw);
@@ -1055,7 +1055,7 @@ export function GuestLandingView() {
           Bạn bấm vào nút{" "}
           <Link
             href="/provider/register"
-            className="text-[#006948] font-semibold hover:underline"
+            className="text-[#1A4D3E] font-semibold hover:underline"
           >
             Trở thành nhà cung cấp
           </Link>{" "}
@@ -1072,7 +1072,7 @@ export function GuestLandingView() {
     <div
       ref={rootRef}
       id="top"
-      className="landing-v2 mesh-gradient-bg text-[#0F172A] antialiased selection:bg-[#ECFDF5] selection:text-[#006948] min-h-screen flex flex-col relative overflow-x-hidden"
+      className="landing-v2 mesh-gradient-bg text-[#151C18] antialiased selection:bg-[#E3ECE8] selection:text-[#1A4D3E] min-h-screen flex flex-col relative overflow-x-hidden"
     >
       {/* Top Scroll Progress HUD */}
       <div
@@ -1080,7 +1080,7 @@ export function GuestLandingView() {
         className="fixed top-0 left-0 h-[3px] z-50 transition-[width] duration-100 ease-out"
         style={{
           width: `${scrollPercent}%`,
-          background: "linear-gradient(90deg, #006948, #10B981, #D97706)",
+          background: "linear-gradient(90deg, #1A4D3E, #2D6E59, #B3671F)",
         }}
       />
 
@@ -1096,43 +1096,28 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <header
         id="main-header"
-        className={`sticky top-0 w-full z-40 backdrop-blur-xl border-b border-[#E2E8F0]/80 transition-all duration-300 ${
+        className={`sticky top-0 w-full z-40 backdrop-blur-xl border-b border-[#D4DDD7]/80 transition-all duration-300 ${
           isHeaderScrolled
             ? "bg-white/95 shadow-md"
             : "bg-white/85"
         }`}
       >
-        <div className="flex justify-between items-center max-w-7xl mx-auto px-4 sm:px-6 h-[68px] gap-4">
+        <div className="flex h-[68px] w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Cánh trái: Logo Servigo */}
           <div className="flex items-center shrink-0">
-            <a
-              href="#top"
-              className="flex items-center gap-2.5 group"
-            >
-              <div className="w-9 h-9 rounded-xl bg-[#006948] flex items-center justify-center text-white shadow-glow transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div className="flex items-baseline tracking-tight">
-                <span className="font-headline-card text-[22px] font-bold text-[#0F172A]">
-                  Servi
-                </span>
-                <span className="font-headline-card text-[22px] font-bold text-[#006948]">
-                  go
-                </span>
-              </div>
-            </a>
+            <BrandLogo href="#top" size="md" />
           </div>
 
           {/* Menu ngang giữa: Thanh Pill Kính Mờ + Scroll-Spy */}
           <nav
             aria-label="Điều hướng chính"
-            className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9]/80 border border-[#E2E8F0]/80 backdrop-blur-md"
+            className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#EBF0EC]/80 border border-[#D4DDD7]/80 backdrop-blur-md"
           >
             {NAV_SECTIONS.map((sec) => (
               <a
                 key={sec.id}
                 href={`#${sec.id}`}
-                className={`nav-pill-link whitespace-nowrap px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#64748B] hover:text-[#0F172A] transition-all duration-150 ${
+                className={`nav-pill-link whitespace-nowrap px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#505D56] hover:text-[#151C18] transition-all duration-150 ${
                   activeNavTarget === sec.id ? "is-active" : ""
                 }`}
               >
@@ -1145,23 +1130,23 @@ export function GuestLandingView() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/provider/register"
-              className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#006948]/25 bg-[#ECFDF5]/70 text-[#006948] hover:bg-[#ECFDF5] font-semibold text-xs transition duration-150 active:scale-95 whitespace-nowrap"
+              className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#1A4D3E]/25 bg-[#E3ECE8]/70 text-[#1A4D3E] hover:bg-[#E3ECE8] font-semibold text-xs transition duration-150 active:scale-95 whitespace-nowrap"
             >
               <Handshake className="w-3.5 h-3.5" />
               <span>Trở thành nhà cung cấp</span>
             </Link>
 
-            <div className="hidden sm:block h-5 w-px bg-[#E2E8F0] mx-0.5" />
+            <div className="hidden sm:block h-5 w-px bg-[#D4DDD7] mx-0.5" />
 
             <Link
               href="/auth/signin"
-              className="hidden sm:inline-flex px-3.5 py-2 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] font-semibold text-xs transition duration-150 whitespace-nowrap"
+              className="hidden sm:inline-flex px-3.5 py-2 rounded-full text-[#505D56] hover:text-[#151C18] hover:bg-[#EBF0EC] font-semibold text-xs transition duration-150 whitespace-nowrap"
             >
               Đăng nhập
             </Link>
             <Link
               href="/auth/signup"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[#006948] text-white font-semibold text-xs hover:bg-[#047857] shadow-glow transition duration-150 active:scale-95 whitespace-nowrap"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[#1A4D3E] text-white font-semibold text-xs hover:bg-[#123B2F] shadow-glow transition duration-150 active:scale-95 whitespace-nowrap"
             >
               Đăng ký
             </Link>
@@ -1170,7 +1155,7 @@ export function GuestLandingView() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden w-10 h-10 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center text-[#0F172A] hover:border-[#006948]/40 transition cursor-pointer"
+              className="lg:hidden w-10 h-10 rounded-full bg-[#EBF0EC] border border-[#D4DDD7] flex items-center justify-center text-[#151C18] hover:border-[#1A4D3E]/40 transition cursor-pointer"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={mobileMenuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"}
@@ -1188,25 +1173,25 @@ export function GuestLandingView() {
         {mobileMenuOpen && (
           <div
             id="mobile-nav-drawer"
-            className="lg:hidden border-t border-[#E2E8F0] bg-white/95 backdrop-blur-xl px-4 py-4 space-y-3 shadow-lg"
+            className="lg:hidden border-t border-[#D4DDD7] bg-white/95 backdrop-blur-xl px-4 py-4 space-y-3 shadow-lg"
           >
-            <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#64748B]">
+            <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#505D56]">
               {NAV_SECTIONS.map((sec) => (
                 <a
                   key={sec.id}
                   href={`#${sec.id}`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-xl bg-[#F1F5F9]/70 hover:bg-[#ECFDF5] hover:text-[#006948] transition"
+                  className="px-3 py-2.5 rounded-xl bg-[#EBF0EC]/70 hover:bg-[#E3ECE8] hover:text-[#1A4D3E] transition"
                 >
                   {sec.mobileLabel}
                 </a>
               ))}
             </div>
-            <div className="pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div className="pt-2 border-t border-[#D4DDD7] flex flex-wrap items-center justify-between gap-2">
               <Link
                 href="/provider/register"
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#006948]/25 bg-[#ECFDF5] text-[#006948] font-semibold text-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#1A4D3E]/25 bg-[#E3ECE8] text-[#1A4D3E] font-semibold text-xs"
               >
                 <Handshake className="w-3.5 h-3.5" />
                 <span>Trở thành nhà cung cấp</span>
@@ -1214,7 +1199,7 @@ export function GuestLandingView() {
               <Link
                 href="/auth/signin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="sm:hidden inline-flex items-center px-3.5 py-2 rounded-xl bg-[#F1F5F9] text-[#0F172A] font-semibold text-xs"
+                className="sm:hidden inline-flex items-center px-3.5 py-2 rounded-xl bg-[#EBF0EC] text-[#151C18] font-semibold text-xs"
               >
                 Đăng nhập
               </Link>
@@ -1243,18 +1228,18 @@ export function GuestLandingView() {
             className="absolute inset-x-0 -top-24 h-[520px]"
             style={{
               background:
-                "radial-gradient(ellipse 68% 58% at 50% 42%, rgba(0, 105, 72, 0.09) 0%, rgba(16, 185, 129, 0.05) 45%, transparent 75%)",
+                "radial-gradient(ellipse 68% 58% at 50% 42%, rgba(26, 77, 62, 0.09) 0%, rgba(45, 110, 89, 0.05) 45%, transparent 75%)",
             }}
           />
 
           {/* Subtle Concentric Orbital Rings */}
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-[540px] h-[540px] sm:w-[760px] sm:h-[760px] rounded-full border border-dashed border-[#006948]/15 hero-orbital-spin flex items-center justify-center">
-              <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#006948]/30" />
+            <div className="w-[540px] h-[540px] sm:w-[760px] sm:h-[760px] rounded-full border border-dashed border-[#1A4D3E]/15 hero-orbital-spin flex items-center justify-center">
+              <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#1A4D3E]/30" />
             </div>
           </div>
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-[360px] h-[360px] sm:w-[540px] sm:h-[540px] rounded-full border border-[#006948]/10 hero-orbital-spin-reverse" />
+            <div className="w-[360px] h-[360px] sm:w-[540px] sm:h-[540px] rounded-full border border-[#1A4D3E]/10 hero-orbital-spin-reverse" />
           </div>
 
           {/* 4 Ambient Floating Nodes (Desktop >= xl) */}
@@ -1263,8 +1248,8 @@ export function GuestLandingView() {
               className="hero-parallax-node absolute top-[10%] left-4"
               style={{ "--depth": "1.1" } as React.CSSProperties}
             >
-              <div className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#E2E8F0]/90 shadow-sm text-xs font-semibold text-[#64748B]">
-                <span className="w-7 h-7 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center">
+              <div className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#D4DDD7]/90 shadow-sm text-xs font-semibold text-[#505D56]">
+                <span className="w-7 h-7 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center">
                   <AirVent className="w-4 h-4" />
                 </span>
                 <span>Sửa điện lạnh</span>
@@ -1275,10 +1260,10 @@ export function GuestLandingView() {
               style={{ "--depth": "-1.3" } as React.CSSProperties}
             >
               <div
-                className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#E2E8F0]/90 shadow-sm text-xs font-semibold text-[#64748B]"
+                className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#D4DDD7]/90 shadow-sm text-xs font-semibold text-[#505D56]"
                 style={{ animationDelay: "1.2s" }}
               >
-                <span className="w-7 h-7 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center">
                   <Droplets className="w-4 h-4" />
                 </span>
                 <span>Sửa điện nước</span>
@@ -1289,10 +1274,10 @@ export function GuestLandingView() {
               style={{ "--depth": "-1.0" } as React.CSSProperties}
             >
               <div
-                className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#E2E8F0]/90 shadow-sm text-xs font-semibold text-[#64748B]"
+                className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#D4DDD7]/90 shadow-sm text-xs font-semibold text-[#505D56]"
                 style={{ animationDelay: "2.1s" }}
               >
-                <span className="w-7 h-7 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center">
                   <KeyRound className="w-4 h-4" />
                 </span>
                 <span>Khóa &amp; Cửa cuốn</span>
@@ -1303,10 +1288,10 @@ export function GuestLandingView() {
               style={{ "--depth": "1.2" } as React.CSSProperties}
             >
               <div
-                className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#E2E8F0]/90 shadow-sm text-xs font-semibold text-[#64748B]"
+                className="animate-float flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-[#D4DDD7]/90 shadow-sm text-xs font-semibold text-[#505D56]"
                 style={{ animationDelay: "0.7s" }}
               >
-                <span className="w-7 h-7 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center">
                   <Sparkles className="w-4 h-4" />
                 </span>
                 <span>Vệ sinh nhà cửa</span>
@@ -1318,16 +1303,15 @@ export function GuestLandingView() {
         <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-[820px] mx-auto reveal-elem">
             {/* Headline Mixed Sans + Lora Italic */}
-            <h1 className="font-sans-ui text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#0F172A] leading-[1.14]">
-              Đặt lịch dịch vụ gia đình{" "}
-              <em className="font-serif italic font-normal text-[#006948]">
-                nhanh chóng, an tâm
-              </em>{" "}
-              ngay quanh bạn.
+            <h1 className="font-sans-ui text-3xl sm:text-5xl lg:text-[56px] font-semibold tracking-tight text-[#151C18] leading-[1.14]">
+              Đặt lịch dịch vụ <span className="whitespace-nowrap">địa phương</span>{" "}
+              <em className="inline-block font-serif italic font-normal text-[#1A4D3E]">
+                nhanh chóng, an tâm.
+              </em>
             </h1>
 
             {/* Subtitle */}
-            <p className="text-sm sm:text-base lg:text-lg text-[#64748B] max-w-2xl mx-auto mt-5 leading-relaxed">
+            <p className="text-sm sm:text-base lg:text-lg text-[#505D56] max-w-2xl mx-auto mt-5 leading-relaxed">
               Kết nối nhà cung cấp uy tín theo định vị thực tế trong bán kính
               2km – 20km, miễn phí di chuyển dưới 3km và đối soát bằng hình ảnh
               nghiệm thu trước – sau.
@@ -1337,7 +1321,7 @@ export function GuestLandingView() {
             <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
               <Link
                 href="/map"
-                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#006948] text-white font-semibold text-sm hover:bg-[#047857] shadow-glow transition-all duration-200 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006948] focus-visible:ring-offset-2 group"
+                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#1A4D3E] text-white font-semibold text-sm hover:bg-[#123B2F] shadow-glow transition-all duration-200 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A4D3E] focus-visible:ring-offset-2 group"
               >
                 <Compass className="w-[18px] h-[18px]" />
                 <span>Khám phá quanh bạn</span>
@@ -1345,9 +1329,9 @@ export function GuestLandingView() {
               </Link>
               <a
                 href="#quy-trinh"
-                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/90 backdrop-blur-md border border-[#E2E8F0] text-[#0F172A] hover:border-[#006948]/50 hover:text-[#006948] font-semibold text-sm shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006948] focus-visible:ring-offset-2"
+                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/90 backdrop-blur-md border border-[#D4DDD7] text-[#151C18] hover:border-[#1A4D3E]/50 hover:text-[#1A4D3E] font-semibold text-sm shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A4D3E] focus-visible:ring-offset-2"
               >
-                <PlayCircle className="w-[18px] h-[18px] text-[#006948]" />
+                <PlayCircle className="w-[18px] h-[18px] text-[#1A4D3E]" />
                 <span>Xem cách hoạt động</span>
               </a>
             </div>
@@ -1355,7 +1339,7 @@ export function GuestLandingView() {
 
           {/* Hàng chip 8 lĩnh vực thật */}
           <div className="mt-10 sm:mt-12 max-w-3xl mx-auto text-center reveal-elem delay-100">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#94A3B8] mb-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#6E7B74] mb-3.5">
               8 Lĩnh vực dân sinh sẵn sàng đặt lịch
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -1365,9 +1349,9 @@ export function GuestLandingView() {
                 return (
                   <div
                     key={cat.slug}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 backdrop-blur-md border border-[#E2E8F0] text-xs sm:text-[13px] font-semibold text-[#0F172A] shadow-xs select-none cursor-default"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 backdrop-blur-md border border-[#D4DDD7] text-xs sm:text-[13px] font-semibold text-[#151C18] shadow-xs select-none cursor-default"
                   >
-                    <IconComp className="w-[18px] h-[18px] text-[#006948]" />
+                    <IconComp className="w-[18px] h-[18px] text-[#1A4D3E]" />
                     <span>{cat.name}</span>
                   </div>
                 );
@@ -1382,23 +1366,23 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <section
         id="danh-muc"
-        className="py-20 bg-white/80 backdrop-blur-md border-y border-[#E2E8F0] relative z-10 scroll-mt-16"
+        className="py-20 bg-white/80 backdrop-blur-md border-y border-[#D4DDD7] relative z-10 scroll-mt-16"
       >
         <div className="max-w-7xl mx-auto px-6">
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4 reveal-elem">
             <div>
-              <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0F172A] mt-3">
+              <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#151C18] mt-3">
                 8 Danh mục dịch vụ dân sinh phổ biến
               </h2>
-              <p className="text-base text-[#64748B] mt-1 max-w-xl">
+              <p className="text-base text-[#505D56] mt-1 max-w-xl">
                 Chi tiết hạng mục công việc và giá khởi điểm cho từng nhóm dịch
                 vụ gia đình
               </p>
             </div>
             <Link
               href="/map"
-              className="inline-flex items-center gap-1 text-[#006948] hover:text-[#047857] font-semibold text-sm transition-colors group"
+              className="inline-flex items-center gap-1 text-[#1A4D3E] hover:text-[#123B2F] font-semibold text-sm transition-colors group"
             >
               <span>Xem bản đồ dịch vụ toàn khu vực</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -1430,32 +1414,32 @@ export function GuestLandingView() {
               return (
                 <div
                   key={cat.slug}
-                  className={`group bg-white rounded-2xl border border-[#E2E8F0] p-5 hover:border-[#006948] shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between reveal-elem ${delayClass} select-none`}
+                  className={`group bg-white rounded-2xl border border-[#D4DDD7] p-5 hover:border-[#1A4D3E] shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between reveal-elem ${delayClass} select-none`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center group-hover:bg-[#006948] group-hover:text-white transition-all duration-300 shadow-xs group-hover:scale-110">
+                      <div className="w-12 h-12 rounded-2xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center group-hover:bg-[#1A4D3E] group-hover:text-white transition-all duration-300 shadow-xs group-hover:scale-110">
                         <IconComp className="w-6 h-6" />
                       </div>
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#64748B] border border-[#E2E8F0]">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#EBF0EC] text-[#505D56] border border-[#D4DDD7]">
                         {badgeText}
                       </span>
                     </div>
-                    <h3 className="font-headline-card text-lg font-bold text-[#0F172A] group-hover:text-[#006948] transition-colors">
+                    <h3 className="font-headline-card text-lg font-bold text-[#151C18] group-hover:text-[#1A4D3E] transition-colors">
                       {cat.name}
                     </h3>
-                    <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
+                    <p className="text-xs text-[#505D56] mt-1.5 leading-relaxed">
                       {preset.description}
                     </p>
                   </div>
-                  <div className="mt-5 pt-3.5 border-t border-[#E2E8F0] flex items-center justify-between">
-                    <span className="text-xs text-[#64748B]">
+                  <div className="mt-5 pt-3.5 border-t border-[#D4DDD7] flex items-center justify-between">
+                    <span className="text-xs text-[#505D56]">
                       Từ{" "}
-                      <strong className="text-[#0F172A] font-bold tabular-nums text-sm">
+                      <strong className="text-[#151C18] font-bold tabular-nums text-sm">
                         {preset.minPrice}
                       </strong>
                     </span>
-                    <span className="text-[11px] font-medium text-[#006948]">
+                    <span className="text-[11px] font-medium text-[#1A4D3E]">
                       Niêm yết giá
                     </span>
                   </div>
@@ -1471,15 +1455,15 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <section
         id="minh-bach"
-        className="py-20 bg-[#F8FAFC] relative z-10 scroll-mt-16"
+        className="py-20 bg-[#F5F7F5] relative z-10 scroll-mt-16"
       >
         <div className="max-w-7xl mx-auto px-6">
           {/* Section Header */}
           <div className="text-center max-w-3xl mx-auto mb-16 reveal-elem">
-            <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0F172A] mt-3">
+            <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#151C18] mt-3">
               3 Trụ cột minh bạch cốt lõi bảo vệ quyền lợi người dùng
             </h2>
-            <p className="text-base sm:text-lg text-[#64748B] mt-2">
+            <p className="text-base sm:text-lg text-[#505D56] mt-2">
               Giải quyết triệt để tình trạng hét giá, tay nghề mập mờ và trễ hẹn
               bằng cơ chế dữ liệu và biên bản ảnh thực tế.
             </p>
@@ -1488,24 +1472,24 @@ export function GuestLandingView() {
           {/* 3 Trụ Cột Interactive Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Trụ cột 1: Hồ sơ xác thực & Interactive Radar Chart */}
-            <TiltCard className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-7 shadow-xs hover:shadow-card-hover transition-[box-shadow,border-color] duration-300 flex flex-col justify-between card-3d-tilt reveal-elem delay-100">
+            <TiltCard className="bg-white rounded-3xl border border-[#D4DDD7] p-6 sm:p-7 shadow-xs hover:shadow-card-hover transition-[box-shadow,border-color] duration-300 flex flex-col justify-between card-3d-tilt reveal-elem delay-100">
               <div>
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="w-9 h-9 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center font-bold text-sm shadow-xs">
+                  <span className="w-9 h-9 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center font-bold text-sm shadow-xs">
                     01
                   </span>
-                  <h3 className="font-headline-card text-lg font-bold text-[#0F172A]">
+                  <h3 className="font-headline-card text-lg font-bold text-[#151C18]">
                     Hồ sơ xác thực &amp; 5 Tiêu chí
                   </h3>
                 </div>
-                <p className="text-xs text-[#64748B] mb-5 leading-relaxed">
+                <p className="text-xs text-[#505D56] mb-5 leading-relaxed">
                   Thẩm định giấy tờ định danh và chứng chỉ nghề nghiệp; đánh giá
                   công khai thang 5.0 sao theo 5 tiêu chí độc lập từ khách hàng
                   đã nghiệm thu.
                 </p>
 
                 {/* Dynamic SVG Radar Chart */}
-                <div className="relative w-full h-56 flex items-center justify-center bg-[#F1F5F9]/60 rounded-2xl p-3 border border-[#E2E8F0]/80">
+                <div className="relative w-full h-56 flex items-center justify-center bg-[#EBF0EC]/60 rounded-2xl p-3 border border-[#D4DDD7]/80">
                   <svg
                     className="w-full h-full max-w-[210px] drop-shadow-sm"
                     viewBox="0 0 200 200"
@@ -1514,23 +1498,23 @@ export function GuestLandingView() {
                     <polygon
                       fill="none"
                       points="100,20 176,75 147,165 53,165 24,75"
-                      stroke="#CBD5E1"
+                      stroke="#C5D0C9"
                       strokeWidth="1"
                     />
                     <polygon
                       fill="none"
                       points="100,45 152,82 132,143 68,143 48,82"
-                      stroke="#E2E8F0"
+                      stroke="#D4DDD7"
                       strokeWidth="1"
                     />
                     <polygon
                       fill="none"
                       points="100,70 126,89 116,120 84,120 74,89"
-                      stroke="#E2E8F0"
+                      stroke="#D4DDD7"
                       strokeWidth="1"
                     />
                     <line
-                      stroke="#CBD5E1"
+                      stroke="#C5D0C9"
                       strokeWidth="1"
                       x1="100"
                       x2="100"
@@ -1538,7 +1522,7 @@ export function GuestLandingView() {
                       y2="20"
                     />
                     <line
-                      stroke="#CBD5E1"
+                      stroke="#C5D0C9"
                       strokeWidth="1"
                       x1="100"
                       x2="176"
@@ -1546,7 +1530,7 @@ export function GuestLandingView() {
                       y2="75"
                     />
                     <line
-                      stroke="#CBD5E1"
+                      stroke="#C5D0C9"
                       strokeWidth="1"
                       x1="100"
                       x2="147"
@@ -1554,7 +1538,7 @@ export function GuestLandingView() {
                       y2="165"
                     />
                     <line
-                      stroke="#CBD5E1"
+                      stroke="#C5D0C9"
                       strokeWidth="1"
                       x1="100"
                       x2="53"
@@ -1562,7 +1546,7 @@ export function GuestLandingView() {
                       y2="165"
                     />
                     <line
-                      stroke="#CBD5E1"
+                      stroke="#C5D0C9"
                       strokeWidth="1"
                       x1="100"
                       x2="24"
@@ -1570,16 +1554,16 @@ export function GuestLandingView() {
                       y2="75"
                     />
                     <polygon
-                      fill="rgba(0, 105, 72, 0.22)"
+                      fill="rgba(26, 77, 62, 0.22)"
                       points="100,24 170,78 143,158 59,160 28,78"
-                      stroke="#006948"
+                      stroke="#1A4D3E"
                       strokeWidth="2.5"
                     />
-                    <circle cx="100" cy="24" fill="#006948" r="4" />
-                    <circle cx="170" cy="78" fill="#006948" r="4" />
-                    <circle cx="143" cy="158" fill="#006948" r="4" />
-                    <circle cx="59" cy="160" fill="#006948" r="4" />
-                    <circle cx="28" cy="78" fill="#006948" r="4" />
+                    <circle cx="100" cy="24" fill="#1A4D3E" r="4" />
+                    <circle cx="170" cy="78" fill="#1A4D3E" r="4" />
+                    <circle cx="143" cy="158" fill="#1A4D3E" r="4" />
+                    <circle cx="59" cy="160" fill="#1A4D3E" r="4" />
+                    <circle cx="28" cy="78" fill="#1A4D3E" r="4" />
                   </svg>
                 </div>
 
@@ -1588,12 +1572,12 @@ export function GuestLandingView() {
                   {PILLAR_CRITERIA.map((item) => (
                     <div
                       key={item.label}
-                      className={`flex items-center justify-between p-2 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0]/60 ${
+                      className={`flex items-center justify-between p-2 rounded-xl bg-[#EBF0EC] border border-[#D4DDD7]/60 ${
                         item.fullWidth ? "col-span-2" : ""
                       }`}
                     >
-                      <span className="text-[#64748B]">{item.label}</span>
-                      <span className="text-[#006948] font-bold font-mono">
+                      <span className="text-[#505D56]">{item.label}</span>
+                      <span className="text-[#1A4D3E] font-bold font-mono">
                         {item.score}
                       </span>
                     </div>
@@ -1603,17 +1587,17 @@ export function GuestLandingView() {
             </TiltCard>
 
             {/* Trụ cột 2: Interactive Before & After Image Slider */}
-            <TiltCard className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-7 shadow-xs hover:shadow-card-hover transition-[box-shadow,border-color] duration-300 flex flex-col justify-between card-3d-tilt reveal-elem delay-200">
+            <TiltCard className="bg-white rounded-3xl border border-[#D4DDD7] p-6 sm:p-7 shadow-xs hover:shadow-card-hover transition-[box-shadow,border-color] duration-300 flex flex-col justify-between card-3d-tilt reveal-elem delay-200">
               <div>
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="w-9 h-9 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center font-bold text-sm shadow-xs">
+                  <span className="w-9 h-9 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center font-bold text-sm shadow-xs">
                     02
                   </span>
-                  <h3 className="font-headline-card text-lg font-bold text-[#0F172A]">
+                  <h3 className="font-headline-card text-lg font-bold text-[#151C18]">
                     Biên bản ảnh Trước &amp; Sau
                   </h3>
                 </div>
-                <p className="text-xs text-[#64748B] mb-5 leading-relaxed">
+                <p className="text-xs text-[#505D56] mb-5 leading-relaxed">
                   Kéo thanh trượt để so sánh trực quan ảnh hiện trạng TRƯỚC KHI
                   SỬA và kết quả SAU KHI SỬA được lưu trữ bất biến trên biên bản
                   điện tử.
@@ -1622,16 +1606,16 @@ export function GuestLandingView() {
                 <BeforeAfterSlider />
 
                 {/* GPS Verification Watermark Box */}
-                <div className="mt-4 p-3 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0] text-xs space-y-1.5">
-                  <div className="flex items-center justify-between text-[#64748B]">
+                <div className="mt-4 p-3 rounded-xl bg-[#EBF0EC] border border-[#D4DDD7] text-xs space-y-1.5">
+                  <div className="flex items-center justify-between text-[#505D56]">
                     <span>Tọa độ GPS đối soát:</span>
-                    <span className="font-mono font-medium text-[#0F172A]">
+                    <span className="font-mono font-medium text-[#151C18]">
                       10.8456° N, 106.7719° E
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[#64748B]">
+                  <div className="flex items-center justify-between text-[#505D56]">
                     <span>Nghiệm thu điện tử:</span>
-                    <span className="font-medium text-[#10B981] flex items-center gap-1">
+                    <span className="font-medium text-[#2D6E59] flex items-center gap-1">
                       <BadgeCheck className="w-3.5 h-3.5" /> Khớp 100% linh kiện
                       đã thay thế
                     </span>
@@ -1641,56 +1625,56 @@ export function GuestLandingView() {
             </TiltCard>
 
             {/* Trụ cột 3: Live 3-Minute Slot Hold & Dynamic Distance Fee Calculator */}
-            <TiltCard className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-7 shadow-xs hover:shadow-card-hover transition-[box-shadow,border-color] duration-300 flex flex-col justify-between card-3d-tilt reveal-elem delay-300">
+            <TiltCard className="bg-white rounded-3xl border border-[#D4DDD7] p-6 sm:p-7 shadow-xs hover:shadow-card-hover transition-[box-shadow,border-color] duration-300 flex flex-col justify-between card-3d-tilt reveal-elem delay-300">
               <div>
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="w-9 h-9 rounded-xl bg-[#ECFDF5] text-[#006948] flex items-center justify-center font-bold text-sm shadow-xs">
+                  <span className="w-9 h-9 rounded-xl bg-[#E3ECE8] text-[#1A4D3E] flex items-center justify-center font-bold text-sm shadow-xs">
                     03
                   </span>
-                  <h3 className="font-headline-card text-lg font-bold text-[#0F172A]">
+                  <h3 className="font-headline-card text-lg font-bold text-[#151C18]">
                     Giữ khung giờ 3 phút &amp; Biểu giá
                   </h3>
                 </div>
-                <p className="text-xs text-[#64748B] mb-5 leading-relaxed">
+                <p className="text-xs text-[#505D56] mb-5 leading-relaxed">
                   Tạm giữ lịch hẹn 3 phút chống trùng lịch ca làm việc, công
                   khai chính sách cước di chuyển rõ ràng theo khoảng cách thực
                   tế.
                 </p>
 
                 {/* Slot Widget Card */}
-                <div className="p-4 rounded-2xl bg-[#F1F5F9]/80 border border-[#E2E8F0] space-y-3.5">
+                <div className="p-4 rounded-2xl bg-[#EBF0EC]/80 border border-[#D4DDD7] space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#64748B]">
+                    <span className="text-xs font-semibold text-[#505D56]">
                       Khung giờ chọn mẫu:
                     </span>
-                    <span className="text-xs font-bold text-[#0F172A] px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] shadow-xs">
+                    <span className="text-xs font-bold text-[#151C18] px-2.5 py-1 rounded-lg bg-white border border-[#D4DDD7] shadow-xs">
                       14:00 - 15:30 Hôm nay
                     </span>
                   </div>
 
                   {/* Live Countdown Timer */}
-                  <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#006948]/20 flex items-center justify-between shadow-xs">
-                    <div className="flex items-center gap-2 text-[#006948]">
+                  <div className="p-3 rounded-xl bg-[#E3ECE8] border border-[#1A4D3E]/20 flex items-center justify-between shadow-xs">
+                    <div className="flex items-center gap-2 text-[#1A4D3E]">
                       <Timer className="w-4 h-4 animate-pulse" />
                       <span className="text-xs font-semibold">
                         Tạm giữ khung giờ hẹn:
                       </span>
                     </div>
-                    <span className="font-mono font-bold text-[#006948] text-base tabular-nums">
+                    <span className="font-mono font-bold text-[#1A4D3E] text-base tabular-nums">
                       {slotMinutesText}:{slotSecondsText}
                     </span>
                   </div>
 
                   {/* Dynamic Distance Fee Calculator */}
-                  <div className="pt-2 border-t border-[#E2E8F0] space-y-2">
+                  <div className="pt-2 border-t border-[#D4DDD7] space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <label
                         htmlFor="calc-dist-slider"
-                        className="font-semibold text-[#0F172A]"
+                        className="font-semibold text-[#151C18]"
                       >
                         Khoảng cách khách - NCC:
                       </label>
-                      <span className="font-mono font-bold text-[#006948]">
+                      <span className="font-mono font-bold text-[#1A4D3E]">
                         {calcDist <= 3
                           ? `${calcDist.toFixed(1)} km (Miễn phí)`
                           : `${calcDist.toFixed(1)} km`}
@@ -1704,11 +1688,11 @@ export function GuestLandingView() {
                       step={0.5}
                       value={calcDist}
                       onChange={(e) => setCalcDist(parseFloat(e.target.value))}
-                      className="w-full accent-[#006948] h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                      className="w-full accent-[#1A4D3E] h-1.5 bg-muted rounded-lg cursor-pointer"
                     />
-                    <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+                    <div className="flex items-center justify-between text-[11px] text-[#505D56]">
                       <span>Phí di chuyển tính thêm:</span>
-                      <strong className="text-[#0F172A] font-mono text-xs tabular-nums">
+                      <strong className="text-[#151C18] font-mono text-xs tabular-nums">
                         {calcDist <= 3
                           ? "0 đ (≤ 3km)"
                           : `+${formatVndSpaced(calcFee)} (+${calcExtraKm.toFixed(1)}km)`}
@@ -1716,7 +1700,7 @@ export function GuestLandingView() {
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]/70 text-[11px] text-[#64748B] leading-tight">
+                  <div className="p-2.5 rounded-lg bg-white border border-[#D4DDD7]/70 text-[11px] text-[#505D56] leading-tight">
                     💡 <strong>Quy chuẩn:</strong> ≤ 3km: Miễn phí (0đ). Khi
                     &gt; 3km: phụ thu cố định +5.000đ/km vào hóa đơn.
                   </div>
@@ -1732,28 +1716,28 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <section
         id="du-toan"
-        className="py-16 bg-[#F1F5F9]/40 border-b border-[#E2E8F0] relative z-10 scroll-mt-16"
+        className="py-16 bg-[#EBF0EC]/40 border-b border-[#D4DDD7] relative z-10 scroll-mt-16"
       >
         <div className="max-w-5xl mx-auto px-6">
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-xl p-6 sm:p-10 reveal-elem">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-[#E2E8F0]">
+          <div className="bg-white rounded-3xl border border-[#D4DDD7] shadow-xl p-6 sm:p-10 reveal-elem">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-[#D4DDD7]">
               <div>
-                <span className="px-3 py-1 rounded-full bg-[#ECFDF5] text-[#006948] font-semibold text-xs uppercase tracking-wider">
+                <span className="px-3 py-1 rounded-full bg-[#E3ECE8] text-[#1A4D3E] font-semibold text-xs uppercase tracking-wider">
                   CÔNG CỤ DỰ TOÁN
                 </span>
-                <h3 className="font-headline-section text-2xl sm:text-3xl font-bold text-[#0F172A] mt-2">
+                <h3 className="font-headline-section text-2xl sm:text-3xl font-bold text-[#151C18] mt-2">
                   Dự toán chi phí dịch vụ tức thì
                 </h3>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+                <p className="text-xs sm:text-sm text-[#505D56] mt-1">
                   Ước lượng chi phí cơ bản theo danh mục dịch vụ và phụ thu
                   khoảng cách GPS thực tế
                 </p>
               </div>
-              <div className="text-right flex md:flex-col items-center md:items-end justify-between bg-[#006948]/5 p-4 rounded-2xl border border-[#006948]/20">
-                <span className="text-xs text-[#64748B] font-medium">
+              <div className="text-right flex md:flex-col items-center md:items-end justify-between bg-[#1A4D3E]/5 p-4 rounded-2xl border border-[#1A4D3E]/20">
+                <span className="text-xs text-[#505D56] font-medium">
                   Chi phí ước tính:
                 </span>
-                <span className="font-mono text-2xl sm:text-3xl font-bold text-[#006948] tabular-nums">
+                <span className="font-mono text-2xl sm:text-3xl font-bold text-[#1A4D3E] tabular-nums">
                   {formatVndSpaced(estTotal)}
                 </span>
               </div>
@@ -1764,7 +1748,7 @@ export function GuestLandingView() {
               <div>
                 <label
                   htmlFor="est-service-category"
-                  className="block text-xs font-bold text-[#0F172A] uppercase tracking-wider mb-2"
+                  className="block text-xs font-bold text-[#151C18] uppercase tracking-wider mb-2"
                 >
                   1. Dịch vụ cần làm
                 </label>
@@ -1772,7 +1756,7 @@ export function GuestLandingView() {
                   id="est-service-category"
                   value={estCategorySlug}
                   onChange={(e) => setEstCategorySlug(e.target.value)}
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F1F5F9]/50 px-3 text-xs sm:text-sm font-medium text-[#0F172A] focus:ring-2 focus:ring-[#006948] focus:border-[#006948] focus:outline-none py-2.5 cursor-pointer"
+                  className="w-full rounded-xl border border-[#D4DDD7] bg-[#EBF0EC]/50 px-3 text-xs sm:text-sm font-medium text-[#151C18] focus:ring-2 focus:ring-[#1A4D3E] focus:border-[#1A4D3E] focus:outline-none py-2.5 cursor-pointer"
                 >
                   {displayCategories.map((cat) => {
                     const preset = getCategoryPreset(cat.slug);
@@ -1790,11 +1774,11 @@ export function GuestLandingView() {
                 <div className="flex items-center justify-between mb-2">
                   <label
                     htmlFor="est-dist-range"
-                    className="text-xs font-bold text-[#0F172A] uppercase tracking-wider"
+                    className="text-xs font-bold text-[#151C18] uppercase tracking-wider"
                   >
                     2. Khoảng cách GPS
                   </label>
-                  <span className="font-mono text-xs font-bold text-[#006948]">
+                  <span className="font-mono text-xs font-bold text-[#1A4D3E]">
                     {estDist.toFixed(1)} km
                   </span>
                 </div>
@@ -1806,24 +1790,24 @@ export function GuestLandingView() {
                   step={0.5}
                   value={estDist}
                   onChange={(e) => setEstDist(parseFloat(e.target.value))}
-                  className="w-full accent-[#006948] h-2 bg-slate-200 rounded-lg cursor-pointer mt-2"
+                  className="w-full accent-[#1A4D3E] h-2 bg-muted rounded-lg cursor-pointer mt-2"
                 />
-                <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-1">
+                <div className="flex items-center justify-between text-[11px] text-[#505D56] mt-1">
                   <span>≤ 3km: Miễn phí di chuyển</span>
                   <span>&gt;3km: +5k/km</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#64748B]">
+            <div className="mt-6 pt-4 border-t border-[#D4DDD7] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#505D56]">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#2D6E59] shrink-0" />
                 <span>
                   Tính đúng theo giá khởi điểm niêm yết &amp; miễn phí di
                   chuyển ≤ 3km
                 </span>
               </div>
-              <span className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#ECFDF5] border border-[#006948]/20 text-[#006948] font-semibold text-xs shrink-0">
+              <span className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#E3ECE8] border border-[#1A4D3E]/20 text-[#1A4D3E] font-semibold text-xs shrink-0">
                 Miễn phí ≤ 3km • Phụ thu +5.000đ/km vượt
               </span>
             </div>
@@ -1836,16 +1820,16 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <section
         id="nha-cung-cap"
-        className="py-20 bg-[#F8FAFC] relative z-10 scroll-mt-16"
+        className="py-20 bg-[#F5F7F5] relative z-10 scroll-mt-16"
       >
         <div className="max-w-7xl mx-auto px-6">
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4 reveal-elem">
             <div>
-              <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0F172A] mt-3">
+              <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#151C18] mt-3">
                 Hồ sơ Nhà cung cấp tiêu biểu đã xác thực quanh bạn
               </h2>
-              <p className="text-base text-[#64748B] mt-1 max-w-xl">
+              <p className="text-base text-[#505D56] mt-1 max-w-xl">
                 Lý lịch và năng lực đã được kiểm duyệt giấy tờ chứng nhận, đánh
                 giá trung thực từ các đơn hàng trước đó.
               </p>
@@ -1853,7 +1837,7 @@ export function GuestLandingView() {
             <div className="flex items-center gap-2">
               <Link
                 href="/map"
-                className="inline-flex items-center gap-1.5 text-[#006948] hover:text-[#047857] font-semibold text-sm transition-colors group"
+                className="inline-flex items-center gap-1.5 text-[#1A4D3E] hover:text-[#123B2F] font-semibold text-sm transition-colors group"
               >
                 <span>Xem tất cả trên bản đồ quét</span>
                 <MapIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -1867,22 +1851,22 @@ export function GuestLandingView() {
               {[...Array(6)].map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-5 animate-pulse"
+                  className="bg-white rounded-3xl border border-[#D4DDD7] p-6 space-y-5 animate-pulse"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-2xl bg-[#F1F5F9]" />
+                    <div className="w-14 h-14 rounded-2xl bg-[#EBF0EC]" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-4 w-32 bg-[#F1F5F9] rounded" />
-                      <div className="h-3 w-24 bg-[#F1F5F9] rounded" />
+                      <div className="h-4 w-32 bg-[#EBF0EC] rounded" />
+                      <div className="h-3 w-24 bg-[#EBF0EC] rounded" />
                     </div>
                   </div>
-                  <div className="h-5 w-4/5 bg-[#F1F5F9] rounded" />
-                  <div className="grid grid-cols-3 gap-2 py-3 border-y border-[#E2E8F0]">
-                    <div className="h-8 bg-[#F1F5F9] rounded" />
-                    <div className="h-8 bg-[#F1F5F9] rounded" />
-                    <div className="h-8 bg-[#F1F5F9] rounded" />
+                  <div className="h-5 w-4/5 bg-[#EBF0EC] rounded" />
+                  <div className="grid grid-cols-3 gap-2 py-3 border-y border-[#D4DDD7]">
+                    <div className="h-8 bg-[#EBF0EC] rounded" />
+                    <div className="h-8 bg-[#EBF0EC] rounded" />
+                    <div className="h-8 bg-[#EBF0EC] rounded" />
                   </div>
-                  <div className="h-10 bg-[#F1F5F9] rounded-xl" />
+                  <div className="h-10 bg-[#EBF0EC] rounded-xl" />
                 </div>
               ))}
             </div>
@@ -1895,50 +1879,50 @@ export function GuestLandingView() {
                 return (
                   <div
                     key={item.id}
-                    className={`bg-white rounded-3xl border border-[#E2E8F0] p-6 shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between reveal-elem ${delayClass}`}
+                    className={`bg-white rounded-3xl border border-[#D4DDD7] p-6 shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between reveal-elem ${delayClass}`}
                   >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div className="relative shrink-0">
-                          <Avatar className="w-14 h-14 rounded-2xl border border-[#E2E8F0]">
+                          <Avatar className="w-14 h-14 rounded-2xl border border-[#D4DDD7]">
                             <AvatarImage
                               src={item.provider?.avatar ?? undefined}
                               alt={item.provider?.displayName}
                               className="object-cover"
                             />
-                            <AvatarFallback className="rounded-2xl bg-[#ECFDF5] text-[#006948] font-bold text-base">
+                            <AvatarFallback className="rounded-2xl bg-[#E3ECE8] text-[#1A4D3E] font-bold text-base">
                               {item.provider?.displayName?.charAt(0) || "T"}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#10B981] border-2 border-white flex items-center justify-center text-white text-[9px] font-bold">
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#2D6E59] border-2 border-white flex items-center justify-center text-white text-[9px] font-bold">
                             ✓
                           </span>
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-headline-card text-base font-bold text-[#0F172A] truncate">
+                            <span className="font-headline-card text-base font-bold text-[#151C18] truncate">
                               {item.provider?.displayName}
                             </span>
-                            <BadgeCheck className="w-4 h-4 text-[#006948] shrink-0" />
+                            <BadgeCheck className="w-4 h-4 text-[#1A4D3E] shrink-0" />
                           </div>
-                          <p className="text-xs text-[#64748B] truncate">
+                          <p className="text-xs text-[#505D56] truncate">
                             Chuyên {item.category?.name || "Dịch vụ gia đình"}
                           </p>
                         </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#006948] font-semibold text-[11px] flex items-center gap-1 shadow-xs shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-[#E3ECE8] text-[#1A4D3E] font-semibold text-[11px] flex items-center gap-1 shadow-xs shrink-0">
                         <CheckCircle2 className="w-3 h-3" /> Đã xác thực
                       </span>
                     </div>
 
                     {/* Tên dịch vụ & Khu vực */}
                     <div className="mt-4">
-                      <h3 className="font-headline-card text-[17px] font-bold text-[#0F172A] leading-snug line-clamp-2">
+                      <h3 className="font-headline-card text-[17px] font-bold text-[#151C18] leading-snug line-clamp-2">
                         {item.title}
                       </h3>
-                      <p className="mt-1 text-xs text-[#64748B] flex items-center gap-1 truncate">
-                        <MapPin className="w-3.5 h-3.5 text-[#006948] shrink-0" />
+                      <p className="mt-1 text-xs text-[#505D56] flex items-center gap-1 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-[#1A4D3E] shrink-0" />
                         <span className="truncate">
                           {item.provider?.areaName || "Quận 9, TP. Hồ Chí Minh"}
                         </span>
@@ -1946,51 +1930,51 @@ export function GuestLandingView() {
                     </div>
 
                     {/* Stats Grid */}
-                    <div className="mt-4 grid grid-cols-3 gap-2 py-3 border-y border-[#E2E8F0] text-center">
+                    <div className="mt-4 grid grid-cols-3 gap-2 py-3 border-y border-[#D4DDD7] text-center">
                       <div>
                         {item.provider.reviewCount > 0 ? (
                           <>
-                            <span className="text-sm font-bold text-[#0F172A] flex items-center justify-center gap-1">
-                              <Star className="w-3.5 h-3.5 fill-[#D97706] text-[#D97706]" />{" "}
+                            <span className="text-sm font-bold text-[#151C18] flex items-center justify-center gap-1">
+                              <Star className="w-3.5 h-3.5 fill-[#B3671F] text-[#B3671F]" />{" "}
                               {item.provider.ratingAverage.toFixed(1)}
                             </span>
-                            <span className="block text-[11px] text-[#64748B]">
+                            <span className="block text-[11px] text-[#505D56]">
                               {item.provider.reviewCount} đánh giá
                             </span>
                           </>
                         ) : (
                           <>
-                            <span className="text-xs font-semibold text-[#64748B] flex items-center justify-center gap-1">
-                              <Star className="w-3.5 h-3.5 text-[#94A3B8]" /> Mới
+                            <span className="text-xs font-semibold text-[#505D56] flex items-center justify-center gap-1">
+                              <Star className="w-3.5 h-3.5 text-[#6E7B74]" /> Mới
                             </span>
-                            <span className="block text-[11px] text-[#64748B]">
+                            <span className="block text-[11px] text-[#505D56]">
                               Chưa có đánh giá
                             </span>
                           </>
                         )}
                       </div>
                       <div>
-                        <span className="block text-sm font-bold text-[#0F172A] font-mono">
+                        <span className="block text-sm font-bold text-[#151C18] font-mono">
                           {item.durationMinutes} phút
                         </span>
-                        <span className="block text-[11px] text-[#64748B]">
+                        <span className="block text-[11px] text-[#505D56]">
                           Thời lượng
                         </span>
                       </div>
                       <div>
-                        <span className="block text-sm font-bold text-[#006948] font-mono">
+                        <span className="block text-sm font-bold text-[#1A4D3E] font-mono">
                           {item.provider?.experienceYears || 0} năm
                         </span>
-                        <span className="block text-[11px] text-[#64748B]">
+                        <span className="block text-[11px] text-[#505D56]">
                           Kinh nghiệm
                         </span>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between text-xs text-[#64748B]">
+                    <div className="mt-4 flex items-center justify-between text-xs text-[#505D56]">
                       <span>
                         Giá:{" "}
-                        <strong className="text-[#0F172A] font-bold tabular-nums">
+                        <strong className="text-[#151C18] font-bold tabular-nums">
                           {formatCurrency(item.basePrice)}
                         </strong>{" "}
                         <span className="text-[11px]">
@@ -1998,13 +1982,13 @@ export function GuestLandingView() {
                         </span>
                       </span>
                       {item.provider?.isOnline !== false ? (
-                        <span className="text-[#10B981] font-medium flex items-center gap-1.5 shrink-0">
-                          <span className="w-2 h-2 rounded-full bg-[#10B981] animate-ping" />{" "}
+                        <span className="text-[#2D6E59] font-medium flex items-center gap-1.5 shrink-0">
+                          <span className="w-2 h-2 rounded-full bg-[#2D6E59] animate-ping" />{" "}
                           <span>Sẵn sàng nhận việc</span>
                         </span>
                       ) : (
-                        <span className="text-[#64748B] font-medium flex items-center gap-1.5 shrink-0">
-                          <span className="w-2 h-2 rounded-full bg-[#94A3B8]" />{" "}
+                        <span className="text-[#505D56] font-medium flex items-center gap-1.5 shrink-0">
+                          <span className="w-2 h-2 rounded-full bg-[#6E7B74]" />{" "}
                           <span>Tạm nghỉ</span>
                         </span>
                       )}
@@ -2016,7 +2000,7 @@ export function GuestLandingView() {
                     <button
                       type="button"
                       onClick={() => handleOpenDetail(item)}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#006948] text-[#006948] hover:bg-[#006948] hover:text-white font-semibold text-xs transition-colors flex items-center justify-center shadow-xs cursor-pointer"
+                      className="w-full py-2.5 px-4 rounded-xl border border-[#1A4D3E] text-[#1A4D3E] hover:bg-[#1A4D3E] hover:text-white font-semibold text-xs transition-colors flex items-center justify-center shadow-xs cursor-pointer"
                     >
                       Chi tiết dịch vụ
                     </button>
@@ -2039,10 +2023,10 @@ export function GuestLandingView() {
         <div className="max-w-7xl mx-auto px-6">
           {/* Section Header */}
           <div className="text-center max-w-2xl mx-auto mb-16 reveal-elem">
-            <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0F172A] mt-3">
+            <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#151C18] mt-3">
               Quy trình 3 bước đặt lịch nhanh chóng &amp; tin cậy
             </h2>
-            <p className="text-base sm:text-lg text-[#64748B] mt-2">
+            <p className="text-base sm:text-lg text-[#505D56] mt-2">
               Chủ động thời gian, biết trước chi phí và nghiệm thu có căn cứ
               trước khi thanh toán.
             </p>
@@ -2058,20 +2042,20 @@ export function GuestLandingView() {
               return (
                 <div
                   key={item.step}
-                  className={`relative bg-white rounded-3xl border border-[#E2E8F0] p-7 shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between reveal-elem ${delayClass}`}
+                  className={`relative bg-white rounded-3xl border border-[#D4DDD7] p-7 shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between reveal-elem ${delayClass}`}
                 >
                   <div>
-                    <div className="w-12 h-12 rounded-2xl bg-[#006948] text-white flex items-center justify-center font-bold text-lg mb-6 shadow-glow">
+                    <div className="w-12 h-12 rounded-2xl bg-[#1A4D3E] text-white flex items-center justify-center font-bold text-lg mb-6 shadow-glow">
                       {item.step}
                     </div>
-                    <h3 className="font-headline-card text-lg font-bold text-[#0F172A]">
+                    <h3 className="font-headline-card text-lg font-bold text-[#151C18]">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-[#64748B] mt-2.5 leading-relaxed">
+                    <p className="text-xs text-[#505D56] mt-2.5 leading-relaxed">
                       {item.description}
                     </p>
                   </div>
-                  <div className="mt-6 pt-4 border-t border-[#E2E8F0] flex items-center gap-2 text-xs text-[#006948] font-medium">
+                  <div className="mt-6 pt-4 border-t border-[#D4DDD7] flex items-center gap-2 text-xs text-[#1A4D3E] font-medium">
                     <FooterIcon className="w-4 h-4 shrink-0" />
                     <span>{item.footerText}</span>
                   </div>
@@ -2087,12 +2071,12 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <section
         id="bat-dau"
-        className="py-16 sm:py-20 bg-white/85 backdrop-blur-md border-t border-[#E2E8F0] relative z-10 scroll-mt-16"
+        className="py-16 sm:py-20 bg-white/85 backdrop-blur-md border-t border-[#D4DDD7] relative z-10 scroll-mt-16"
       >
         <div className="max-w-7xl mx-auto px-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 reveal-elem">
             {/* Panel trái: Customer CTA */}
-            <div className="bg-gradient-to-br from-[#006948] to-[#064e3b] rounded-3xl p-8 lg:p-12 text-white flex flex-col justify-between shadow-xl relative overflow-hidden hover:-translate-y-0.5 transition-all duration-200">
+            <div className="bg-gradient-to-br from-[#1A4D3E] to-[#172721] rounded-3xl p-8 lg:p-12 text-white flex flex-col justify-between shadow-xl relative overflow-hidden hover:-translate-y-0.5 transition-all duration-200">
               <div className="absolute -right-10 -bottom-10 opacity-15 pointer-events-none">
                 <Wrench className="w-56 h-56" />
               </div>
@@ -2110,20 +2094,20 @@ export function GuestLandingView() {
                 </p>
                 <ul className="mt-6 space-y-2.5 text-xs font-medium">
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#B3671F] shrink-0" />
                     <span>
                       Quét tìm nhà cung cấp gần nhất theo tọa độ GPS thực tế
                     </span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#B3671F] shrink-0" />
                     <span>
                       Miễn phí di chuyển trong 3km đầu, niêm yết giá cơ bản rõ
                       ràng
                     </span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#B3671F] shrink-0" />
                     <span>
                       Đối chiếu hình ảnh trước và sau khi thực hiện có căn cứ
                     </span>
@@ -2133,7 +2117,7 @@ export function GuestLandingView() {
               <div className="mt-8 relative z-10">
                 <Link
                   href="/map"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#006948] hover:bg-[#F1F5F9] font-bold text-xs shadow-lg transition active:scale-95 group"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#1A4D3E] hover:bg-[#EBF0EC] font-bold text-xs shadow-lg transition active:scale-95 group"
                 >
                   <LocateFixed className="w-4 h-4 transition-transform group-hover:scale-110" />
                   <span>Tìm nhà cung cấp quanh đây</span>
@@ -2142,36 +2126,36 @@ export function GuestLandingView() {
             </div>
 
             {/* Panel phải: Provider Partner CTA */}
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 lg:p-12 text-[#0F172A] flex flex-col justify-between shadow-lg relative overflow-hidden hover:-translate-y-0.5 transition-all duration-200">
+            <div className="bg-white rounded-3xl border border-[#D4DDD7] p-8 lg:p-12 text-[#151C18] flex flex-col justify-between shadow-lg relative overflow-hidden hover:-translate-y-0.5 transition-all duration-200">
               <div className="absolute -right-10 -bottom-10 opacity-5 pointer-events-none">
                 <Handshake className="w-56 h-56" />
               </div>
               <div className="relative z-10">
-                <span className="px-3.5 py-1 rounded-full bg-[#ECFDF5] text-[#006948] font-semibold text-xs uppercase tracking-wider">
+                <span className="px-3.5 py-1 rounded-full bg-[#E3ECE8] text-[#1A4D3E] font-semibold text-xs uppercase tracking-wider">
                   Gia Nhập Đối Tác
                 </span>
                 <h3 className="font-headline-section text-2xl lg:text-3xl font-bold mt-4 leading-tight">
                   Bạn muốn mở rộng khách hàng và tăng thu nhập?
                 </h3>
-                <p className="text-sm text-[#64748B] mt-2 max-w-md leading-relaxed">
+                <p className="text-sm text-[#505D56] mt-2 max-w-md leading-relaxed">
                   Đăng ký hồ sơ nhà cung cấp trên Servigo để nhận lịch hẹn quanh
                   bán kính hoạt động của bạn với quy trình quản lý rõ ràng.
                 </p>
-                <ul className="mt-6 space-y-2.5 text-xs font-medium text-[#64748B]">
+                <ul className="mt-6 space-y-2.5 text-xs font-medium text-[#505D56]">
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#006948] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#1A4D3E] shrink-0" />
                     <span>
                       Nhận lịch hẹn chủ động theo khung giờ rảnh tự thiết lập
                     </span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#006948] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#1A4D3E] shrink-0" />
                     <span>
                       Bán kính phục vụ linh hoạt 2km – 20km từ vị trí làm việc
                     </span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#006948] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#1A4D3E] shrink-0" />
                     <span>
                       Cơ chế đối soát công bằng, xây dựng uy tín dựa trên đánh
                       giá thực
@@ -2182,7 +2166,7 @@ export function GuestLandingView() {
               <div className="mt-8 relative z-10">
                 <Link
                   href="/provider/register"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#006948] text-white hover:bg-[#047857] font-bold text-xs shadow-glow transition active:scale-95 group"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#1A4D3E] text-white hover:bg-[#123B2F] font-bold text-xs shadow-glow transition active:scale-95 group"
                 >
                   <Handshake className="w-4 h-4 transition-transform group-hover:scale-110" />
                   <span>Trở thành nhà cung cấp</span>
@@ -2198,14 +2182,14 @@ export function GuestLandingView() {
       {/* ========================================== */}
       <section
         id="faq"
-        className="py-20 bg-[#F8FAFC] border-t border-[#E2E8F0] relative z-10 scroll-mt-16"
+        className="py-20 bg-[#F5F7F5] border-t border-[#D4DDD7] relative z-10 scroll-mt-16"
       >
         <div className="max-w-4xl mx-auto px-6">
           <div className="text-center mb-10 reveal-elem">
-            <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0F172A]">
+            <h2 className="font-headline-section text-2xl sm:text-3xl lg:text-4xl font-bold text-[#151C18]">
               Câu hỏi thường gặp
             </h2>
-            <p className="text-sm sm:text-base text-[#64748B] mt-2">
+            <p className="text-sm sm:text-base text-[#505D56] mt-2">
               Thông tin rõ ràng về cách tính phí di chuyển, quy ước đơn giá, giữ
               chỗ 3 phút và quy trình đối tác trên Servigo.
             </p>
@@ -2222,8 +2206,8 @@ export function GuestLandingView() {
                   onClick={() => setFaqGroup(tab.id)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     active
-                      ? "bg-[#006948] text-white shadow-xs"
-                      : "bg-white border border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A]"
+                      ? "bg-[#1A4D3E] text-white shadow-xs"
+                      : "bg-white border border-[#D4DDD7] text-[#505D56] hover:text-[#151C18]"
                   }`}
                 >
                   {tab.label}
@@ -2242,26 +2226,26 @@ export function GuestLandingView() {
                 <div
                   key={item.question}
                   data-open={isOpen ? "true" : "false"}
-                  className="faq-item bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-xs"
+                  className="faq-item bg-white rounded-2xl border border-[#D4DDD7] overflow-hidden shadow-xs"
                 >
                   <button
                     type="button"
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#F1F5F9]/40 transition cursor-pointer"
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#EBF0EC]/40 transition cursor-pointer"
                   >
-                    <span className="text-sm sm:text-base font-bold text-[#0F172A]">
+                    <span className="text-sm sm:text-base font-bold text-[#151C18]">
                       {item.question}
                     </span>
                     <ChevronDown
                       className={`faq-chevron w-5 h-5 shrink-0 ${
-                        isOpen ? "text-[#006948]" : "text-[#64748B]"
+                        isOpen ? "text-[#1A4D3E]" : "text-[#505D56]"
                       }`}
                     />
                   </button>
                   <div className="faq-body">
                     <div className="faq-inner">
-                      <div className="px-5 pb-4 pt-2 text-xs sm:text-sm text-[#64748B] leading-relaxed border-t border-[#E2E8F0]/60">
+                      <div className="px-5 pb-4 pt-2 text-xs sm:text-sm text-[#505D56] leading-relaxed border-t border-[#D4DDD7]/60">
                         {item.answer}
                       </div>
                     </div>
@@ -2276,47 +2260,32 @@ export function GuestLandingView() {
       {/* ========================================== */}
       {/* 10. FOOTER (Chỉ chứa mục & liên kết thật)  */}
       {/* ========================================== */}
-      <footer className="bg-white border-t border-[#E2E8F0] relative z-10">
+      <footer className="bg-white border-t border-[#D4DDD7] relative z-10">
         <div className="max-w-7xl mx-auto px-6 py-12 lg:py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
             {/* Cột 1: Servigo */}
             <div className="lg:col-span-5 space-y-4">
-              <a
-                href="#top"
-                className="inline-flex items-center gap-2.5 group"
-              >
-                <div className="w-9 h-9 rounded-xl bg-[#006948] flex items-center justify-center text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div className="flex items-baseline tracking-tight">
-                  <span className="font-headline-card text-[22px] font-bold text-[#0F172A]">
-                    Servi
-                  </span>
-                  <span className="font-headline-card text-[22px] font-bold text-[#006948]">
-                    go
-                  </span>
-                </div>
-              </a>
-              <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed max-w-sm">
+              <BrandLogo href="#top" size="md" />
+              <p className="text-xs sm:text-sm text-[#505D56] leading-relaxed max-w-sm">
                 Nền tảng kết nối khách hàng với nhà cung cấp dịch vụ gia đình
                 theo tọa độ GPS thực tế và báo giá công khai.
               </p>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-xs font-medium text-[#0F172A]">
-                <MapPin className="w-4 h-4 text-[#006948]" />
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EBF0EC] border border-[#D4DDD7] text-xs font-medium text-[#151C18]">
+                <MapPin className="w-4 h-4 text-[#1A4D3E]" />
                 <span>Khu vực phục vụ: Quận 9, TP. Hồ Chí Minh</span>
               </div>
             </div>
 
             {/* Cột 2: Khám phá */}
             <div className="lg:col-span-2">
-              <h3 className="font-sans-ui text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-4">
+              <h3 className="font-sans-ui text-xs font-bold uppercase tracking-wider text-[#151C18] mb-4">
                 Khám phá
               </h3>
-              <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
+              <ul className="space-y-2.5 text-xs sm:text-sm text-[#505D56]">
                 <li>
                   <Link
                     href="/map"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Bản đồ dịch vụ
                   </Link>
@@ -2324,7 +2293,7 @@ export function GuestLandingView() {
                 <li>
                   <a
                     href="#quy-trinh"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Quy trình đặt lịch
                   </a>
@@ -2332,7 +2301,7 @@ export function GuestLandingView() {
                 <li>
                   <a
                     href="#nha-cung-cap"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Nhà cung cấp
                   </a>
@@ -2340,7 +2309,7 @@ export function GuestLandingView() {
                 <li>
                   <a
                     href="#faq"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Câu hỏi thường gặp
                   </a>
@@ -2350,14 +2319,14 @@ export function GuestLandingView() {
 
             {/* Cột 3: Lĩnh vực */}
             <div className="lg:col-span-2">
-              <h3 className="font-sans-ui text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-4">
+              <h3 className="font-sans-ui text-xs font-bold uppercase tracking-wider text-[#151C18] mb-4">
                 Lĩnh vực
               </h3>
-              <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
+              <ul className="space-y-2.5 text-xs sm:text-sm text-[#505D56]">
                 <li>
                   <a
                     href="#danh-muc"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Sửa điện lạnh
                   </a>
@@ -2365,7 +2334,7 @@ export function GuestLandingView() {
                 <li>
                   <a
                     href="#danh-muc"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Sửa điện nước
                   </a>
@@ -2373,7 +2342,7 @@ export function GuestLandingView() {
                 <li>
                   <a
                     href="#danh-muc"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Sửa khóa &amp; Cửa cuốn
                   </a>
@@ -2381,7 +2350,7 @@ export function GuestLandingView() {
                 <li>
                   <a
                     href="#danh-muc"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Vệ sinh nhà cửa
                   </a>
@@ -2391,14 +2360,14 @@ export function GuestLandingView() {
 
             {/* Cột 4: Tài khoản */}
             <div className="lg:col-span-3">
-              <h3 className="font-sans-ui text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-4">
+              <h3 className="font-sans-ui text-xs font-bold uppercase tracking-wider text-[#151C18] mb-4">
                 Tài khoản
               </h3>
-              <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
+              <ul className="space-y-2.5 text-xs sm:text-sm text-[#505D56]">
                 <li>
                   <Link
                     href="/auth/signin"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Đăng nhập
                   </Link>
@@ -2406,7 +2375,7 @@ export function GuestLandingView() {
                 <li>
                   <Link
                     href="/auth/signup"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Đăng ký khách hàng
                   </Link>
@@ -2414,7 +2383,7 @@ export function GuestLandingView() {
                 <li>
                   <Link
                     href="/provider/register"
-                    className="hover:text-[#006948] transition-colors"
+                    className="hover:text-[#1A4D3E] transition-colors"
                   >
                     Trở thành nhà cung cấp
                   </Link>
@@ -2424,11 +2393,11 @@ export function GuestLandingView() {
           </div>
 
           {/* Dòng cuối */}
-          <div className="mt-10 pt-6 border-t border-[#E2E8F0] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
+          <div className="mt-10 pt-6 border-t border-[#D4DDD7] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#505D56]">
             <p>© 2026 Servigo</p>
             <a
               href="#top"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] hover:border-[#006948]/50 hover:text-[#006948] font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EBF0EC] border border-[#D4DDD7] text-[#151C18] hover:border-[#1A4D3E]/50 hover:text-[#1A4D3E] font-semibold transition-colors"
             >
               <span>Lên đầu trang</span>
               <ArrowUp className="w-3.5 h-3.5" />

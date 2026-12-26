@@ -1,12 +1,13 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import { useMyProviderProfile, useUpdateServiceArea } from "@/hooks/use-provider";
 import { useMyAvailability, useReplaceAvailability } from "@/hooks/use-schedule";
 import { toastApiError } from "@/lib/api/api-error";
 import type { ProviderServiceAreaItem } from "@/services/provider.services";
 import type { AvailabilityBlock } from "@/services/schedule.services";
-import { BadgeCheck, Loader2, Save, SlidersHorizontal } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -70,8 +71,8 @@ export function ProviderScheduleView() {
     return (
       <PageShell>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="h-[520px] animate-pulse rounded-2xl bg-muted lg:col-span-7" />
-          <div className="h-[520px] animate-pulse rounded-2xl bg-muted lg:col-span-5" />
+          <div className="h-[520px] animate-pulse rounded-[10px] bg-muted lg:col-span-7" />
+          <div className="h-[520px] animate-pulse rounded-[10px] bg-muted lg:col-span-5" />
         </div>
       </PageShell>
     );
@@ -80,8 +81,8 @@ export function ProviderScheduleView() {
   if (!isApproved) {
     return (
       <PageShell>
-        <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-xs">
-          <p className="font-semibold text-foreground">Hồ sơ nhà cung cấp chưa được duyệt</p>
+        <div className="rounded-[10px] border border-border bg-card p-8 text-center">
+          <p className="font-semibold text-foreground">Hồ sơ thợ chưa được duyệt</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Bạn cần có hồ sơ đã được duyệt trước khi thiết lập lịch làm việc.
           </p>
@@ -99,7 +100,7 @@ export function ProviderScheduleView() {
   if (isError || !blocks) {
     return (
       <PageShell>
-        <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-[10px] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Không tải được lịch làm việc, bạn hãy tải lại trang.
         </p>
       </PageShell>
@@ -204,28 +205,31 @@ function ScheduleEditor({
         </div>
       </PageShell>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:left-64">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span
-              className={`size-2 rounded-full ${isDirty ? "bg-warning" : "bg-primary"}`}
-            />
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur-xs lg:left-64">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
             <span>
-              Đã chọn: <strong className="text-foreground">{activeCount}/7 ngày nhận lịch</strong>{" "}
-              • Bán kính{" "}
-              <strong className="text-foreground">{formatKm(area.radiusKm)} km</strong>
-              {isDirty && <span className="ml-2 text-warning">(chưa lưu)</span>}
+              Đã chọn: <strong className="font-mono text-foreground tabular-nums">{activeCount}/7</strong> ngày nhận lịch
             </span>
+            <span className="hidden h-3.5 w-px bg-border sm:inline-block" aria-hidden="true" />
+            <span>
+              Bán kính <strong className="font-mono text-foreground tabular-nums">{formatKm(area.radiusKm)} km</strong>
+            </span>
+            {isDirty && (
+              <span className="rounded-md bg-warning-subtle px-2 py-0.5 text-xs font-medium text-warning">
+                Chưa lưu
+              </span>
+            )}
           </p>
           <Button
             type="button"
             size="lg"
             onClick={() => void handleSave()}
             disabled={isSaving}
-            className="px-4"
+            className="h-10 rounded-md px-4"
           >
             {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
-            {isSaving ? "Đang lưu..." : "Lưu cấu hình lịch & vùng phục vụ"}
+            {isSaving ? "Đang lưu..." : "Lưu lịch và vùng phục vụ"}
           </Button>
         </div>
       </div>
@@ -235,26 +239,15 @@ function ScheduleEditor({
 
 function PageShell({ children, verified = false }: { children: React.ReactNode; verified?: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 pt-8 pb-32 sm:px-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 pt-6 pb-32 sm:px-6 sm:pt-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            <SlidersHorizontal className="size-3.5" />
-            Cấu hình phân hệ đối tác
-          </span>
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Lịch làm việc &amp; Vùng phục vụ
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Lịch và vùng phục vụ
           </h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground sm:text-base">
-            Thiết lập khung giờ tiếp nhận đơn hàng trong tuần, đăng ký ngày nghỉ và bán kính phục
-            vụ khách hàng theo quy chuẩn Servigo.
-          </p>
         </div>
         {verified && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-success/30 bg-success-subtle px-3 py-1.5 text-xs font-semibold text-success sm:self-auto">
-            <BadgeCheck className="size-4" />
-            Trạng thái: Đã xác thực hồ sơ
-          </span>
+          <StatusLabel tone="success">Hồ sơ đã xác thực</StatusLabel>
         )}
       </div>
       {children}

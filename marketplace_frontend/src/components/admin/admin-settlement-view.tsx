@@ -1,6 +1,6 @@
 "use client";
 
-import { PaymentModeBadge } from "@/components/booking/booking-payment-card";
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,7 +18,7 @@ import {
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
-import type { EligibleSettlement, PaymentMode, ProviderSettlement } from "@/types/booking.types";
+import type { EligibleSettlement, ProviderSettlement } from "@/types/booking.types";
 import {
   ChevronLeft,
   ChevronRight,
@@ -32,16 +32,6 @@ import Link from "next/link";
 import { useState } from "react";
 
 type Tab = "eligible" | "recorded";
-
-function ModeTag({ mode }: { mode: PaymentMode }) {
-  return mode === "DEMO" ? (
-    <PaymentModeBadge mode="DEMO" />
-  ) : (
-    <span className="inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
-      PayOS thật
-    </span>
-  );
-}
 
 function Pager({
   page,
@@ -65,7 +55,7 @@ function Pager({
       >
         <ChevronLeft className="size-4" />
       </Button>
-      <span className="text-sm text-muted-foreground">
+      <span className="font-mono text-sm text-muted-foreground tabular-nums">
         Trang {page}/{totalPages}
       </span>
       <Button
@@ -105,34 +95,54 @@ function SettlementCard({
   ];
 
   return (
-    <li className="@container min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
+    <li className="@container min-w-0 rounded-[10px] border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link
           href={adminBookingHref(item.bookingId, "settlements")}
-          className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-md font-mono text-sm font-semibold text-primary tabular-nums hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="[overflow-wrap:anywhere]">#{item.bookingCode}</span>
           <ExternalLink className="size-3.5 shrink-0" />
         </Link>
-        <ModeTag mode={item.paymentMode} />
       </div>
       {!recorded && (
-        <h2 className="mt-2 text-base font-semibold wrap-anywhere">{item.serviceTitle}</h2>
+        <h2 className="mt-2 font-serif text-base font-semibold text-foreground wrap-anywhere">
+          {item.serviceTitle}
+        </h2>
       )}
-      <p className="mt-1.5 text-sm text-muted-foreground wrap-anywhere">
-        Thợ {item.providerName ?? "—"} ·{" "}
-        {recorded
-          ? `Ghi nhận bởi ${item.recordedByName ?? "admin"} lúc ${formatVnDateTime(item.recordedAt)}`
-          : `Khách ${item.customerName ?? "—"} · Hoàn tất ${formatVnDateTime(item.completedAt)}`}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground wrap-anywhere">
+        <span>Thợ {item.providerName ?? "—"}</span>
+        {recorded ? (
+          <span>
+            Ghi nhận bởi {item.recordedByName ?? "admin"} lúc{" "}
+            <span className="font-mono text-xs tabular-nums">
+              {formatVnDateTime(item.recordedAt)}
+            </span>
+          </span>
+        ) : (
+          <>
+            <span>Khách {item.customerName ?? "—"}</span>
+            <span>
+              Hoàn tất{" "}
+              <span className="font-mono text-xs tabular-nums">
+                {formatVnDateTime(item.completedAt)}
+              </span>
+            </span>
+          </>
+        )}
       </p>
       {!recorded && item.settlementDueAt && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Hệ thống tự ghi nhận lúc {formatVnDateTime(item.settlementDueAt)} nếu bạn chưa xử lý.
+        <p className="mt-1 text-xs text-muted-foreground">
+          Hệ thống tự ghi nhận lúc{" "}
+          <span className="font-mono text-foreground tabular-nums">
+            {formatVnDateTime(item.settlementDueAt)}
+          </span>{" "}
+          nếu bạn chưa xử lý.
         </p>
       )}
       <div className="my-5 grid gap-3 text-sm @min-[34rem]:grid-cols-2 @min-[34rem]:gap-10">
         {[costs, payments].map((group) => (
-          <dl key={group[0][0]} className="min-w-0 space-y-3">
+          <dl key={group[0][0]} className="min-w-0 space-y-2.5">
             {group.map(([label, value]) => (
               <div
                 key={label}
@@ -141,8 +151,8 @@ function SettlementCard({
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd
                   className={cn(
-                    "ml-auto font-semibold tabular-nums",
-                    value.startsWith("-") && "text-destructive",
+                    "ml-auto font-mono font-semibold tabular-nums",
+                    value.startsWith("-") ? "text-destructive" : "text-foreground",
                   )}
                 >
                   {value}
@@ -152,19 +162,20 @@ function SettlementCard({
           </dl>
         ))}
       </div>
-      <div className="flex flex-col gap-4 border-t pt-4 @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:justify-between">
+      <div className="flex flex-col gap-4 border-t border-border pt-4 @min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">
-            {recorded ? "Thực nhận quyết toán (mô phỏng)" : "Quyết toán cho Thợ"}
+          <p className="text-xs text-muted-foreground">
+            {recorded ? "Thực nhận quyết toán" : "Quyết toán cho thợ"}
           </p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-primary">
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-primary">
             {formatVnd(item.netAmount)}
           </p>
         </div>
         {children ?? (
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
-            <ClipboardCheck className="size-4" /> Đã ghi nhận
-          </span>
+          <StatusLabel tone="success" className="gap-1.5 px-2.5 py-1 text-xs font-medium">
+            <ClipboardCheck className="size-3.5" />
+            <span>Đã ghi nhận</span>
+          </StatusLabel>
         )}
       </div>
     </li>
@@ -183,11 +194,11 @@ function EligibleList() {
     !items.some((item) => item.bookingId === target?.bookingId);
 
   if (isLoading) {
-    return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
+    return <div className="h-40 animate-pulse rounded-[10px] bg-muted" />;
   }
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
+      <div className="rounded-[10px] border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
         Chưa có đơn nào đủ điều kiện quyết toán.
       </div>
     );
@@ -202,10 +213,10 @@ function EligibleList() {
               type="button"
               size="sm"
               onClick={() => setTarget(item)}
-              className="h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-sm @min-[34rem]:w-auto"
+              className="h-auto min-h-10 w-full rounded-md px-4 py-2 text-sm whitespace-normal @min-[34rem]:w-auto"
             >
               <ClipboardCheck className="size-4" />
-              Ghi nhận quyết toán (mô phỏng)
+              Ghi nhận quyết toán
             </Button>
           </SettlementCard>
         ))}
@@ -220,54 +231,67 @@ function EligibleList() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Ghi nhận quyết toán đơn #{target?.bookingCode}</DialogTitle>
+            <DialogTitle className="font-serif text-lg">
+              Ghi nhận quyết toán đơn{" "}
+              <span className="font-mono tabular-nums">#{target?.bookingCode}</span>
+            </DialogTitle>
             <DialogDescription>
-              Chi tiết khấu trừ hoa hồng cho Thợ {target?.providerName ?? "—"} trước khi xác nhận quyết toán mô phỏng.
+              Chi tiết khấu trừ hoa hồng cho Thợ {target?.providerName ?? "—"} trước khi xác nhận quyết toán.
             </DialogDescription>
           </DialogHeader>
           {target && (
-            <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3.5 text-xs">
-              <div className="flex justify-between">
+            <div className="space-y-2 rounded-md bg-muted/55 p-3.5 text-xs">
+              <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Tiền công dịch vụ (tính hoa hồng)</span>
-                <span className="font-semibold text-foreground">{formatVnd(target.serviceSubtotal)}</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatVnd(target.serviceSubtotal)}
+                </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Phí di chuyển (miễn hoa hồng)</span>
-                <span className="font-semibold text-foreground">{formatVnd(target.distanceFee)}</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatVnd(target.distanceFee)}
+                </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Vật tư phát sinh (miễn hoa hồng)</span>
-                <span className="font-semibold text-foreground">{formatVnd(target.extraMaterialsTotal)}</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatVnd(target.extraMaterialsTotal)}
+                </span>
               </div>
-              <div className="flex justify-between border-t border-border pt-2">
+              <div className="flex justify-between gap-2 border-t border-border pt-2">
                 <span className="text-muted-foreground">Khách đã thanh toán online</span>
-                <span className="font-semibold text-foreground">{formatVnd(target.onlinePaidAmount)}</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatVnd(target.onlinePaidAmount)}
+                </span>
               </div>
               {target.directCashAmount > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Khách trả trực tiếp cho Thợ (không cộng quyết toán)</span>
-                  <span className="font-semibold text-foreground">{formatVnd(target.directCashAmount)}</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Khách trả trực tiếp cho thợ (không cộng quyết toán)</span>
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                    {formatVnd(target.directCashAmount)}
+                  </span>
                 </div>
               )}
-              <div className="flex justify-between text-destructive">
+              <div className="flex justify-between gap-2 text-destructive">
                 <span>Hoa hồng sàn ({target.commissionRate}% trên tiền công)</span>
-                <span className="font-semibold">-{formatVnd(target.commissionAmount)}</span>
+                <span className="font-mono font-semibold tabular-nums">
+                  -{formatVnd(target.commissionAmount)}
+                </span>
               </div>
-              <div className="flex justify-between border-t border-border pt-2 text-sm font-bold text-primary">
-                <span>Số tiền quyết toán cho Thợ</span>
-                <span>{formatVnd(target.netAmount)}</span>
+              <div className="flex justify-between gap-2 border-t border-border pt-2 text-sm font-semibold text-primary">
+                <span>Số tiền quyết toán cho thợ</span>
+                <span className="font-mono tabular-nums">{formatVnd(target.netAmount)}</span>
               </div>
             </div>
           )}
-          <p className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
-            <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-            Đây chỉ là ghi nhận mô phỏng trong hệ thống: không có chuyển khoản nào tới thợ, và mỗi đơn
-            chỉ ghi nhận được một lần.
+          <p className="rounded-md bg-muted/55 p-3 text-xs leading-relaxed text-muted-foreground">
+            Ghi nhận sổ cái quyết toán cho thợ trên hệ thống; mỗi đơn chỉ ghi nhận một lần.
           </p>
           {isTargetNoLongerEligible && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive-subtle/60 p-3 text-xs leading-relaxed text-destructive"
             >
               <ShieldAlert className="mt-0.5 size-4 shrink-0" />
               Đơn này không còn đủ điều kiện quyết toán (đã được Admin khác ghi nhận hoặc phát sinh yêu cầu hoàn tiền).
@@ -279,7 +303,7 @@ function EligibleList() {
               variant="outline"
               disabled={isPending}
               onClick={() => setTarget(null)}
-              className="min-h-[44px]"
+              className="min-h-10 rounded-md"
             >
               Đóng
             </Button>
@@ -290,7 +314,7 @@ function EligibleList() {
                 if (!target || isTargetNoLongerEligible) return;
                 record(target.bookingId, { onSuccess: () => setTarget(null) });
               }}
-              className="min-h-[44px]"
+              className="min-h-10 rounded-md"
             >
               {isPending && <Loader2 className="size-4 animate-spin" />}
               Ghi nhận
@@ -308,11 +332,11 @@ function RecordedList() {
   const items = data?.items ?? [];
 
   if (isLoading) {
-    return <div className="h-40 animate-pulse rounded-xl bg-muted" />;
+    return <div className="h-40 animate-pulse rounded-[10px] bg-muted" />;
   }
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
+      <div className="rounded-[10px] border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
         Chưa ghi nhận quyết toán nào.
       </div>
     );
@@ -335,26 +359,18 @@ export function AdminSettlementView() {
   const [tab, setTab] = useState<Tab>("eligible");
 
   return (
-    <main className="max-w-5xl w-full mx-auto px-4 sm:px-8 py-8">
-      <div className="mb-6">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
+      <div className="mb-6 space-y-1">
+        <h1 className="font-serif text-2xl font-semibold text-foreground sm:text-3xl">
           Quyết toán cho thợ
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Đơn đủ điều kiện: đã hoàn tất, đã thanh toán online, không có khiếu nại, hồ sơ xác minh hay
           yêu cầu hoàn tiền đang mở, và chưa quyết toán. Sau 72 giờ kể từ lúc hoàn tất, hệ thống tự
           ghi nhận nếu đơn vẫn đủ điều kiện. Đơn tiền mặt không quyết toán qua
           hệ thống vì thợ đã nhận tiền trực tiếp.
         </p>
       </div>
-
-      <p className="mb-6 flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
-        <ShieldAlert className="mt-0.5 size-5 shrink-0" />
-        <span>
-          Quyết toán là <strong>ghi nhận mô phỏng</strong>: không gọi PayOS Payout và không có tiền
-          nào được chuyển cho thợ.
-        </span>
-      </p>
 
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Quyết toán">
         {(
@@ -370,7 +386,7 @@ export function AdminSettlementView() {
             aria-selected={tab === item.value}
             onClick={() => setTab(item.value)}
             className={cn(
-              "min-h-[40px] rounded-full border px-4 text-sm font-medium transition-colors",
+              "min-h-9 cursor-pointer rounded-md border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === item.value
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card text-foreground hover:bg-muted",

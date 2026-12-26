@@ -75,10 +75,7 @@ const SignUpForm = ({ className, ...props }: React.ComponentProps<"div">) => {
           <form onSubmit={handleSubmit(onSubmit)}>
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-2xl font-bold">Tạo tài khoản</h1>
-                <p className="text-muted-foreground text-balance">
-                  Nhập thông tin của bạn để bắt đầu
-                </p>
+                <h1 className="text-2xl font-semibold">Tạo tài khoản</h1>
               </div>
               <Field>
                 <FieldLabel htmlFor="name">Họ và tên</FieldLabel>
@@ -129,7 +126,7 @@ const SignUpForm = ({ className, ...props }: React.ComponentProps<"div">) => {
               <Field>
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="min-h-11 w-full"
                   disabled={signUpMutation.isPending}
                 >
                   {signUpMutation.isPending ? "Đang tạo tài khoản..." : "Đăng ký"}

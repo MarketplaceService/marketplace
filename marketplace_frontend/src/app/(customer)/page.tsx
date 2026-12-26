@@ -11,21 +11,24 @@ export default function HomePage() {
   return (
     <AnonymousSessionProvider>
       {isLoading ? (
-        // Skeleton nhẹ nhàng khi đang xác thực session ban đầu
-        <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 animate-pulse">
-          <div className="space-y-3">
-            <div className="h-8 w-64 bg-muted rounded-xl" />
-            <div className="h-4 w-96 bg-muted rounded" />
+        // Skeleton gọn theo bố cục Xưởng Kỹ Thuật Tối Giản
+        <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 animate-pulse">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-2">
+              <div className="h-7 w-60 bg-muted rounded-md" />
+              <div className="h-4 w-36 bg-muted rounded" />
+            </div>
+            <div className="h-9 w-40 bg-muted rounded-md" />
           </div>
-          <div className="h-28 bg-muted/60 rounded-2xl" />
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-            {[...Array(8)].map((_, i) => (
-              <div key={i} className="h-24 bg-muted/40 rounded-xl" />
+          <div className="h-32 bg-card border border-border rounded-[10px]" />
+          <div className="flex gap-2 overflow-hidden">
+            {[...Array(7)].map((_, i) => (
+              <div key={i} className="h-9 w-28 shrink-0 bg-muted rounded-md" />
             ))}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-64 bg-muted/50 rounded-2xl" />
+              <div key={i} className="h-56 bg-card border border-border rounded-[10px]" />
             ))}
           </div>
         </div>

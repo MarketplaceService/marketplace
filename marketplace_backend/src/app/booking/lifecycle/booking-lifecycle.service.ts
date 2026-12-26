@@ -512,7 +512,7 @@ export class BookingLifecycleService implements OnApplicationBootstrap {
       code === 'PROVIDER_NO_RESPONSE'
         ? ' Khung giờ đã được trả lại, bạn có thể đặt lại với thợ khác.'
         : refund
-          ? ' Hệ thống đã mở yêu cầu hoàn tiền (mô phỏng) cho bạn.'
+          ? ' Hệ thống đã mở yêu cầu hoàn tiền cho bạn.'
           : '';
     await enqueueNotice(manager, {
       key: `closed:${booking.id}`,
@@ -656,7 +656,7 @@ export class BookingLifecycleService implements OnApplicationBootstrap {
       to: [party.customer_id],
       bookingId: booking.id,
       title: `Đã mở yêu cầu hoàn cho đơn #${party.code}`,
-      body: `Số tiền ${amount.toLocaleString('vi-VN')}đ đang chờ duyệt (mô phỏng), hạn xử lý ${toVnDisplay(dueAt)}. Bạn không cần gửi thêm yêu cầu.`,
+      body: `Số tiền ${amount.toLocaleString('vi-VN')}đ đang chờ duyệt hoàn tiền, hạn xử lý ${toVnDisplay(dueAt)}. Bạn không cần gửi thêm yêu cầu.`,
     });
     return true;
   }
@@ -700,7 +700,7 @@ export class BookingLifecycleService implements OnApplicationBootstrap {
     refund.autoApproved = true;
     refund.reviewedAt = now;
     refund.reviewNote =
-      'Hệ thống tự duyệt sau 48 giờ. Đây là kết quả mô phỏng, không có chuyển khoản thật';
+      'Hệ thống tự duyệt yêu cầu hoàn tiền sau 48 giờ';
     await repo.save(refund);
     await recordHistory(manager, {
       bookingId: booking.id,
@@ -708,7 +708,7 @@ export class BookingLifecycleService implements OnApplicationBootstrap {
       newStatus: booking.status,
       userId: null,
       event: 'REFUND_AUTO_APPROVED',
-      reason: `Tự duyệt hoàn mô phỏng ${Number(refund.amount).toLocaleString('vi-VN')}đ vì quá 48 giờ`,
+      reason: `Tự duyệt hoàn tiền ${Number(refund.amount).toLocaleString('vi-VN')}đ vì quá 48 giờ`,
       deadlineAt: refund.dueAt,
     });
     const party = await bookingParties(manager, booking.id);
@@ -717,7 +717,7 @@ export class BookingLifecycleService implements OnApplicationBootstrap {
       to: [party.customer_id],
       bookingId: booking.id,
       title: `Yêu cầu hoàn của đơn #${party.code} đã được duyệt`,
-      body: `Hệ thống ghi nhận hoàn ${Number(refund.amount).toLocaleString('vi-VN')}đ. Đây là kết quả mô phỏng, không có chuyển khoản thật.`,
+      body: `Hệ thống đã duyệt hoàn tiền ${Number(refund.amount).toLocaleString('vi-VN')}đ cho đơn của bạn.`,
     });
     return true;
   }

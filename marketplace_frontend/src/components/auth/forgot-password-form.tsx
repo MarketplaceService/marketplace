@@ -62,7 +62,7 @@ export function ForgotPasswordForm({
               <div className="flex flex-col items-center gap-2 text-center">
                 <h1 className="text-2xl font-bold">Quên mật khẩu</h1>
                 <p className="text-muted-foreground text-balance">
-                  Nhập email của bạn để nhận link đặt lại mật khẩu
+                  Nhập email để nhận liên kết đặt lại mật khẩu
                 </p>
               </div>
               <Field>
@@ -81,7 +81,7 @@ export function ForgotPasswordForm({
               <Field>
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="min-h-11 w-full"
                   disabled={forgotPasswordMutation.isPending}
                 >
                   {forgotPasswordMutation.isPending

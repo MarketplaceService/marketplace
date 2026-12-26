@@ -1,23 +1,23 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   useAdminCommissionPolicies,
   usePublishCommissionPolicy,
 } from "@/hooks/use-commission";
-import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import {
   AlertCircle,
-  CalendarClock,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   History,
   Loader2,
   Percent,
-  ShieldCheck,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -102,43 +102,45 @@ export function AdminCommissionView() {
   const totalPages = data?.history.totalPages ?? 1;
 
   return (
-    <main className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
-      <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-          Cấu Hình Chính Sách Hoa Hồng
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
+      <div className="space-y-1">
+        <h1 className="font-serif text-2xl font-semibold text-foreground sm:text-3xl">
+          Chính sách hoa hồng
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Quản lý tỷ lệ hoa hồng nền tảng (0–30% trên tiền công dịch vụ), lịch công bố áp dụng trước tối thiểu {minNoticeDays} ngày và thông báo tới toàn bộ Thợ.
+        <p className="text-sm text-muted-foreground">
+          Hoa hồng từ{" "}
+          <span className="font-mono tabular-nums">0–30%</span> tiền công. Thông báo cho tất cả thợ ít nhất{" "}
+          <span className="font-mono tabular-nums">{minNoticeDays}</span> ngày trước khi áp dụng.
         </p>
       </div>
 
       {/* Trạng thái hiện hành & sắp áp dụng */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 space-y-2">
-          <div className="flex items-center justify-between text-primary">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              Tỷ lệ hoa hồng hiện hành
-            </span>
-            <ShieldCheck className="size-5" />
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="space-y-2 rounded-[10px] border border-border bg-card p-5 sm:p-6">
+          <div className="text-xs font-medium text-muted-foreground">
+            Tỷ lệ hoa hồng hiện hành
           </div>
-          <div className="font-display text-3xl font-bold text-primary tabular-nums">
+          <div className="font-mono text-3xl font-semibold text-primary tabular-nums">
             {isLoading ? "—" : `${current?.rate ?? 10}%`}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Áp dụng từ {current ? formatVnDateTime(current.effectiveAt) : "—"} · Chỉ tính trên tiền công dịch vụ, loại trừ phí di chuyển &amp; vật tư.
-          </p>
+          <div className="space-y-0.5 text-xs text-muted-foreground">
+            <p>
+              Áp dụng từ{" "}
+              <span className="font-mono text-foreground tabular-nums">
+                {current ? formatVnDateTime(current.effectiveAt) : "—"}
+              </span>
+            </p>
+            <p>Chỉ tính trên tiền công dịch vụ, loại trừ phí di chuyển và vật tư.</p>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 space-y-2 shadow-2xs">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              Thay đổi sắp có hiệu lực
-            </span>
-            <CalendarClock className="size-5 text-amber-600" />
+        <div className="space-y-2 rounded-[10px] border border-border bg-card p-5 sm:p-6">
+          <div className="text-xs font-medium text-muted-foreground">
+            Thay đổi sắp có hiệu lực
           </div>
           {upcoming ? (
             <>
-              <div className="font-display text-3xl font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+              <div className="font-mono text-3xl font-semibold text-foreground tabular-nums">
                 {upcoming.rate}%
                 {upcoming.previousRate !== null && (
                   <span className="ml-2 text-sm font-medium text-muted-foreground">
@@ -146,9 +148,15 @@ export function AdminCommissionView() {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Hiệu lực lúc <strong>{formatVnDateTime(upcoming.effectiveAt)}</strong> · Lý do: {upcoming.reason}
-              </p>
+              <div className="space-y-0.5 text-xs text-muted-foreground">
+                <p>
+                  Hiệu lực lúc{" "}
+                  <strong className="font-mono font-semibold text-foreground tabular-nums">
+                    {formatVnDateTime(upcoming.effectiveAt)}
+                  </strong>
+                </p>
+                <p>Lý do: {upcoming.reason}</p>
+              </div>
             </>
           ) : (
             <>
@@ -156,7 +164,8 @@ export function AdminCommissionView() {
                 Chưa có lịch điều chỉnh mới
               </div>
               <p className="text-xs text-muted-foreground">
-                Đơn đặt lịch mới tiếp tục chốt theo tỷ lệ hiện hành ({current?.rate ?? 10}%).
+                Đơn đặt lịch mới tiếp tục chốt theo tỷ lệ hiện hành (
+                <span className="font-mono tabular-nums">{current?.rate ?? 10}%</span>).
               </p>
             </>
           )}
@@ -164,20 +173,20 @@ export function AdminCommissionView() {
       </section>
 
       {/* Form công bố phiên bản mới */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5">
-        <div>
-          <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-            <Percent className="size-5 text-primary" />
+      <section className="space-y-5 rounded-[10px] border border-border bg-card p-5 sm:p-6">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-foreground">
+            <Percent className="size-5 text-muted-foreground" />
             Công bố thay đổi chính sách mới
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground">
             Mỗi lần công bố tạo một phiên bản mới bất biến, thông báo ngay tới toàn bộ Thợ đã duyệt và chỉ áp dụng cho đơn đặt từ thời điểm hiệu lực.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          <div className="md:col-span-3 space-y-1.5">
-            <Label htmlFor="commission-rate">Tỷ lệ mới (0 – 30%)</Label>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-12">
+          <div className="space-y-1.5 md:col-span-3">
+            <Label htmlFor="commission-rate">Tỷ lệ mới (0–30%)</Label>
             <Input
               id="commission-rate"
               type="number"
@@ -186,30 +195,30 @@ export function AdminCommissionView() {
               step="0.5"
               value={rateInput}
               onChange={(e) => setRateInput(e.target.value)}
+              className="font-mono tabular-nums"
               required
             />
           </div>
 
-          <div className="md:col-span-4 space-y-1.5">
+          <div className="space-y-1.5 md:col-span-4">
             <Label htmlFor="commission-effective-at">
               Thời điểm hiệu lực (sau ít nhất {minNoticeDays} ngày)
             </Label>
-            <Input
+            <DateTimePicker
               id="commission-effective-at"
-              type="datetime-local"
               value={effectiveAtInput}
-              onChange={(e) => setEffectiveAtInput(e.target.value)}
-              required
+              onChange={setEffectiveAtInput}
+              clearable={false}
             />
           </div>
 
-          <div className="md:col-span-5 space-y-1.5">
+          <div className="space-y-1.5 md:col-span-5">
             <Label htmlFor="commission-reason">Lý do thay đổi (bắt buộc)</Label>
             <Input
               id="commission-reason"
               type="text"
               maxLength={1000}
-              placeholder="Ví dụ: Điều chỉnh phí nền tảng và hỗ trợ bảo hiểm đơn hàng..."
+              placeholder="Ví dụ: Điều chỉnh phí nền tảng và hỗ trợ bảo hiểm đơn hàng…"
               value={reasonInput}
               onChange={(e) => setReasonInput(e.target.value)}
               required
@@ -217,41 +226,48 @@ export function AdminCommissionView() {
           </div>
 
           {formError && (
-            <div className="md:col-span-12 flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 rounded-md bg-destructive-subtle px-3.5 py-2.5 text-xs text-destructive md:col-span-12">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
 
-          <div className="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 md:col-span-12">
             <p className="text-xs text-muted-foreground">
-              Thời điểm hiệu lực sớm nhất hợp lệ: <strong>{minAllowedDateTimeText}</strong>
+              Thời điểm hiệu lực sớm nhất hợp lệ:{" "}
+              <strong className="font-mono font-semibold text-foreground tabular-nums">
+                {minAllowedDateTimeText}
+              </strong>
             </p>
-            <Button type="submit" disabled={isPending} className="min-h-[44px] px-6">
+            <Button type="submit" disabled={isPending} className="min-h-10 rounded-md px-5">
               {isPending && <Loader2 className="size-4 animate-spin" />}
-              Công bố &amp; Thông báo cho Thợ
+              Công bố và thông báo cho thợ
             </Button>
           </div>
         </form>
       </section>
 
       {/* Lịch sử phiên bản chính sách */}
-      <section className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
-        <div className="p-6 border-b border-border flex items-center justify-between">
+      <section className="overflow-hidden rounded-[10px] border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border p-5 sm:p-6">
           <div className="flex items-center gap-2">
-            <History className="size-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">
+            <History className="size-5 text-muted-foreground" />
+            <h2 className="font-serif text-lg font-semibold text-foreground">
               Lịch sử thay đổi chính sách hoa hồng
             </h2>
           </div>
           <span className="text-xs text-muted-foreground">
-            Tổng {data?.history.total ?? 0} phiên bản
+            Tổng{" "}
+            <span className="font-mono font-semibold text-foreground tabular-nums">
+              {data?.history.total ?? 0}
+            </span>{" "}
+            phiên bản
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-muted/60 text-xs text-muted-foreground border-b border-border">
+            <thead className="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Tỷ lệ</th>
                 <th className="px-5 py-3">Lý do thay đổi</th>
@@ -265,7 +281,7 @@ export function AdminCommissionView() {
               {isLoading ? (
                 <tr>
                   <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
-                    Đang tải lịch sử chính sách...
+                    Đang tải lịch sử chính sách…
                   </td>
                 </tr>
               ) : historyItems.length === 0 ? (
@@ -279,46 +295,34 @@ export function AdminCommissionView() {
                   const isFuture =
                     new Date(item.effectiveAt).getTime() > mountNow;
                   return (
-                    <tr key={item.id} className="hover:bg-muted/30">
-                      <td className="px-5 py-3.5 font-bold tabular-nums whitespace-nowrap">
+                    <tr key={item.id} className="transition-colors hover:bg-muted/40">
+                      <td className="px-5 py-3.5 font-mono font-semibold whitespace-nowrap tabular-nums">
                         {item.previousRate !== null ? (
-                          <span>
-                            {item.previousRate}% →{" "}
+                          <span className="inline-flex items-center">
+                            <span>{item.previousRate}%</span>
+                            <ArrowRight className="mx-1 size-3.5 text-muted-foreground" />
                             <span className="text-primary">{item.rate}%</span>
                           </span>
                         ) : (
                           <span className="text-primary">{item.rate}% (Mặc định)</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-foreground max-w-md">
+                      <td className="max-w-md px-5 py-3.5 text-foreground">
                         {item.reason}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="px-5 py-3.5 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatVnDateTime(item.publishedAt)}
                       </td>
-                      <td className="px-5 py-3.5 text-xs font-medium text-foreground whitespace-nowrap">
+                      <td className="px-5 py-3.5 font-mono text-xs font-medium whitespace-nowrap text-foreground tabular-nums">
                         {formatVnDateTime(item.effectiveAt)}
                       </td>
                       <td className="px-5 py-3.5 text-xs text-muted-foreground">
                         {item.publishedByName ?? "Hệ thống"}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
-                            item.isActive
-                              ? "bg-emerald-50 text-primary border-emerald-200"
-                              : isFuture
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : "bg-muted text-muted-foreground border-border",
-                          )}
-                        >
-                          {item.isActive
-                            ? "Đang áp dụng"
-                            : isFuture
-                              ? "Sắp áp dụng"
-                              : "Đã thay thế"}
-                        </span>
+                        <StatusLabel tone={item.isActive ? "success" : isFuture ? "attention" : "neutral"}>
+                          {item.isActive ? "Đang áp dụng" : isFuture ? "Sắp áp dụng" : "Đã thay thế"}
+                        </StatusLabel>
                       </td>
                     </tr>
                   );
@@ -330,7 +334,7 @@ export function AdminCommissionView() {
 
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-border px-6 py-4">
-            <span className="text-xs text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
               Trang {page} / {totalPages}
             </span>
             <div className="flex items-center gap-2">

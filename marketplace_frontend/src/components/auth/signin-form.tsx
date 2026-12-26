@@ -83,10 +83,7 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
           >
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-2xl font-bold">Chào mừng trở lại</h1>
-                <p className="text-muted-foreground text-balance">
-                  Đăng nhập vào tài khoản Servigo
-                </p>
+                <h1 className="text-2xl font-semibold">Đăng nhập</h1>
               </div>
               <Field>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -145,7 +142,7 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
               <Field>
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="min-h-11 w-full"
                   disabled={signInMutation.isPending}
                 >
                   {signInMutation.isPending ? "Đang đăng nhập..." : "Đăng nhập"}
@@ -170,14 +167,13 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
             </FieldGroup>
           </form>
 
-          <div className="bg-muted relative hidden md:block">
+          <div className="relative hidden bg-[#ECF5EF] md:block dark:brightness-90">
             <Image
-              src="/login-thumbnail.jpg"
-              alt="Image"
-              className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
+              src="/servigo-neighborhood.svg"
+              alt=""
+              className="object-contain"
               fill
-              priority
-              sizes="(max-width: 768px) 0px, 50vw"
+              unoptimized
             />
           </div>
         </CardContent>

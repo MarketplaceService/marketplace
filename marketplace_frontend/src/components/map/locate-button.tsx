@@ -32,7 +32,7 @@ export function LocateButton({ onLocated, className }: LocateButtonProps) {
       title="Đến vị trí hiện tại"
       aria-label="Đến vị trí hiện tại"
       className={cn(
-        "flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground shadow-md transition hover:bg-muted disabled:cursor-wait",
+        "flex size-9 cursor-pointer items-center justify-center rounded-md border border-border bg-card/95 text-foreground transition-colors hover:bg-muted disabled:cursor-wait",
         className,
       )}
     >

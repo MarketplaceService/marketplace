@@ -1,5 +1,7 @@
 "use client";
 
+import { MapZoomButtons, RadiusControls, useMapRings } from "@/components/map/map-rings";
+import { FREE_TRAVEL_KM } from "@/lib/travel-fee";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -13,13 +15,13 @@ import {
   watchBaseMap,
 } from "../map/map-config";
 
-const MAP_OPTIONS: L.MapOptions = { ...BASE_MAP_OPTIONS, maxZoom: 18 };
+const MAP_OPTIONS: L.MapOptions = { ...BASE_MAP_OPTIONS, maxZoom: 18, zoomControl: false };
 const CIRCLE_PADDING: L.PointExpression = [24, 24];
 
 const pinIcon = L.divIcon({
   className: "",
-  html: `<div style="background-color: #059669; width: 30px; height: 30px; border-radius: 50%; border: 3px solid white; box-shadow: 0 3px 8px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; color: white;">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+  html: `<div style="background-color: #1A4D3E; width: 30px; height: 30px; border-radius: 6px; border: 2px solid #FFFFFF; box-shadow: 0 1px 4px rgba(21,28,24,0.22); display: flex; align-items: center; justify-content: center; color: #F7FAF8;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
   </div>`,
   iconSize: [30, 30],
   iconAnchor: [15, 15],
@@ -46,8 +48,7 @@ export default function ServiceAreaMapPicker({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
-  const circleRef = useRef<L.Circle | null>(null);
-  const radiusRef = useRef(radiusKm);
+  const radiusRef = useRef<number | null>(null);
   const onChangeCenterRef = useRef(onChangeCenter);
 
   useEffect(() => {
@@ -101,17 +102,6 @@ export default function ServiceAreaMapPicker({
       icon: pinIcon,
     }).addTo(map);
 
-    const circle = L.circle(start, {
-      color: "#059669",
-      fillColor: "#059669",
-      fillOpacity: 0.15,
-      weight: 2,
-      radius: radiusKm * 1000,
-    }).addTo(map);
-
-    // Hiện trọn vòng tròn bán kính ngay từ đầu
-    map.fitBounds(circle.getBounds(), { padding: CIRCLE_PADDING, animate: false });
-
     if (interactive) {
       marker.on("dragend", () => {
         const { lat, lng } = marker.getLatLng();
@@ -138,7 +128,6 @@ export default function ServiceAreaMapPicker({
 
     mapRef.current = map;
     markerRef.current = marker;
-    circleRef.current = circle;
 
     return () => {
       resizeObserver.disconnect();
@@ -147,27 +136,30 @@ export default function ServiceAreaMapPicker({
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
-      circleRef.current = null;
+      radiusRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const rings = useMapRings(mapRef, latitude, longitude, radiusKm);
+
   useEffect(() => {
     const map = mapRef.current;
     const marker = markerRef.current;
-    const circle = circleRef.current;
-    if (!map || !marker || !circle) return;
+    if (!map || !marker) return;
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
 
     const pos: L.LatLngTuple = [latitude, longitude];
     marker.setLatLng(pos);
-    circle.setLatLng(pos);
-    circle.setRadius(radiusKm * 1000);
 
     if (radiusRef.current !== radiusKm) {
-      // Đổi bán kính thì thu phóng cho vừa vòng tròn
+      // Giữ trọn hai vòng kể cả khi bán kính nhận việc nhỏ hơn 3 km.
+      const diameter = Math.max(radiusKm, FREE_TRAVEL_KM) * 2000;
+      map.fitBounds(L.latLng(pos).toBounds(diameter), {
+        padding: CIRCLE_PADDING,
+        animate: false,
+      });
       radiusRef.current = radiusKm;
-      map.fitBounds(circle.getBounds(), { padding: CIRCLE_PADDING });
     } else {
       map.panTo(pos);
     }
@@ -181,24 +173,25 @@ export default function ServiceAreaMapPicker({
 
   if (!HAS_WEBGL) {
     return (
-      <div className="flex h-80 w-full items-center justify-center rounded-xl border border-border bg-muted p-4 text-center text-sm text-muted-foreground">
-        Trình duyệt không hỗ trợ WebGL2 để hiển thị bản đồ vector. Tọa độ hiện tại: {latitude}, {longitude} - Bán kính {radiusKm}km.
+      <div className="flex h-80 w-full items-center justify-center rounded-[10px] border border-border bg-muted p-4 text-center text-sm text-muted-foreground">
+        Trình duyệt không hỗ trợ WebGL2 để hiển thị bản đồ vector. Tọa độ hiện tại: <span className="font-mono tabular-nums">{latitude}, {longitude}</span> — Bán kính <span className="font-mono tabular-nums">{radiusKm}</span> km.
       </div>
     );
   }
 
   return (
-    <div className="relative">
-      <div
-        ref={containerRef}
-        className="isolate h-80 w-full overflow-hidden rounded-xl border border-border shadow-inner"
-      />
-      {interactive && (
-        <LocateButton
-          onLocated={handleLocated}
-          className="absolute top-2 right-2 z-10"
+    <div>
+      <div className="relative">
+        <div
+          ref={containerRef}
+          className="isolate h-80 w-full overflow-hidden rounded-[10px] border border-border"
         />
-      )}
+        <div className="absolute right-3 bottom-6 z-10 flex flex-col gap-2">
+          <MapZoomButtons mapRef={mapRef} />
+          {interactive && <LocateButton onLocated={handleLocated} />}
+        </div>
+      </div>
+      <RadiusControls {...rings} compact />
     </div>
   );
 }

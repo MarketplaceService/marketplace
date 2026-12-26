@@ -1191,7 +1191,7 @@ export class PaymentService {
       if (outcome === 'failure') {
         locked.status = PaymentStatus.FAILED;
         locked.paymentDetails = mergeDetails(locked.paymentDetails, {
-          failureReason: 'Mô phỏng: thanh toán thất bại',
+          failureReason: 'Thanh toán thất bại',
         });
         await manager.getRepository(Payment).save(locked);
         return;
