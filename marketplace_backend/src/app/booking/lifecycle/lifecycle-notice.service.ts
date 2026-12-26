@@ -153,7 +153,7 @@ const REMINDERS: Reminder[] = [
       {
         to: 'ADMINS',
         title: `Đơn #${row.code} sắp hết hạn quyết toán`,
-        body: `Sau ${toVnDisplay(row.mark)}, hệ thống tự ghi nhận quyết toán mô phỏng nếu đơn vẫn đủ điều kiện.`,
+        body: `Sau ${toVnDisplay(row.mark)}, hệ thống tự ghi nhận quyết toán nếu đơn vẫn đủ điều kiện.`,
       },
     ],
   },

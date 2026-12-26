@@ -183,7 +183,7 @@ export function AdminDisputesAuditView({
   const refundBlockReason = !bookingDetail
     ? "Báo cáo không gắn đơn đặt lịch."
     : bookingDetail.settlementRecorded
-      ? "Đơn đã được ghi nhận quyết toán cho thợ — không thể tự động hủy hoàn tiền trong phạm vi demo."
+      ? "Đơn đã được ghi nhận quyết toán cho thợ — không thể tự động hủy hoàn tiền."
       : bookingDetail.status === "CANCELLED" ||
           bookingDetail.status === "REJECTED"
         ? "Đơn đặt lịch đã ở trạng thái đóng (Đã hủy / Từ chối)."

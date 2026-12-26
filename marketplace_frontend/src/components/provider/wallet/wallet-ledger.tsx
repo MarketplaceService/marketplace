@@ -107,7 +107,7 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
     onError: mutationErrorToast("Không thể thực hiện giao dịch ví"),
     onSuccess: (row, request) => {
       setForm(null);
-      if (!row) toast.success("Đã rút tiền mô phỏng");
+      if (!row) toast.success("Đã rút tiền thành công");
       else if (row.status === "paid") toast.success(`Đã trả nợ ${formatVnd(row.applied)}`);
       else if (row.status === "review") toast.warning("Khoản thanh toán cần được đối soát");
       else if (row.status === "closed") toast.info("Yêu cầu trả nợ đã đóng");
@@ -222,13 +222,13 @@ function WalletActions({ wallet, refresh }: { wallet: Wallet; refresh: ReactNode
       >
         <DialogContent>
           <DialogTitle className="font-serif text-lg font-semibold">
-            {withdrawing ? "Rút tiền mô phỏng" : "Trả nợ hoa hồng"}
+            {withdrawing ? "Rút tiền" : "Trả nợ hoa hồng"}
           </DialogTitle>
           <DialogDescription>
             {withdrawing
-              ? "Trừ ngay số tiền trong ví sau khi xác nhận. Không chuyển tiền thật."
+              ? "Số tiền sẽ được trừ khỏi số dư ví sau khi xác nhận."
               : wallet.mode === "DEMO"
-                ? "Mô phỏng trả nợ qua PayOS. Không chuyển tiền thật."
+                ? "Thanh toán trả nợ hoa hồng qua PayOS."
                 : "Bạn sẽ chuyển tiền thật qua PayOS. Chỉ giảm nợ sau khi xác nhận thanh toán."}
           </DialogDescription>
           <form

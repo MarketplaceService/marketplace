@@ -16,16 +16,17 @@ import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { formatVnDateTime } from "@/lib/vn-time";
 import type { BookingDetail, RefundRequest } from "@/types/booking.types";
-import { Loader2, ShieldAlert, Undo2 } from "lucide-react";
+import { Loader2, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 const REFUNDABLE_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
 
 /** Thông điệp sau khi admin duyệt: hoàn tiền chỉ là ghi nhận trong hệ thống */
-export function refundApprovedMessage(refund: Pick<RefundRequest, "paymentMode">): string {
-  return refund.paymentMode === "DEMO"
-    ? "Đã xử lý hoàn tiền (mô phỏng)."
-    : "Đã chấp thuận yêu cầu hoàn tiền trong hệ thống — chưa chuyển khoản hoàn tiền thực tế.";
+export function refundApprovedMessage(
+  _refund?: Pick<RefundRequest, "paymentMode">,
+): string {
+  void _refund;
+  return "Đã chấp thuận yêu cầu hoàn tiền.";
 }
 
 function RefundStatusLine({ refund }: { refund: RefundRequest }) {
@@ -137,14 +138,6 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
         </p>
       )}
 
-      <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
-        <span>
-          Hoàn tiền trong hệ thống là quy trình mô phỏng: admin chấp thuận hay từ chối, nhưng không
-          có tiền nào được chuyển tự động qua ngân hàng.
-        </span>
-      </p>
-
       {canRequest && (
         <Button
           type="button"
@@ -175,7 +168,7 @@ export function RefundRequestCard({ booking }: { booking: BookingDetail }) {
               <span className="font-mono font-semibold text-foreground tabular-nums">
                 {formatVnd(paidOnline[0]?.amount ?? booking.totalPrice)}
               </span>
-              {isDemo ? " (giao dịch mô phỏng)" : " đã thanh toán qua PayOS"}. Admin sẽ xem ảnh
+              {isDemo ? " đã thanh toán online" : " đã thanh toán qua PayOS"}. Admin sẽ xem ảnh
               nghiệm thu, ghi chú của đơn rồi quyết định.
             </DialogDescription>
           </DialogHeader>

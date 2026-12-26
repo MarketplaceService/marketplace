@@ -38,23 +38,21 @@ const MANUAL_REVIEW_TEXT: Record<string, string> = {
   partial_payment_booking_closed: "một phần trước khi đơn bị hủy",
 };
 
-export function PaymentModeBadge({ mode }: { mode: PaymentMode }) {
-  if (mode !== "DEMO") return null;
-  return <span className="text-xs font-medium text-muted-foreground">Mô phỏng</span>;
+export function PaymentModeBadge({ mode: _mode }: { mode: PaymentMode }) {
+  void _mode;
+  return null;
 }
 
 function PaidNote({ payment }: { payment: BookingPaymentSummary }) {
-  const isDemo = payment.mode === "DEMO";
   return (
     <div className={NOTE_BOX}>
       <p className="flex items-center gap-1.5 text-sm font-semibold">
-        {isDemo ? "Đã thanh toán (mô phỏng)" : "Đã thanh toán"}
+        Đã thanh toán
         {payment.paidAt ? ` lúc ${formatVnDateTime(payment.paidAt)}` : ""}
       </p>
       {payment.transactionId && (
         <p className="font-mono break-all">Mã giao dịch: {payment.transactionId}</p>
       )}
-      {isDemo && <p>Không chuyển tiền thật.</p>}
     </div>
   );
 }
@@ -69,8 +67,7 @@ function ManualReviewNote({ payment }: { payment: BookingPaymentSummary }) {
           payment.status === "processing"
             ? (payment.paymentDetails?.amountPaid ?? 0)
             : payment.amount,
-        )}
-        {payment.mode === "DEMO" ? " (mô phỏng)" : ""}{" "}
+        )}{" "}
         {(reason && MANUAL_REVIEW_TEXT[reason]) ?? "ngoài luồng thông thường"}. Khoản này đang chờ
         Admin xử lý thủ công, đơn không được mở lại.
       </span>
@@ -85,7 +82,6 @@ function RefundedPaymentNote({ payment }: { payment: BookingPaymentSummary }) {
       <p className="flex items-start gap-2 font-semibold">
         <span>
           Khoản thanh toán {formatVnd(payment.amount)} đã được ghi nhận hoàn tiền
-          {payment.mode === "DEMO" ? " (mô phỏng)" : " trong hệ thống"}
           {payment.refundedAt ? ` lúc ${formatVnDateTime(payment.refundedAt)}` : ""}.
         </span>
       </p>
@@ -166,11 +162,7 @@ function StartOnlinePayment({
       </p>
       {onlineEnabled ? (
         <>
-          {isDemo ? (
-            <p className="flex items-start gap-1.5 text-xs font-medium text-muted-foreground">
-              Máy chủ chạy chế độ DEMO: không sử dụng tiền thật.
-            </p>
-          ) : (
+          {!isDemo && (
             <p className="flex items-start gap-1.5 rounded-md bg-warning-subtle/60 px-3 py-2 text-xs font-medium text-warning">
               Giao dịch chuyển khoản thật qua PayOS: tiền được trừ khỏi tài khoản ngân hàng của bạn.
             </p>
@@ -188,7 +180,7 @@ function StartOnlinePayment({
               ) : (
                 <CreditCard className="size-4" />
               )}
-              {isDemo ? "Thanh toán mô phỏng" : "Thanh toán qua PayOS"}
+              {isDemo ? "Thanh toán online" : "Thanh toán qua PayOS"}
             </Button>
             <PaymentRetryButtons bookingId={bookingId} offerPayos={false} offerCod />
           </div>
@@ -267,7 +259,7 @@ export function BookingPaymentCard({
   const onlineOption = methodsData?.methods.find((item) => item.method === "payos");
   const onlineEnabled = onlineOption?.enabled ?? false;
   const onlineLabel =
-    serverMode === "DEMO" ? "Mở phiên mô phỏng mới" : "Tạo link thanh toán mới";
+    serverMode === "DEMO" ? "Mở phiên thanh toán mới" : "Tạo link thanh toán mới";
 
   const renderCustomerState = (current: BookingPaymentSummary) => {
     if (current.manualReviewRequired) return <ManualReviewNote payment={current} />;
@@ -416,7 +408,7 @@ export function BookingPaymentCard({
               bookingId={booking.id}
               offerPayos
               offerCod={false}
-              payosLabel={serverMode === "DEMO" ? "Trả trước online (mô phỏng)" : "Trả trước qua PayOS"}
+              payosLabel={serverMode === "DEMO" ? "Trả trước online" : "Trả trước qua PayOS"}
             />
           )}
         </div>
@@ -430,7 +422,7 @@ export function BookingPaymentCard({
           bookingId={booking.id}
           offerPayos={onlineEnabled}
           offerCod
-          payosLabel={serverMode === "DEMO" ? "Thanh toán mô phỏng" : "Thanh toán qua PayOS"}
+          payosLabel={serverMode === "DEMO" ? "Thanh toán online" : "Thanh toán qua PayOS"}
         />
       </div>
     );

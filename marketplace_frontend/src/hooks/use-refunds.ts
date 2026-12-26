@@ -63,9 +63,7 @@ export function useReviewRefund() {
       });
       toast.success(
         input.decision === "approve"
-          ? updated.paymentMode === "DEMO"
-            ? "Đã xử lý hoàn tiền (mô phỏng)"
-            : "Đã chấp thuận trong hệ thống. Chưa có tiền hoàn nào được chuyển qua ngân hàng"
+          ? "Đã chấp thuận yêu cầu hoàn tiền"
           : "Đã từ chối yêu cầu hoàn tiền",
       );
     },

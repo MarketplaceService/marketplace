@@ -252,8 +252,8 @@ function RefundCard({
           {refund.settlementRecorded && (
             <p className="flex items-start gap-2 rounded-md bg-destructive-subtle px-3 py-2 text-xs text-destructive">
               <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-              Đơn đã được ghi nhận quyết toán cho thợ. Hoàn tiền sau quyết toán nằm ngoài phạm vi
-              demo nên không duyệt được; chỉ có thể từ chối hoặc xử lý riêng.
+              Đơn đã được ghi nhận quyết toán cho thợ nên không thể duyệt hoàn tiền tự động; chỉ có
+              thể từ chối hoặc xử lý riêng.
             </p>
           )}
           <div className="flex flex-wrap gap-2">

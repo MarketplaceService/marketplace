@@ -153,7 +153,7 @@ export function useRetryPayment() {
         return;
       }
       if (payment.mode === "DEMO") {
-        toast.success("Đã mở phiên thanh toán mô phỏng (không dùng tiền thật)");
+        toast.success("Đã mở phiên thanh toán");
         return;
       }
       if (!payment.paymentLinkUrl) {
@@ -182,11 +182,11 @@ export function useSimulateDemoPayment() {
       queryClient.setQueryData(key, response);
       void queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all });
       if (input.outcome === "success") {
-        toast.success("Mô phỏng thanh toán thành công (không có tiền thật)");
+        toast.success("Đã thanh toán thành công");
       } else {
-        toast.info("Đã ghi nhận mô phỏng thanh toán thất bại");
+        toast.info("Thanh toán chưa thành công");
       }
     },
-    onError: mutationErrorToast("Không ghi được kết quả mô phỏng"),
+    onError: mutationErrorToast("Không ghi nhận được kết quả thanh toán"),
   });
 }

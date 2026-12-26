@@ -331,8 +331,7 @@ describe('SettlementService', () => {
       await service.recordSimulated(BOOKING_ID, ADMIN);
       const recorded = await service.getForProvider(BOOKING_ID, PROVIDER);
       expect(recorded.state).toBe('recorded_simulated');
-      expect(recorded.message).toContain('mô phỏng');
-      expect(recorded.message).toContain('Chưa có khoản chuyển khoản thật');
+      expect(recorded.message).toContain('Đã ghi nhận quyết toán');
 
       settlements.rows = [];
       payments.rows = [];

@@ -9,7 +9,7 @@ export const entryNames = {
   refund: "Hoàn hoa hồng COD",
   offset: "Trừ nợ từ quyết toán",
   repayment: "Trả nợ qua PayOS",
-  withdrawal: "Rút tiền mô phỏng",
+  withdrawal: "Rút tiền",
 };
 type Funds = { balance: number; held: number; reserved: number; debt: number };
 type Entry = {
