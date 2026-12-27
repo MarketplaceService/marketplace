@@ -10,32 +10,32 @@ export function AdminProfileCard({ profile }: { profile: UserProfile }) {
   return (
     <section
       aria-labelledby="admin-profile-heading"
-      className="min-w-0 rounded-xl border border-border bg-card p-6 shadow-2xs"
+      className="min-w-0 rounded-[10px] border border-border bg-card p-6"
     >
       <h2
         id="admin-profile-heading"
-        className="mb-5 text-sm font-semibold text-muted-foreground"
+        className="mb-5 font-serif text-base font-semibold text-foreground"
       >
         Hồ sơ
       </h2>
 
       <div className="flex flex-col items-center text-center">
-        <Avatar className="size-24 border-2 border-primary/20">
+        <Avatar className="size-24 border border-border">
           {profile.image && (
             <AvatarImage
               src={profile.image}
               alt={profile.name}
             />
           )}
-          <AvatarFallback className="bg-primary text-3xl font-bold text-primary-foreground">
+          <AvatarFallback className="bg-primary text-3xl font-semibold text-primary-foreground">
             {profile.name.charAt(0).toUpperCase() || "A"}
           </AvatarFallback>
         </Avatar>
 
-        <p className="mt-4 max-w-full text-lg font-bold break-words text-foreground">
+        <p className="mt-4 max-w-full break-words text-lg font-semibold text-foreground">
           {profile.name}
         </p>
-        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
           <ShieldUser className="size-3.5" />
           {roleLabel(profile.role)}
         </span>

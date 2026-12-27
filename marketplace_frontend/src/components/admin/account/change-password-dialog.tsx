@@ -126,7 +126,7 @@ export function ChangePasswordDialog({
             className="grid gap-4"
           >
             <DialogHeader>
-              <DialogTitle>Đổi mật khẩu</DialogTitle>
+              <DialogTitle className="font-serif text-lg">Đổi mật khẩu</DialogTitle>
               <DialogDescription>
                 Mật khẩu mới tối thiểu 8 ký tự, có ít nhất 1 chữ hoa và 1 chữ số.
               </DialogDescription>
@@ -167,7 +167,7 @@ export function ChangePasswordDialog({
               {...register("confirmPassword")}
             />
 
-            <p className="flex items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm leading-relaxed text-warning">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" />
               <span>
                 Đổi mật khẩu sẽ đăng xuất tất cả thiết bị khác. Bạn vẫn đăng nhập trên thiết bị
@@ -238,15 +238,15 @@ function GooglePasswordGuide({ email, onClose }: { email: string; onClose: () =>
   return (
     <div className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>Tạo mật khẩu đăng nhập</DialogTitle>
+        <DialogTitle className="font-serif text-lg">Tạo mật khẩu đăng nhập</DialogTitle>
         <DialogDescription>
           Tài khoản này đang đăng nhập bằng Google và chưa có mật khẩu, nên không cần nhập mật
           khẩu hiện tại.
         </DialogDescription>
       </DialogHeader>
 
-      <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/60 p-3 text-sm leading-relaxed text-foreground">
-        <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+      <p className="flex items-start gap-2 rounded-md border border-info/25 bg-info-subtle p-3 text-sm leading-relaxed text-info">
+        <Info className="mt-0.5 size-4 shrink-0" />
         <span>
           Hệ thống sẽ gửi liên kết tạo mật khẩu tới <strong className="break-all">{email}</strong>.
           Mở liên kết, đặt mật khẩu mới, sau đó bạn có thể đăng nhập bằng Google hoặc bằng email và

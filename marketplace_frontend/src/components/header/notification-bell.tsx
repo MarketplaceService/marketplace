@@ -6,6 +6,7 @@ import {
   useNotifications,
   useNotificationsRealtime,
 } from "@/hooks/use-notifications";
+import { MY_REPORTS_URL, selectBookingsTab } from "@/lib/booking-tabs";
 import {
   getNotificationSoundMutedServerSnapshot,
   isNotificationSoundMuted,
@@ -21,16 +22,7 @@ import type {
   NotificationItem,
   NotificationReadStatus,
 } from "@/types/notification.types";
-import {
-  Bell,
-  CalendarClock,
-  CheckCheck,
-  Loader2,
-  MessageSquare,
-  ShieldCheck,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Bell, CheckCheck, Loader2, Volume2, VolumeX } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -91,33 +83,11 @@ function resolveNotificationTarget(
           ? `/admin/reports?reportId=${referenceId}`
           : "/admin/reports";
       }
-      return "/bookings#my-reports";
+      return MY_REPORTS_URL;
     }
     default:
       return null;
   }
-}
-
-function NotificationTypeIcon({ type }: { type: NotificationItem["type"] }) {
-  if (type === "MESSAGE") {
-    return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
-        <MessageSquare className="size-4" />
-      </span>
-    );
-  }
-  if (type === "SYSTEM") {
-    return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-        <ShieldCheck className="size-4" />
-      </span>
-    );
-  }
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-      <CalendarClock className="size-4" />
-    </span>
-  );
 }
 
 const FILTER_TABS: Array<{ key: NotificationReadStatus; label: string }> = [
@@ -210,7 +180,9 @@ export function NotificationBell({ user }: { user?: User | null }) {
     }
     setOpen(false);
     const target = resolveNotificationTarget(item, user, pathname);
-    if (target) {
+    if (pathname === "/bookings" && target === MY_REPORTS_URL) {
+      selectBookingsTab("reports");
+    } else if (target) {
       router.push(target);
     }
   };
@@ -248,16 +220,16 @@ export function NotificationBell({ user }: { user?: User | null }) {
         <div
           role="dialog"
           aria-label="Trung tâm thông báo"
-          className="absolute right-0 z-50 mt-2 w-[340px] sm:w-[390px] overflow-hidden rounded-2xl border border-border bg-card shadow-xl"
+          className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-xl border border-border bg-card shadow-md sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[390px]"
         >
           {/* Header popover */}
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
               <h3 className="font-display text-sm font-bold text-foreground">
                 Thông báo
               </h3>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary tabular-nums">
+                <span className="text-xs font-medium tabular-nums text-muted-foreground">
                   {unreadCount} mới
                 </span>
               )}
@@ -323,12 +295,11 @@ export function NotificationBell({ user }: { user?: User | null }) {
           </div>
 
           {/* Danh sách thông báo */}
-          <div className="max-h-[400px] overflow-y-auto divide-y divide-border">
+          <div className="max-h-[min(400px,50dvh)] overflow-y-auto divide-y divide-border">
             {isLoading ? (
               <div className="space-y-3 p-4">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="flex items-start gap-3">
-                    <div className="size-9 animate-pulse rounded-full bg-muted" />
                     <div className="flex-1 space-y-1.5">
                       <div className="h-3.5 w-3/4 animate-pulse rounded bg-muted" />
                       <div className="h-3 w-full animate-pulse rounded bg-muted" />
@@ -354,10 +325,9 @@ export function NotificationBell({ user }: { user?: User | null }) {
                   onClick={() => handleNotificationClick(item)}
                   className={cn(
                     "flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60",
-                    !item.isRead && "bg-primary/5",
+                    !item.isRead && "bg-muted/50",
                   )}
                 >
-                  <NotificationTypeIcon type={item.type} />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <p
@@ -371,7 +341,7 @@ export function NotificationBell({ user }: { user?: User | null }) {
                         {item.title}
                       </p>
                       {!item.isRead && (
-                        <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
+                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-primary" />
                       )}
                     </div>
                     <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">

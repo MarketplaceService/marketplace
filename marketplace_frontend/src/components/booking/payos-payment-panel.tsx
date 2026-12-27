@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import {
   usePaymentStatus,
@@ -12,7 +13,6 @@ import type { BookingPaymentSummary } from "@/types/booking.types";
 import {
   AlertTriangle,
   Banknote,
-  CheckCircle2,
   Copy,
   ExternalLink,
   Loader2,
@@ -183,10 +183,9 @@ export function PayosPaymentPanel({
 
   if (current.status === "completed") {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-emerald-300/70 bg-emerald-50 p-3 text-sm font-medium text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-        <CheckCircle2 className="size-4 shrink-0" />
-        Đã nhận được thanh toán, đang cập nhật đơn...
-      </div>
+      <StatusLabel tone="success" className="text-sm">
+        Đã nhận thanh toán, đang cập nhật đơn…
+      </StatusLabel>
     );
   }
 
@@ -236,7 +235,7 @@ export function PayosPaymentPanel({
     : null;
 
   return (
-    <div className="space-y-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+    <div className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold text-foreground">
           {isProcessing
@@ -244,7 +243,7 @@ export function PayosPaymentPanel({
             : "Quét mã VietQR để thanh toán"}
         </span>
         {remainingMs !== null && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted/50 px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
             <Timer className="size-3.5" />
             {formatRemaining(remainingMs)}
           </span>
@@ -335,7 +334,7 @@ export function PayosPaymentPanel({
         />
       )}
 
-      <p className="flex items-start gap-1.5 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+      <p className="flex items-start gap-1.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs font-medium text-foreground">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
         Đây là giao dịch chuyển khoản thật qua PayOS. Tiền được trừ khỏi tài khoản ngân hàng của
         bạn khi quét mã.

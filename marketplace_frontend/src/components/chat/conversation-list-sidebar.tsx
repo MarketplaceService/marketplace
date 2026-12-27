@@ -5,7 +5,7 @@ import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
 import { todayInVietnam } from "@/lib/vn-time";
 import type { ConversationItem } from "@/types/chat.types";
-import { BadgeCheck, MessageSquare, Search, ShieldCheck } from "lucide-react";
+import { MessageSquare, Search } from "lucide-react";
 
 function formatShortConversationTime(iso: string): string {
   const date = new Date(iso);
@@ -71,18 +71,18 @@ export function ConversationListSidebar({
   return (
     <aside
       className={cn(
-        "flex h-full w-full shrink-0 flex-col border-r border-border bg-card shadow-xs md:w-80 lg:w-96",
+        "flex h-full w-full shrink-0 flex-col border-r border-border bg-card md:w-80 lg:w-96",
         className,
       )}
     >
       {/* Header cột trái */}
-      <div className="space-y-3 border-b border-border/80 p-4 sm:p-5">
+      <div className="space-y-3 border-b border-border p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="font-serif text-xl font-bold text-foreground sm:text-2xl truncate">
-              Hộp thư tin nhắn
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="truncate font-serif text-xl font-semibold text-foreground sm:text-2xl">
+              Tin nhắn
             </h1>
-            <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+            <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-foreground tabular-nums">
               {counts.totalUnreadMessages > 0
                 ? `${counts.totalUnreadMessages} tin mới`
                 : "Đã đọc hết"}
@@ -92,62 +92,55 @@ export function ConversationListSidebar({
 
         {/* Ô tìm kiếm */}
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Tìm theo tên đối tác, mã đơn #SV-..."
-            className="w-full rounded-xl border border-border bg-muted/60 py-2 pr-4 pl-10 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-primary focus:bg-card focus:outline-none"
+            className="w-full rounded-md border border-input bg-background py-2 pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20"
           />
         </div>
 
-        {/* Filter pills */}
-        <div className="flex items-center gap-2 pt-0.5">
+        {/* Segmented filter */}
+        <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
           <button
             type="button"
             onClick={() => onFilterChange("all")}
             className={cn(
-              "cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition",
+              "cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs transition-colors",
               filter === "all"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "border border-border bg-card font-semibold text-primary"
+                : "border border-transparent font-medium text-muted-foreground hover:text-foreground",
             )}
           >
-            Tất cả ({counts.all})
+            Tất cả (<span className="font-mono tabular-nums">{counts.all}</span>)
           </button>
           <button
             type="button"
             onClick={() => onFilterChange("unread")}
             className={cn(
-              "flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition",
+              "cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs transition-colors",
               filter === "unread"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "border border-border bg-card font-semibold text-primary"
+                : "border border-transparent font-medium text-muted-foreground hover:text-foreground",
             )}
           >
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                filter === "unread" ? "bg-primary-foreground" : "bg-primary",
-              )}
-            />
-            <span>Chưa đọc ({counts.unread})</span>
+            Chưa đọc (<span className="font-mono tabular-nums">{counts.unread}</span>)
           </button>
         </div>
       </div>
 
       {/* Danh sách hội thoại */}
-      <div className="flex-1 divide-y divide-border/60 overflow-y-auto">
+      <div className="flex-1 divide-y divide-border/70 overflow-y-auto">
         {isLoading ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((idx) => (
               <div key={idx} className="flex gap-3 p-2">
-                <div className="size-11 shrink-0 animate-pulse rounded-xl bg-muted" />
+                <div className="size-11 shrink-0 animate-pulse rounded-md bg-muted" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-                  <div className="h-3 w-full animate-pulse rounded bg-muted" />
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-2/3 animate-pulse rounded-md bg-muted" />
+                  <div className="h-3 w-full animate-pulse rounded-md bg-muted" />
                 </div>
               </div>
             ))}
@@ -165,7 +158,7 @@ export function ConversationListSidebar({
             <p className="max-w-xs text-xs leading-relaxed">
               {search.trim()
                 ? "Thử tìm với tên đối tác, mã đơn hàng hoặc tên dịch vụ khác."
-                : "Bạn có thể bắt đầu nhắn tin từ trang chi tiết đơn đặt lịch hoặc hồ sơ nhà cung cấp."}
+                : "Bạn có thể bắt đầu nhắn tin từ trang chi tiết đơn đặt lịch hoặc hồ sơ thợ."}
             </p>
           </div>
         ) : (
@@ -174,9 +167,9 @@ export function ConversationListSidebar({
             const hasUnread = item.unreadCount > 0;
             const previewText = item.lastMessage
               ? item.lastMessage.messageType === "IMAGE"
-                ? "[Hình ảnh hiện trường]"
+                ? "Đã gửi ảnh"
                 : item.lastMessage.content
-              : "Chưa có tin nhắn. Hãy gửi lời chào để bắt đầu trao đổi.";
+              : item.booking?.serviceTitle ?? "Chưa có tin nhắn";
 
             const timestampIso =
               item.lastMessage?.createdAt ?? item.updatedAt;
@@ -185,24 +178,30 @@ export function ConversationListSidebar({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? "true" : undefined}
+                title={
+                  item.booking
+                    ? `#${item.booking.bookingCode} — ${item.booking.serviceTitle} (${formatVnd(item.booking.totalPrice)})`
+                    : item.partner.subtitle
+                }
                 onClick={() => onSelectConversation(item.id)}
                 className={cn(
-                  "relative flex w-full cursor-pointer gap-3 border-l-4 p-4 text-left transition",
+                  "flex w-full cursor-pointer items-start gap-3 border-l-2 p-4 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   isActive
-                    ? "border-primary bg-emerald-50/50 dark:bg-emerald-950/20"
+                    ? "border-primary bg-accent/40"
                     : "border-transparent hover:bg-muted/60",
                 )}
               >
-                <div className="relative size-11 shrink-0 self-start">
-                  <Avatar className="size-11 rounded-xl border border-border shadow-2xs">
+                <div className="relative size-11 shrink-0">
+                  <Avatar className="size-11 rounded-md border border-border">
                     {item.partner.avatarUrl && (
                       <AvatarImage
                         src={item.partner.avatarUrl}
-                        alt={item.partner.displayName}
-                        className="rounded-xl object-cover"
+                        alt=""
+                        className="rounded-md object-cover"
                       />
                     )}
-                    <AvatarFallback className="rounded-xl bg-primary/10 text-sm font-bold text-primary">
+                    <AvatarFallback className="rounded-md bg-muted text-sm font-semibold text-foreground">
                       {item.partner.displayName.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -211,64 +210,44 @@ export function ConversationListSidebar({
                     className={cn(
                       "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-card",
                       item.partner.isOnline
-                        ? "bg-emerald-500"
-                        : "bg-slate-300 dark:bg-slate-600",
+                        ? "bg-primary"
+                        : "bg-muted-foreground/35",
                     )}
                   />
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="truncate font-serif text-[15px] font-bold text-foreground">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-[15px] font-semibold text-foreground">
                       {item.partner.displayName}
                     </span>
-                    <span
+                    <time
+                      dateTime={timestampIso}
                       className={cn(
-                        "shrink-0 text-[11px]",
+                        "shrink-0 font-mono text-xs tabular-nums",
                         hasUnread
                           ? "font-semibold text-primary"
                           : "text-muted-foreground",
                       )}
                     >
                       {formatShortConversationTime(timestampIso)}
-                    </span>
+                    </time>
                   </div>
 
-                  <p className="mb-1 truncate text-[11px] text-muted-foreground">
-                    {item.booking ? (
-                      <>
-                        <span className="font-mono font-medium text-foreground">
-                          #{item.booking.bookingCode}
-                        </span>{" "}
-                        • {item.booking.serviceTitle} (
-                        {formatVnd(item.booking.totalPrice)})
-                      </>
-                    ) : (
-                      <span className="font-medium text-primary">
-                        Tư vấn trực tiếp trước khi đặt lịch
-                      </span>
-                    )}
-                  </p>
-
-                  <p
-                    className={cn(
-                      "mb-1.5 line-clamp-1 text-[13px]",
-                      hasUnread
-                        ? "font-semibold text-foreground"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {previewText}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex max-w-[205px] items-center gap-1 truncate rounded border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      <BadgeCheck className="size-3 shrink-0 text-primary" />
-                      <span className="truncate">{item.partner.subtitle}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={cn(
+                        "line-clamp-2 min-w-0 wrap-anywhere text-sm leading-5",
+                        hasUnread ? "font-medium text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {previewText}
                     </span>
-
                     {hasUnread && (
-                      <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground tabular-nums">
+                      <span
+                        aria-label={`${item.unreadCount} tin chưa đọc`}
+                        className="inline-flex min-w-5 shrink-0 justify-center rounded-md bg-primary px-1.5 py-0.5 font-mono text-xs font-semibold text-primary-foreground tabular-nums"
+                      >
                         {item.unreadCount > 99 ? "99+" : item.unreadCount}
                       </span>
                     )}
@@ -278,14 +257,6 @@ export function ConversationListSidebar({
             );
           })
         )}
-      </div>
-
-      {/* Chân danh sách */}
-      <div className="border-t border-border/80 bg-card p-3 text-center">
-        <span className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
-          <ShieldCheck className="size-3.5 text-primary" />
-          <span>Hệ thống nhắn tin bảo mật thời gian thực Servigo</span>
-        </span>
       </div>
     </aside>
   );

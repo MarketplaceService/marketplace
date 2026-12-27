@@ -11,7 +11,7 @@ import { HeaderAction, isActivePath } from "./header-nav-link";
 import { BrandLogo } from "./brand-logo";
 
 const ITEM_CLASS_NAME =
-  "flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors";
+  "flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors";
 
 export function HeaderMobileNav({
   showBecomeProvider,
@@ -69,7 +69,7 @@ export function HeaderMobileNav({
                   ITEM_CLASS_NAME,
                   "justify-between",
                   active
-                    ? "bg-primary/10 font-semibold text-primary"
+                    ? "bg-accent font-semibold text-accent-foreground"
                     : "text-foreground hover:bg-muted",
                 )}
               >
@@ -78,7 +78,7 @@ export function HeaderMobileNav({
                   {item.label}
                 </span>
                 {showBadge && (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs leading-none font-bold text-primary-foreground tabular-nums">
+                  <span className="inline-flex min-w-5 items-center justify-center rounded bg-primary px-1.5 py-0.5 text-xs leading-none font-semibold text-primary-foreground tabular-nums font-mono">
                     {unreadChatCount > 99 ? "99+" : unreadChatCount}
                   </span>
                 )}
@@ -90,7 +90,7 @@ export function HeaderMobileNav({
             <HeaderAction
               href={BECOME_PROVIDER_ITEM.href}
               onSelect={close}
-              className={cn(ITEM_CLASS_NAME, "mt-2 text-primary hover:bg-primary/10")}
+              className={cn(ITEM_CLASS_NAME, "mt-2 border border-border bg-card text-foreground hover:bg-muted")}
             >
               <Handshake className="h-4 w-4" />
               {BECOME_PROVIDER_ITEM.label}

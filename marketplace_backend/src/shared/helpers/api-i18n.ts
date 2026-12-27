@@ -124,9 +124,9 @@ const messages: Record<string, string> = {
   'errors.payment.reconcilePending':
     'Chưa xác minh được link PayOS trước đó. Vui lòng thử lại sau ít phút',
   'errors.payment.demoDisabled':
-    'Máy chủ không chạy chế độ DEMO nên không mô phỏng được thanh toán',
+    'Thanh toán trực tuyến không hỗ trợ thao tác này ở cấu hình hiện tại',
   'errors.payment.demoOnly':
-    'Chỉ giao dịch online ở chế độ DEMO mới được mô phỏng kết quả',
+    'Giao dịch này không hỗ trợ thao tác xác nhận trực tiếp',
   'errors.wallet.noHold':
     'Không tìm thấy khoản giữ hoa hồng của đơn. Vui lòng kiểm tra lại giao dịch.',
   'errors.wallet.missing': 'Không tìm thấy ví hoặc giao dịch của bạn',
@@ -138,7 +138,7 @@ const messages: Record<string, string> = {
     'Bạn đã có yêu cầu trả nợ đang chờ. Hãy kiểm tra giao dịch trước.',
   'errors.wallet.gateway':
     'Chưa xác nhận được giao dịch trả nợ. Hãy kiểm tra lại trong Ví.',
-  'errors.wallet.demo': 'Chỉ có thể mô phỏng trong chế độ DEMO',
+  'errors.wallet.demo': 'Thao tác này không khả dụng ở cấu hình hiện tại',
   'errors.wallet.codUnavailable':
     'Thợ này hiện chưa hỗ trợ thanh toán trực tiếp cho đơn này. Vui lòng chọn PayOS hoặc đổi Thợ.',
   'errors.wallet.insufficient':
@@ -159,7 +159,7 @@ const messages: Record<string, string> = {
     'Đơn đã có một yêu cầu hoàn tiền đang chờ xét duyệt',
   'errors.refund.alreadyReviewed': 'Yêu cầu hoàn tiền này đã được xét duyệt',
   'errors.refund.settlementRecorded':
-    'Đơn đã được ghi nhận quyết toán cho thợ. Hoàn tiền sau quyết toán nằm ngoài phạm vi demo, admin cần xử lý riêng',
+    'Đơn đã được ghi nhận quyết toán cho thợ. Quản trị viên cần xử lý hoàn tiền riêng',
   'errors.settlement.bookingNotCompleted': 'Chỉ quyết toán đơn đã hoàn tất',
   'errors.settlement.noPaidPayment':
     'Đơn không có khoản thanh toán online đã thu để quyết toán',

@@ -20,7 +20,7 @@ import {
 } from '../dto/refund.dto';
 import { RefundService } from './refund.service';
 
-@ApiTags('Hoàn tiền mô phỏng (refunds)')
+@ApiTags('Hoàn tiền (refunds)')
 @ApiBearerAuth()
 @Controller('bookings/:bookingId/refund-requests')
 export class BookingRefundController {
@@ -29,8 +29,7 @@ export class BookingRefundController {
   @Post()
   @RequireRoles(UserRole.CUSTOMER, UserRole.PROVIDER)
   @ApiOperation({
-    summary:
-      'Khách yêu cầu hoàn toàn bộ tiền đã trả online (chỉ ghi nhận, không chuyển tiền)',
+    summary: 'Khách yêu cầu hoàn toàn bộ tiền đã trả online',
   })
   create(
     @Req() req: AuthenticatedRequest,
@@ -58,7 +57,7 @@ export class BookingRefundController {
   }
 }
 
-@ApiTags('Quản trị - Hoàn tiền mô phỏng (admin/refund-requests)')
+@ApiTags('Quản trị - Hoàn tiền (admin/refund-requests)')
 @ApiBearerAuth()
 @RequireRoles(UserRole.ADMIN)
 @Controller('admin/refund-requests')
@@ -76,8 +75,7 @@ export class AdminRefundController {
   @Post(':id/approve-simulated')
   @HttpCode(200)
   @ApiOperation({
-    summary:
-      'Chấp thuận mô phỏng: không gọi ngân hàng hay PayOS, không đổi trạng thái payment',
+    summary: 'Chấp thuận yêu cầu hoàn tiền',
   })
   approve(
     @Req() req: AuthenticatedRequest,

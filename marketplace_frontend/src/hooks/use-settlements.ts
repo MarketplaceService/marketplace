@@ -33,7 +33,7 @@ export function useRecordSettlement() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin", "settlements"] });
       void queryClient.invalidateQueries({ queryKey: ["admin", "refunds"] });
-      toast.success("Đã ghi nhận quyết toán (mô phỏng). Không có tiền nào được chuyển cho thợ");
+      toast.success("Đã ghi nhận quyết toán cho thợ");
     },
     onError: mutationErrorToast("Không ghi nhận được quyết toán"),
   });

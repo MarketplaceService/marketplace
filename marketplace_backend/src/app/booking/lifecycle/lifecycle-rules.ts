@@ -351,7 +351,7 @@ export function describeLifecycle(
         return view('DONE', null, 'Đơn đã hoàn tất', null, null);
       }
       if (facts.settled) {
-        return view('SETTLED', null, 'Đã quyết toán (mô phỏng)', null, null);
+        return view('SETTLED', null, 'Đã quyết toán', null, null);
       }
       if (money === 'ONLINE_PAID' && !facts.refund) {
         return view(
@@ -359,7 +359,7 @@ export function describeLifecycle(
           'ADMIN',
           'Chờ quản trị viên quyết toán',
           stepDeadline,
-          'Hệ thống tự ghi nhận quyết toán mô phỏng nếu đơn vẫn đủ điều kiện.',
+          'Hệ thống tự ghi nhận quyết toán nếu đơn vẫn đủ điều kiện.',
         );
       }
       return view('DONE', null, 'Đơn đã hoàn tất', null, null);
@@ -379,7 +379,7 @@ export function describeLifecycle(
       late ? 'Yêu cầu hoàn quá hạn cần xử lý' : 'Chờ duyệt hoàn tiền',
       facts.refund.dueAt,
       auto
-        ? 'Hệ thống tự duyệt hoàn mô phỏng nếu tiền đã thu đủ và không có tranh chấp. Không có chuyển khoản thật.'
+        ? 'Hệ thống tự duyệt hoàn tiền nếu tiền đã thu đủ và không có tranh chấp.'
         : 'Chuyển quá hạn cần xử lý, báo toàn bộ quản trị viên và nhắc lại mỗi 24 giờ.',
     );
   }
@@ -387,7 +387,7 @@ export function describeLifecycle(
     'CLOSED',
     null,
     facts.refund?.status === 'approved_simulated'
-      ? 'Đơn đã đóng, đã duyệt hoàn tiền (mô phỏng)'
+      ? 'Đơn đã đóng, đã duyệt hoàn tiền'
       : 'Đơn đã đóng',
     null,
     null,

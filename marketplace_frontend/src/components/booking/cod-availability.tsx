@@ -12,20 +12,28 @@ export function CodAvailability({
   if (!fee?.cod) return null;
   const { available, remaining, missing } = fee.cod;
   return (
-    <div className="space-y-1 rounded-lg bg-muted/60 p-3 text-xs">
+    <div className="space-y-1 rounded-md bg-muted/60 p-3 text-xs">
       {summary && (
-        <p>
-          Hoa hồng {formatVnd(fee.estimatedCommission)} · Dự kiến nhận{" "}
-          {formatVnd(fee.estimatedNetIncome)}
+        <p className="flex flex-wrap gap-x-2">
+          <span>
+            Hoa hồng <span className="font-mono font-medium text-foreground tabular-nums">{formatVnd(fee.estimatedCommission)}</span>
+          </span>
+          <span>
+            — Dự kiến nhận <span className="font-mono font-medium text-foreground tabular-nums">{formatVnd(fee.estimatedNetIncome)}</span>
+          </span>
         </p>
       )}
-      <p>
-        Ví khả dụng <strong>{formatVnd(available)}</strong> · Hạn mức còn{" "}
-        <strong>{formatVnd(remaining)}</strong>
+      <p className="flex flex-wrap gap-x-2">
+        <span>
+          Ví khả dụng <strong className="font-mono tabular-nums">{formatVnd(available)}</strong>
+        </span>
+        <span>
+          — Hạn mức còn <strong className="font-mono tabular-nums">{formatVnd(remaining)}</strong>
+        </span>
       </p>
       {missing > 0 ? (
         <p className="text-destructive">
-          Thiếu {formatVnd(missing)} để nhận đơn.{" "}
+          Thiếu <span className="font-mono font-semibold tabular-nums">{formatVnd(missing)}</span> để nhận đơn.{" "}
           <Link className="underline" href="/provider/wallet">
             Xem ví và trả nợ
           </Link>{" "}
@@ -33,8 +41,8 @@ export function CodAvailability({
         </p>
       ) : (
         <p>
-          Giữ {formatVnd(Math.min(available, fee.estimatedCommission))} từ ví và{" "}
-          {formatVnd(Math.max(0, fee.estimatedCommission - available))} hạn mức khi nhận đơn.
+          Giữ <span className="font-mono font-medium tabular-nums">{formatVnd(Math.min(available, fee.estimatedCommission))}</span> từ ví và{" "}
+          <span className="font-mono font-medium tabular-nums">{formatVnd(Math.max(0, fee.estimatedCommission - available))}</span> hạn mức khi nhận đơn.
         </p>
       )}
     </div>

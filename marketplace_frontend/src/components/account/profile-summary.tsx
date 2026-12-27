@@ -31,36 +31,37 @@ export function ProfileSummary({
   const isAdmin = profile.role === "admin";
 
   return (
-    <section className="mb-8 flex flex-col justify-between gap-6 rounded-xl border border-border bg-card p-6 shadow-sm lg:flex-row lg:items-center">
-      <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row sm:items-center">
+    <section className="mb-6 flex flex-col justify-between gap-5 rounded-[10px] border border-border bg-card p-5 sm:p-6 lg:flex-row lg:items-center">
+      <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center">
         <div className="relative shrink-0">
-          <Avatar className="h-20 w-20 border-2 border-primary/20">
+          <Avatar className="h-20 w-20 rounded-[10px] border border-border">
             {profile.image && (
               <AvatarImage
                 src={profile.image}
                 alt={profile.name}
+                className="rounded-[10px] object-cover"
               />
             )}
-            <AvatarFallback className="bg-primary text-2xl font-bold text-primary-foreground">
+            <AvatarFallback className="rounded-[10px] bg-muted text-2xl font-semibold text-foreground">
               {profile.name.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
           <AvatarUploadTrigger
-            className="absolute right-0 bottom-0 rounded-full bg-primary p-1.5 text-primary-foreground shadow ring-2 ring-card transition-transform hover:scale-105"
+            className="absolute -right-1 -bottom-1 cursor-pointer rounded-md border border-card bg-primary p-1.5 text-primary-foreground transition-colors hover:bg-primary/90"
             icon={<Camera className="h-3.5 w-3.5" />}
           />
         </div>
 
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-bold text-foreground">{profile.name}</h2>
+            <h2 className="font-serif text-xl font-semibold text-foreground">{profile.name}</h2>
             {isAdmin ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                 <ShieldUser className="h-3.5 w-3.5" />
                 {roleLabel(profile.role)}
               </span>
             ) : (
-              <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+              <span className="text-xs text-muted-foreground">
                 {roleLabel(profile.role)}
               </span>
             )}
@@ -71,7 +72,7 @@ export function ProfileSummary({
               {profile.email}
             </span>
             {profile.phone && (
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-1.5 font-mono tabular-nums">
                 <Phone className="h-4 w-4" />
                 {profile.phone}
               </span>
@@ -81,11 +82,11 @@ export function ProfileSummary({
       </div>
 
       {showAddress ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-muted/60 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start gap-3 border-t border-border pt-4 sm:flex-row sm:items-center lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
           <div className="flex items-start gap-2.5">
-            <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="text-xs font-medium text-muted-foreground">
                 Địa chỉ mặc định hiện tại
               </p>
               <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -96,6 +97,7 @@ export function ProfileSummary({
           <Button
             variant="outline"
             size="sm"
+            className="shrink-0 rounded-md"
             onClick={onViewAddresses}
           >
             Địa chỉ
@@ -103,25 +105,25 @@ export function ProfileSummary({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-muted/60 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start gap-3 border-t border-border pt-4 sm:flex-row sm:items-center lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
           <div className="flex items-start gap-2.5">
-            <ShieldUser className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
+            <ShieldUser className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
             <div>
-              <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <p className="text-xs font-medium text-muted-foreground">
                 Tài khoản quản trị hệ thống
               </p>
               <p className="mt-0.5 text-sm font-semibold text-foreground">
-                Toàn quyền vận hành & kiểm duyệt
+                Toàn quyền vận hành &amp; kiểm duyệt
               </p>
             </div>
           </div>
           <Button
             variant="outline"
             size="sm"
-            className="sm:ml-3"
+            className="shrink-0 rounded-md sm:ml-3"
             onClick={notifyComingSoon}
           >
-            Về Admin Dashboard
+            Về trang quản trị
             <LayoutDashboard />
           </Button>
         </div>

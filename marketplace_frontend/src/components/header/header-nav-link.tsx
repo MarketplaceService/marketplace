@@ -78,7 +78,7 @@ export function NavLink({
     >
       <span>{item.label}</span>
       {badge !== undefined && badge > 0 && (
-        <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] leading-none font-bold text-primary-foreground tabular-nums">
+        <span className="inline-flex min-w-[18px] items-center justify-center rounded bg-primary px-1.5 py-0.5 text-[11px] leading-none font-semibold text-primary-foreground tabular-nums font-mono">
           {badge > 99 ? "99+" : badge}
         </span>
       )}

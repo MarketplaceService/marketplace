@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Servigo icon</title>
+  <rect width="256" height="256" rx="56" fill="#1F513F"/>
+  <g transform="translate(36 36) scale(0.72)">
+    <path fill="#F7F6F2" d="M 94 32 H 153.97 A 47 47 0 0 0 153.97 72 H 94 A 18 18 0 0 0 94 108 H 162 A 58 58 0 0 1 162 224 H 56 A 20 20 0 0 1 56 184 H 162 A 18 18 0 0 0 162 148 H 94 A 58 58 0 0 1 94 32 Z"/>
+    <path fill="#F2A541" d="M 173 52 A 23.5 23.5 0 1 1 220 52 A 23.5 23.5 0 1 1 173 52 Z"/>
+  </g>
+</svg>

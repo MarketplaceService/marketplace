@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   isConflictError,
   useCreateTimeOff,
@@ -17,9 +19,6 @@ import {
 import { CalendarOff, Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-
-const fieldClass =
-  "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function TimeOffCard() {
   const { data: timeOffs = [], isLoading } = useMyTimeOffs();
@@ -76,9 +75,9 @@ export function TimeOffCard() {
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-        <CalendarOff className="size-5 text-primary" />
+    <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
+      <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-foreground">
+        <CalendarOff className="size-4 text-muted-foreground" />
         Đăng ký lịch nghỉ đột xuất / Nghỉ phép
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -89,35 +88,45 @@ export function TimeOffCard() {
       <form
         noValidate
         onSubmit={handleSubmit}
-        className="mt-5 space-y-4 rounded-xl border border-border bg-muted/30 p-4"
+        className="mt-5 space-y-4 rounded-md bg-muted/45 p-4"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
-            Thời gian bắt đầu nghỉ
-            <input
-              type="datetime-local"
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="time-off-start"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              Thời gian bắt đầu nghỉ
+            </Label>
+            <DateTimePicker
+              id="time-off-start"
               value={startAt}
               min={nowAsDatetimeLocal()}
-              onChange={(event) => {
-                setStartAt(event.target.value);
+              placeholder="Chọn ngày và giờ bắt đầu"
+              onChange={(value) => {
+                setStartAt(value);
                 clearConflict();
               }}
-              className={fieldClass}
             />
-          </label>
-          <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
-            Thời gian kết thúc nghỉ
-            <input
-              type="datetime-local"
+          </div>
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="time-off-end"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              Thời gian kết thúc nghỉ
+            </Label>
+            <DateTimePicker
+              id="time-off-end"
               value={endAt}
               min={startAt || nowAsDatetimeLocal()}
-              onChange={(event) => {
-                setEndAt(event.target.value);
+              placeholder="Chọn ngày và giờ kết thúc"
+              onChange={(value) => {
+                setEndAt(value);
                 clearConflict();
               }}
-              className={fieldClass}
             />
-          </label>
+          </div>
         </div>
 
         <label className="block space-y-1.5 text-xs font-semibold text-muted-foreground">
@@ -127,12 +136,12 @@ export function TimeOffCard() {
             maxLength={255}
             onChange={(event) => setReason(event.target.value)}
             placeholder="Ví dụ: Bảo dưỡng thiết bị định kỳ / Việc gia đình..."
-            className="h-9"
+            className="h-9 rounded-md"
           />
         </label>
 
         {conflictMessage && (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          <div className="flex items-start gap-2 rounded-md bg-destructive-subtle/60 p-3 text-sm text-destructive">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
               <strong>Xung đột lịch hẹn đã xác nhận: </strong>
@@ -144,7 +153,9 @@ export function TimeOffCard() {
         <div className="flex justify-end">
           <Button
             type="submit"
+            variant="outline"
             disabled={createTimeOff.isPending}
+            className="h-9 rounded-md border-primary/40 text-primary hover:bg-accent hover:text-accent-foreground"
           >
             {createTimeOff.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
             Thêm lịch nghỉ
@@ -154,38 +165,34 @@ export function TimeOffCard() {
 
       <div className="mt-5">
         <h3 className="text-sm font-semibold text-foreground">
-          Các khoảng nghỉ sắp tới ({timeOffs.length})
+          Các khoảng nghỉ sắp tới (<span className="font-mono tabular-nums">{timeOffs.length}</span>)
         </h3>
 
         {isLoading ? (
-          <div className="mt-3 h-16 animate-pulse rounded-xl bg-muted" />
+          <div className="mt-3 h-16 animate-pulse rounded-md bg-muted" />
         ) : timeOffs.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">Chưa có khoảng nghỉ nào sắp tới.</p>
         ) : (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 divide-y divide-border border-t border-border">
             {timeOffs.map((timeOff) => {
               const isDeleting = deleteTimeOff.isPending && deleteTimeOff.variables === timeOff.id;
 
               return (
                 <li
                   key={timeOff.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-3"
+                  className="flex items-center justify-between gap-3 py-3"
                 >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <CalendarOff className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground">
-                        {formatVnDateTime(timeOff.startAt)} – {formatVnDateTime(timeOff.endAt)}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">{timeOff.reason}</p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm font-semibold text-foreground tabular-nums">
+                      {formatVnDateTime(timeOff.startAt)} – {formatVnDateTime(timeOff.endAt)}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{timeOff.reason}</p>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
+                    className="size-9 shrink-0 rounded-md hover:bg-destructive-subtle"
                     disabled={isDeleting}
                     onClick={() => deleteTimeOff.mutate(timeOff.id)}
                     title="Xóa lịch nghỉ này"

@@ -73,15 +73,15 @@ export function BeforeAfterSlider({
     <div className="space-y-4">
       {/* 3 nút chuyển nhanh chế độ xem */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border bg-muted/50 p-1">
+        <div className="inline-flex flex-wrap gap-1 rounded-md border border-border bg-muted/70 p-1">
           <button
             type="button"
             onClick={() => setPercent(100)}
             className={cn(
-              "min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors",
+              "h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition-colors",
               percent === 100
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
+                ? "bg-card text-foreground border border-border"
+                : "border border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             Chỉ xem ảnh Trước
@@ -90,10 +90,10 @@ export function BeforeAfterSlider({
             type="button"
             onClick={() => setPercent(50)}
             className={cn(
-              "min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors",
+              "h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition-colors",
               percent > 0 && percent < 100
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
+                ? "bg-primary text-primary-foreground border border-primary"
+                : "border border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             So sánh trực tiếp
@@ -102,10 +102,10 @@ export function BeforeAfterSlider({
             type="button"
             onClick={() => setPercent(0)}
             className={cn(
-              "min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors",
+              "h-8 cursor-pointer rounded-md px-3 text-xs font-semibold transition-colors",
               percent === 0
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
+                ? "bg-card text-foreground border border-border"
+                : "border border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             Chỉ xem ảnh Sau
@@ -131,7 +131,7 @@ export function BeforeAfterSlider({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onKeyDown={handleKeyDown}
-        className="relative aspect-[16/10] w-full select-none touch-none overflow-hidden rounded-2xl border border-border bg-slate-950 cursor-ew-resize focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        className="relative aspect-[16/10] w-full cursor-ew-resize touch-none select-none overflow-hidden rounded-[10px] border border-border bg-band focus-visible:outline-2 focus-visible:outline-primary"
       >
         {/* Lớp dưới: Ảnh SAU */}
         {currentAfter && (
@@ -140,14 +140,14 @@ export function BeforeAfterSlider({
             src={currentAfter.url}
             alt="Ảnh sau khi hoàn thiện"
             draggable={false}
-            className="absolute inset-0 size-full object-cover pointer-events-none"
+            className="pointer-events-none absolute inset-0 size-full object-cover"
           />
         )}
 
         {/* Lớp trên: Ảnh TRƯỚC được cắt theo % */}
         {currentBefore && (
           <div
-            className="absolute inset-0 pointer-events-none"
+            className="pointer-events-none absolute inset-0"
             style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -162,22 +162,22 @@ export function BeforeAfterSlider({
 
         {/* Nhãn góc */}
         {percent > 12 && (
-          <span className="pointer-events-none absolute top-3 left-3 rounded-lg bg-slate-900/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
-            TRƯỚC KHI SỬA
+          <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-band/85 px-2.5 py-1 text-xs font-medium text-band-foreground">
+            Trước khi sửa
           </span>
         )}
         {percent < 88 && (
-          <span className="pointer-events-none absolute top-3 right-3 rounded-lg bg-primary/90 px-2.5 py-1 text-xs font-semibold text-primary-foreground backdrop-blur-xs">
-            SAU KHI SỬA
+          <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-band/85 px-2.5 py-1 text-xs font-medium text-band-foreground">
+            Sau khi sửa
           </span>
         )}
 
         {/* Đường chia & tay cầm */}
         <div
-          className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.4)]"
+          className="pointer-events-none absolute inset-y-0 w-0.5 bg-card"
           style={{ left: `${percent}%` }}
         >
-          <div className="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-primary text-primary-foreground shadow-md">
+          <div className="absolute top-1/2 left-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border-2 border-card bg-primary text-primary-foreground">
             <MoveHorizontal className="size-4" />
           </div>
         </div>
@@ -187,7 +187,7 @@ export function BeforeAfterSlider({
       {pairCount > 1 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground">
-            Cặp ảnh ({safeIndex + 1}/{pairCount}):
+            Cặp ảnh (<span className="font-mono tabular-nums">{safeIndex + 1}/{pairCount}</span>):
           </span>
           {Array.from({ length: pairCount }, (_, index) => {
             const thumbUrl =
@@ -202,10 +202,10 @@ export function BeforeAfterSlider({
                 aria-label={`Xem cặp ảnh số ${index + 1}`}
                 aria-pressed={isSelected}
                 className={cn(
-                  "relative size-14 overflow-hidden rounded-xl border-2 transition-all cursor-pointer",
+                  "relative size-14 cursor-pointer overflow-hidden rounded-md border-2 transition-[border-color,opacity]",
                   isSelected
-                    ? "border-primary ring-2 ring-primary/20"
-                    : "border-border opacity-75 hover:opacity-100",
+                    ? "border-primary opacity-100"
+                    : "border-border opacity-70 hover:opacity-100",
                 )}
               >
                 {thumbUrl && (

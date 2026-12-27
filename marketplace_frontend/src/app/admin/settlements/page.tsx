@@ -3,7 +3,7 @@ import { AdminSettlementView } from "@/components/admin/admin-settlement-view";
 
 export const metadata: Metadata = {
   title: "Quyết toán cho thợ | Quản trị Servigo",
-  description: "Ghi nhận quyết toán cho thợ (mô phỏng, không chuyển khoản)",
+  description: "Ghi nhận quyết toán cho thợ",
 };
 
 export default function AdminSettlementsPage() {

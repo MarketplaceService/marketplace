@@ -21,7 +21,7 @@ export function getPaymentMethodLabel(
   mode?: PaymentMode | null,
 ): string {
   if (!method) return "Chưa chọn";
-  if (method === "payos" && mode === "DEMO") return "Thanh toán online (mô phỏng)";
+  if (method === "payos" && mode === "DEMO") return "Thanh toán online";
   return PAYMENT_METHOD_LABELS[method as PaymentMethod] ?? method;
 }
 

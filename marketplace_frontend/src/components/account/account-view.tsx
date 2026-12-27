@@ -21,7 +21,7 @@ export function AccountView() {
   const [tab, setTab] = useState("personal");
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
         <div className="mb-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
           <span>Tài khoản</span>
@@ -30,14 +30,9 @@ export function AccountView() {
             {isAdmin ? "Hồ sơ Quản trị viên" : "Hồ sơ & Địa chỉ"}
           </span>
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Tài khoản của tôi
         </h1>
-        <p className="mt-1 text-muted-foreground">
-          {isAdmin
-            ? "Thông tin tài khoản quản trị hệ thống."
-            : "Quản lý thông tin hồ sơ cá nhân và địa chỉ nhận dịch vụ."}
-        </p>
       </div>
 
       {isLoading && (
@@ -47,9 +42,9 @@ export function AccountView() {
       )}
 
       {isError && (
-        <p className="py-24 text-center text-muted-foreground">
+        <div className="rounded-[10px] border border-destructive/25 bg-destructive-subtle/40 px-6 py-10 text-center text-sm text-destructive">
           Không tải được hồ sơ, vui lòng thử lại sau.
-        </p>
+        </div>
       )}
 
       {profile && (
@@ -85,7 +80,7 @@ export function AccountView() {
                   >
                     <MapPin />
                     Địa chỉ
-                    <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-bold">
+                    <span className="ml-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums">
                       {addresses.length}
                     </span>
                   </TabsTrigger>

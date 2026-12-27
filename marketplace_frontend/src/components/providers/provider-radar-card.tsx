@@ -1,7 +1,6 @@
 "use client";
 
 import type { ProviderRadarResponse } from "@/services/provider.services";
-import { ShieldCheck } from "lucide-react";
 
 const CX = 120;
 const CY = 120;
@@ -101,12 +100,12 @@ export function ProviderRadarCard({
 }) {
   if (isLoading) {
     return (
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
-        <div className="h-6 w-48 animate-pulse rounded bg-muted" />
-        <div className="mx-auto size-60 animate-pulse rounded-full bg-muted" />
+      <div className="space-y-4 rounded-[10px] border border-border bg-card p-5">
+        <div className="h-6 w-48 animate-pulse rounded-md bg-muted" />
+        <div className="mx-auto size-56 animate-pulse rounded-md bg-muted" />
         <div className="space-y-2">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-5 animate-pulse rounded bg-muted" />
+            <div key={i} className="h-5 animate-pulse rounded-md bg-muted" />
           ))}
         </div>
       </div>
@@ -132,23 +131,18 @@ export function ProviderRadarCard({
   const gridLevels = [0.2, 0.4, 0.6, 0.8, 1.0];
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
-      <div className="flex items-center justify-between border-b border-border pb-4">
-        <div>
-          <h2 className="font-display text-lg font-bold text-foreground">
-            Biểu đồ 5 tiêu chí uy tín
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {radar && radar.reviewCount > 0
-              ? `Tổng hợp từ ${radar.reviewCount} đánh giá thực tế`
-              : completedCount > 0
-                ? `Tổng hợp từ ${completedCount} đơn đã hoàn thành`
-                : "Chưa có dữ liệu từ đơn hoàn thành"}
-          </p>
-        </div>
-        <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <ShieldCheck className="size-5" />
-        </div>
+    <div className="space-y-5 rounded-[10px] border border-border bg-card p-5">
+      <div className="border-b border-border pb-4">
+        <h2 className="font-serif text-lg font-semibold text-foreground">
+          Biểu đồ 5 tiêu chí uy tín
+        </h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {radar && radar.reviewCount > 0
+            ? `Tổng hợp từ ${radar.reviewCount} đánh giá thực tế`
+            : completedCount > 0
+              ? `Tổng hợp từ ${completedCount} đơn đã hoàn thành`
+              : "Chưa có dữ liệu từ đơn hoàn thành"}
+        </p>
       </div>
 
       {/* Biểu đồ ngũ giác SVG */}
@@ -158,7 +152,7 @@ export function ProviderRadarCard({
             className="size-full overflow-visible"
             viewBox="0 0 240 240"
             role="img"
-            aria-label="Biểu đồ Radar uy tín 5 chiều của nhà cung cấp"
+            aria-label="Biểu đồ Radar uy tín 5 chiều của thợ"
           >
             {/* 5 vòng ngũ giác đồng tâm 20% -> 100% */}
             {gridLevels.map((level) => {
@@ -216,11 +210,11 @@ export function ProviderRadarCard({
             {hasAnyData && (
               <>
                 <polygon
-                  fill="#006948"
-                  fillOpacity={0.18}
+                  fill="var(--primary)"
+                  fillOpacity={0.16}
                   points={dataPolygon}
-                  stroke="#006948"
-                  strokeWidth={2.5}
+                  stroke="var(--primary)"
+                  strokeWidth={2}
                   strokeLinejoin="round"
                 />
                 {dataPoints.map((pt, idx) => (
@@ -229,7 +223,7 @@ export function ProviderRadarCard({
                     cx={pt.x}
                     cy={pt.y}
                     r={3.5}
-                    fill="#006948"
+                    fill="var(--primary)"
                   />
                 ))}
               </>
@@ -238,27 +232,18 @@ export function ProviderRadarCard({
         </div>
 
         {/* Bảng điểm chi tiết 5 trục */}
-        <div className="mt-4 w-full space-y-2.5 text-sm">
+        <div className="mt-4 w-full divide-y divide-border/70 border-t border-border text-sm">
           {RADAR_AXES.map((axis, idx) => {
             const score = scores[idx];
             const axisHasData = hasAxisData(radar, axis.key, score);
             return (
               <div
                 key={axis.key}
-                className="flex items-center justify-between gap-3 text-muted-foreground"
+                className="flex items-center justify-between gap-3 py-2 text-muted-foreground"
               >
-                <span className="flex items-center gap-2">
-                  <span
-                    className={
-                      axisHasData && score > 0
-                        ? "inline-block size-2.5 rounded-full bg-primary"
-                        : "inline-block size-2.5 rounded-full bg-muted-foreground/30"
-                    }
-                  />
-                  <span>{axis.label}</span>
-                </span>
+                <span>{axis.label}</span>
                 {axisHasData ? (
-                  <span className="font-bold tabular-nums text-foreground">
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
                     {score.toFixed(1)} / 5.0
                   </span>
                 ) : (

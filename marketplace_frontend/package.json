@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed:test-accounts": "dotenv -e .env.dev -- node scripts/seed-test-accounts.mjs"
+    "seed:test-accounts": "dotenv -e .env.dev -- node scripts/seed-test-accounts.mjs",
+    "seed:customer": "dotenv -e .env.dev -- node scripts/seed-customer.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

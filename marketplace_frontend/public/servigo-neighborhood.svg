@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 500" fill="none">
+  <title>Điểm hẹn trên phố</title>
+  <defs>
+    <g id="window">
+      <rect width="37" height="55" rx="1" fill="#FCF9EC"/>
+      <path fill="#386B5E" d="M5 5h27v45H5z"/>
+      <path stroke="#FCF9EC" d="M18.5 6v43M6 18h25"/>
+      <path fill="#FCF9EC" d="M-3 55h43v5H-3z"/>
+    </g>
+    <g id="shutter" fill="#78AE92">
+      <rect width="15" height="47" rx="1"/>
+      <path stroke-width="1.4" d="M4 6h7m-7 5h7m-7 5h7m-7 5h7m-7 5h7m-7 5h7m-7 5h7m-7 5h7"/>
+    </g>
+    <g id="plant">
+      <path fill="#4F9475" d="M0 0Q-22-3-19-23Q-3-21 0 0M0 0Q-7-24 3-36Q15-21 0 0M1 0Q3-18 21-19Q21-3 1 0Z"/>
+      <path fill="#F3B671" d="M-13-2h26L9 17H-9zM-15-5h30v5h-30z"/>
+    </g>
+    <g id="wheel">
+      <circle r="15" fill="#193E37"/>
+      <circle r="9" fill="#F7F4E6"/>
+      <circle r="3" fill="#679E87"/>
+    </g>
+  </defs>
+  <path fill="#ECF5EF" d="M0 0h480v500H0z"/>
+  <circle cx="343" cy="144" r="46" fill="#F6CD86"/>
+  <path fill="#FFFEF6" d="M48 142q3-11 19-11c6-21 36-24 45-3q19-4 24 14ZM314 167q5-11 20-10c6-19 28-22 39-5q19-5 25 15Z"/>
+  <path fill="#D6E9DD" d="M0 273h27v-52h11v-8h29v62h47v-43h34v-31h31v-8h25v24h28v56h94v-99h28v22h29v61h32v-45h48v-12h17v195H0Z"/>
+  <g stroke="#1B4B40" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Chim trên dây điện -->
+    <path stroke-width="1.5" d="M-4 104q103 90 194 52M-6 93q107 88 196 63M278 156q98 55 209-39"/>
+    <path d="M190 152v14m88-14v14"/>
+    <path fill="#1B4B40" d="M66 146q-2-6 4-8q3 0 4 4l5 4h-5q-3 7-11 3l-5 1Zm25 10q2-9 9-4l5 5h-5q-6 5-11 0l-5-3Z"/>
+    <path d="M154 89q7 0 10 6q3-6 10-6m-52 19q5-1 8 4q2-4 7-4"/>
+    <!-- Nhà bên trái -->
+    <path fill="#B0D4C2" d="M41 228h126v160H41z"/>
+    <path fill="#F7F4E6" d="M41 225h119v163H41z"/>
+    <path fill="#C9E1D1" d="M48 235h105v64H48zM49 316h101v72H49z"/>
+    <path fill="#508A72" d="M34 221h139v9H34z"/>
+    <path fill="#F7F4E6" d="M46 221v-23h114v23M44 195h118v6H44z"/>
+    <path d="M58 208v6m11-6v6m11-6v6m11-6v6m11-6v6m11-6v6m11-6v6m11-6v6m11-6v6"/>
+    <path fill="#B0D4C2" d="M91 174q0-7 22-7t22 7v16H91zM103 166v-4h20v4"/>
+    <path d="M91 177h44m-44 6h44m-39 7v5m34-5v5"/>
+    <use href="#window" x="60" y="241"/>
+    <use href="#window" x="110" y="241"/>
+    <path fill="#F7F4E6" d="M36 298h129v8H36z"/>
+    <path fill="#386B5E" d="M63 388v-58q0-14 14-14h49q14 0 14 14v58Z"/>
+    <path stroke="#B0D4C2" d="M64 335h75m-50 0v52m26-52v52"/>
+    <path d="M50 282h101m-97 0v16m12-16v16m12-16v16m12-16v16m12-16v16m12-16v16m12-16v16m12-16v16m10-16v16"/>
+    <!-- Mặt tiền nhà phố -->
+    <path fill="#B0D4C2" d="M305 219h114v169H305z"/>
+    <path fill="#FCF9EC" d="M306 222h105v166H306z"/>
+    <path fill="#E3A568" d="M302 224l14-20h85l17 20z"/>
+    <path d="M325 205l-8 18m21-18-5 18m19-18-2 18m17-18 2 18m12-18 5 18m7-18 8 18"/>
+    <use href="#window" x="340" y="236"/>
+    <use href="#shutter" x="321" y="240"/>
+    <use href="#shutter" x="381" y="240"/>
+    <path fill="#79A88C" d="M328 388v-56a31 31 0 0 1 62 0v56Z"/>
+    <path d="M328 334h62m-31-32v85m-22-74 22 21 22-21"/>
+    <path fill="#F9E1AE" d="M335 341h17v38h-17zm31 0h17v38h-17z"/>
+    <!-- Tiệm sửa chữa -->
+    <path fill="#ECBA77" d="M155 389V179h159v210z"/>
+    <path fill="#FDF9E9" d="M161 389V185h146v204z"/>
+    <path fill="#F4D198" d="M168 246v-44h131v44z"/>
+    <path fill="#FDF9E9" d="M151 174h166v11H151zM159 166h150v8H159z"/>
+    <path fill="#386B5E" d="M198 252v-46a18 18 0 0 1 36 0v46zm36 0v-46a18 18 0 0 1 36 0v46z"/>
+    <path stroke="#F8F4DC" d="M199 209h70m-54-20v61m37-61v61"/>
+    <use href="#shutter" x="177" y="204"/>
+    <use href="#shutter" x="275" y="204"/>
+    <use href="#plant" transform="translate(279 237) scale(.8)"/>
+    <path d="M165 232h136m-136 6h136m-133-6v19m12-19v19m12-19v19m12-19v19m12-19v19m12-19v19m12-19v19m12-19v19m12-19v19m12-19v19m12-19v19m10-19v19"/>
+    <path fill="#FDF9E9" d="M150 251h169v9H150z"/>
+    <path fill="#174B40" d="M172 389v-86h125v86z"/>
+    <path fill="#A7D6C4" d="M179 311h58v52h-58zm69 0h41v77h-41z"/>
+    <path fill="#F9F2D8" d="M179 363h58v22h-58zm74-1h31v20h-31z"/>
+    <path d="M208 312v50m41-31h39m-34 13v9"/>
+    <path stroke="#FDF9E9" stroke-width="3.5" d="m185 341 15-16m-14 26 13-14m16 6 15-16m32 25 10-11"/>
+    <path fill="#006948" d="M156 266h156l12 28H144z"/>
+    <path fill="#FCF9EC" d="m168 266-8 28h17l6-28zm30 0-4 28h16l3-28zm29 0-1 28h16l-1-28zm29 0 2 28h17l-4-28zm29 0 6 28h17l-8-28z"/>
+    <path fill="#006948" d="M144 294h180v5q-8 14-16 0-9 14-17 0-8 14-16 0-9 14-17 0-8 14-16 0-8 14-16 0-8 14-16 0-8 14-16 0-9 14-17 0-9 14-17 0-8 14-16 0Z"/>
+    <path fill="#FCF9EC" d="M160 294v5q8 14 17 0v-5zm34 0v5q8 14 16 0v-5zm32 0v5q8 14 16 0v-5zm32 0v5q8 14 17 0v-5zm33 0v5q8 14 17 0v-5z"/>
+    <!-- Vỉa hè, cây và xe máy -->
+    <path fill="#D9EBDD" d="M19 389h443l20 24H-3z"/>
+    <path stroke-width="1.5" d="M19 399h414m-327-9-14 22m73-22-6 22m115-22 4 22m74-22 11 22M18 420h95m20 0h40m218 2h59m-233 14h110m18 0h14"/>
+    <path fill="#84B69A" d="M428 358c-21 0-26-19-20-32-16-10-14-32-3-42-5-23 10-42 26-42s24 17 22 35c14 12 16 32 5 45 8 20-4 36-30 36Z"/>
+    <path d="M431 389V269m0 39 15-15m-15 45-19-27m19 16 14-7"/>
+    <path fill="#84B69A" d="M44 354c-25 0-28-20-21-30-12-20 3-38 11-39 2-29 29-24 30-5 13 9 15 29 6 38 9 17-1 36-26 36Z"/>
+    <path d="M47 388v-95m0 29-12-13m12 24 14-23"/>
+    <use href="#plant" transform="translate(318 371) scale(1.1)"/>
+    <use href="#plant" transform="translate(406 376) scale(.78)"/>
+    <use href="#plant" transform="translate(72 379) scale(.68)"/>
+    <path stroke-width="3" d="M98 406h139"/>
+    <use href="#wheel" x="130" y="390"/>
+    <use href="#wheel" x="214" y="390"/>
+    <path fill="#EFAD5F" d="M111 380q2-18 22-22l26 1q12 0 13 16h12q12-12 11-30l10-2q2 22 9 29-20 3-22 19h-35q-4-16-26-14z"/>
+    <path fill="#1B4B40" d="M124 358q-1-6 5-6h32q8 0 6 7h-43z"/>
+    <path fill="#FDF9E9" d="M191 343q9-11 20-7l2 10-19 1z"/>
+    <path d="M195 342h-11m15-4-5-12m-6 0h8m-70 49h19m59-6 9 21"/>
+    <rect x="100" y="333" width="32" height="24" rx="4" fill="#006948"/>
+    <path d="M108 333v-5h14v5"/>
+    <path stroke="#FDF9E9" d="M102 342h28m-14-2v6"/>
+  </g>
+  <!-- Ghim đồng hồ đánh dấu nơi hẹn -->
+  <path fill="#006948" d="M234 152c-8-11-42-39-42-65a42 42 0 1 1 84 0c0 26-34 54-42 65Z"/>
+  <circle cx="234" cy="87" r="27" fill="#FFFEF6"/>
+  <path d="M234 69v18l13 8" stroke="#006948" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

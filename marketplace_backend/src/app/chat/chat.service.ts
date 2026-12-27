@@ -471,7 +471,7 @@ export class ChatService {
       messageType: MessageType.SYSTEM,
       content: trimmed,
       participantUserIds: [input.customerId, input.providerUserId],
-      advanceSenderReadAt: true,
+      advanceSenderReadAt: false,
     });
   }
 

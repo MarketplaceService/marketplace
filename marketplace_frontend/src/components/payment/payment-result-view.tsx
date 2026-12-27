@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusLabel, type StatusTone } from "@/components/ui/status-label";
 import { Button } from "@/components/ui/button";
 import {
   usePaymentMethods,
@@ -11,15 +12,7 @@ import { canRetryPayment, isPaymentPending } from "@/lib/payment";
 import { useRealtimeConnectionStatus } from "@/lib/realtime/realtime-socket";
 import { formatVnd } from "@/lib/travel-fee";
 import { formatVnDateTime } from "@/lib/vn-time";
-import {
-  AlertCircle,
-  Banknote,
-  CheckCircle2,
-  Loader2,
-  RefreshCw,
-  Undo2,
-  XCircle,
-} from "lucide-react";
+import { Banknote, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -31,19 +24,29 @@ const AUTO_SYNC_INTERVAL_OFFLINE_MS = 6_000;
 const AUTO_SYNC_WINDOW_MS = 2 * 60_000;
 
 function ResultCard({
-  icon,
+  tone,
+  badge,
   title,
   children,
 }: {
-  icon: React.ReactNode;
+  tone: StatusTone;
+  badge: string;
   title: string;
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-12 sm:px-8">
-      <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-xs space-y-5">
-        {icon}
-        <h1 className="text-xl font-bold text-foreground">{title}</h1>
+    <main className="mx-auto w-full max-w-xl px-4 py-12 sm:px-6">
+      <div className="wrap-anywhere space-y-5 rounded-[10px] border border-border bg-card p-6 text-center sm:p-8">
+        <div className="space-y-2.5">
+          <div className="flex justify-center">
+            <StatusLabel tone={tone} className="text-xs font-medium">
+              {badge}
+            </StatusLabel>
+          </div>
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            {title}
+          </h1>
+        </div>
         {children}
       </div>
     </main>
@@ -108,7 +111,8 @@ export function PaymentResultView({
   if (isError) {
     return (
       <ResultCard
-        icon={<AlertCircle className="mx-auto size-12 text-warning" />}
+        tone="attention"
+        badge="Cần kiểm tra"
         title="Không tìm thấy giao dịch"
       >
         <p className="text-sm text-muted-foreground">
@@ -116,7 +120,7 @@ export function PaymentResultView({
         </p>
         <Link
           href="/bookings"
-          className="inline-flex h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+          className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           Về danh sách đơn
         </Link>
@@ -127,10 +131,11 @@ export function PaymentResultView({
   if (isLoading || !data) {
     return (
       <ResultCard
-        icon={<Loader2 className="mx-auto size-12 animate-spin text-primary" />}
+        tone="neutral"
+        badge="Đang đối chiếu"
         title="Đang kiểm tra kết quả thanh toán"
       >
-        <p className="text-sm text-muted-foreground">Vui lòng đợi trong giây lát...</p>
+        <p className="text-sm text-muted-foreground">Đang đối chiếu giao dịch…</p>
       </ResultCard>
     );
   }
@@ -142,31 +147,44 @@ export function PaymentResultView({
   const backToBooking = (
     <Link
       href={bookingHref}
-      className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+      className="inline-flex h-10 items-center rounded-md border border-border bg-card px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
     >
-      Về trang đơn {booking.bookingCode}
+      Về trang đơn <span className="ml-1 font-mono tabular-nums">{booking.bookingCode}</span>
     </Link>
   );
 
   if (payment.status === "completed") {
     return (
       <ResultCard
-        icon={<CheckCircle2 className="mx-auto size-12 text-primary" />}
+        tone="success"
+        badge="Thành công"
         title="Thanh toán thành công"
       >
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p>
-            Đơn <strong className="text-foreground">{booking.bookingCode}</strong> đã được thanh
-            toán <strong className="text-foreground">{formatVnd(payment.amount)}</strong>.
-          </p>
-          {payment.paidAt && <p>Thời gian: {formatVnDateTime(payment.paidAt)}</p>}
-          {payment.transactionId && (
-            <p className="font-mono text-xs">Mã giao dịch: {payment.transactionId}</p>
+        <dl className="divide-y divide-border border-y border-border text-left text-sm">
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-muted-foreground">Mã đơn</dt>
+            <dd className="font-mono font-semibold text-foreground tabular-nums">#{booking.bookingCode}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="text-muted-foreground">Số tiền thanh toán</dt>
+            <dd className="font-mono text-base font-semibold text-primary tabular-nums">{formatVnd(payment.amount)}</dd>
+          </div>
+          {payment.paidAt && (
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">Thời gian</dt>
+              <dd className="font-mono text-foreground tabular-nums">{formatVnDateTime(payment.paidAt)}</dd>
+            </div>
           )}
-        </div>
+          {payment.transactionId && (
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-muted-foreground">Mã giao dịch</dt>
+              <dd className="break-all font-mono text-xs text-foreground">{payment.transactionId}</dd>
+            </div>
+          )}
+        </dl>
         <Link
           href={bookingHref}
-          className="inline-flex h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+          className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           Xem đơn đặt lịch
         </Link>
@@ -177,12 +195,13 @@ export function PaymentResultView({
   if (payment.status === "refunded") {
     return (
       <ResultCard
-        icon={<Undo2 className="mx-auto size-12 text-sky-600" />}
-        title="Khoản thanh toán được ghi nhận hoàn tiền"
+        tone="success"
+        badge="Hoàn tiền"
+        title="Đã ghi nhận hoàn tiền"
       >
         <p className="text-sm text-muted-foreground">
           Đơn đã kết thúc hoặc đã được thanh toán bằng giao dịch khác. Servigo sẽ chuyển lại{" "}
-          {formatVnd(payment.amount)} cho bạn bằng chuyển khoản thủ công.
+          <span className="font-mono font-semibold text-foreground tabular-nums">{formatVnd(payment.amount)}</span> cho bạn bằng chuyển khoản thủ công.
         </p>
         {backToBooking}
       </ResultCard>
@@ -198,7 +217,8 @@ export function PaymentResultView({
   if (isPaymentPending(payment.status) && !showCancelled) {
     return (
       <ResultCard
-        icon={<Loader2 className="mx-auto size-12 animate-spin text-primary" />}
+        tone="neutral"
+        badge="Đang xử lý"
         title={
           payment.status === "processing"
             ? "Ngân hàng đang xử lý giao dịch"
@@ -212,10 +232,9 @@ export function PaymentResultView({
         <div className="flex flex-wrap justify-center gap-2">
           <Button
             type="button"
-            variant="outline"
             disabled={isSyncing}
             onClick={() => syncNow(payment.id)}
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             {isSyncing ? (
               <Loader2 className="size-4 animate-spin" />
@@ -237,7 +256,11 @@ export function PaymentResultView({
       : "Thanh toán chưa hoàn tất";
 
   return (
-    <ResultCard icon={<XCircle className="mx-auto size-12 text-muted-foreground" />} title={title}>
+    <ResultCard
+      tone={showCancelled ? "neutral" : "error"}
+      badge={showCancelled ? "Đã hủy" : payment.status === "expired" ? "Hết hạn" : "Chưa hoàn tất"}
+      title={title}
+    >
       <p className="text-sm text-muted-foreground">
         {canRetry
           ? "Đơn đặt lịch vẫn được giữ. Bạn có thể thanh toán lại qua PayOS hoặc đổi sang trả tiền mặt khi nghiệm thu."
@@ -256,7 +279,7 @@ export function PaymentResultView({
             onClick={() =>
               retry({ bookingId: booking.id, method: "payos", redirect: true })
             }
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             {isRetrying && variables?.method === "payos" ? (
               <Loader2 className="size-4 animate-spin" />
@@ -269,7 +292,7 @@ export function PaymentResultView({
         {canRetry && (
           <Button
             type="button"
-            variant="outline"
+            variant={payosEnabled ? "outline" : "default"}
             disabled={isRetrying}
             onClick={() =>
               retry(
@@ -277,7 +300,7 @@ export function PaymentResultView({
                 { onSuccess: () => router.push(bookingHref) },
               )
             }
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             {isRetrying && variables?.method === "cod" ? (
               <Loader2 className="size-4 animate-spin" />

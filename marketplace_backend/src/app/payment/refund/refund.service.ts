@@ -415,7 +415,7 @@ export class RefundService {
           bookingId: booking.id,
           title: `Yêu cầu hoàn của đơn #${booking.bookingCode} ${approved ? 'đã được duyệt' : 'bị từ chối'}`,
           body: approved
-            ? `Quản trị viên chấp thuận hoàn ${amount}đ. Đây là kết quả mô phỏng, không có chuyển khoản thật.`
+            ? `Quản trị viên đã chấp thuận hoàn tiền ${amount}đ cho đơn của bạn.`
             : `Quản trị viên từ chối yêu cầu hoàn ${amount}đ. Mở đơn để xem lý do.`,
         });
       }

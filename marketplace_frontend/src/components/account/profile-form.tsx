@@ -3,6 +3,7 @@
 import { useUpdateProfile } from "@/hooks/use-profile";
 import { roleLabel } from "@/lib/user-role";
 import { cn } from "@/lib/utils";
+import { todayInVietnam } from "@/lib/vn-time";
 import { UserProfile } from "@/types/api.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -10,6 +11,7 @@ import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { Button, buttonVariants } from "../ui/button";
+import { DatePicker } from "../ui/date-time-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
 import {
@@ -78,33 +80,34 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-      <div className="mb-6 border-b border-border pb-4">
-        <h3 className="text-lg font-semibold text-foreground">Thông tin cá nhân</h3>
-        <p className="text-sm text-muted-foreground">
+    <div className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
+      <div className="mb-5 border-b border-border pb-4">
+        <h3 className="font-serif text-lg font-semibold text-foreground">Thông tin cá nhân</h3>
+        <p className="mt-0.5 text-sm text-muted-foreground">
           Cập nhật hồ sơ tài khoản và thông tin liên hệ của bạn.
         </p>
       </div>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className="space-y-6"
+        className="space-y-5"
       >
-        <div className="flex flex-col items-start gap-5 border-b border-border pb-6 sm:flex-row sm:items-center">
-          <Avatar className="h-16 w-16 border border-border">
+        <div className="flex flex-col items-start gap-4 border-b border-border pb-5 sm:flex-row sm:items-center">
+          <Avatar className="h-12 w-12 rounded-md border border-border">
             {profile.image && (
               <AvatarImage
                 src={profile.image}
                 alt={profile.name}
+                className="rounded-md object-cover"
               />
             )}
-            <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
+            <AvatarFallback className="rounded-md bg-accent text-base font-semibold text-accent-foreground">
               {profile.name.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <AvatarUploadTrigger
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-md")}
               showLabel
             />
             <p className="text-xs text-muted-foreground">
@@ -134,7 +137,7 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
             <Input
               id="profile-phone"
               type="tel"
-              placeholder="0912345678"
+              className="font-mono tabular-nums"
               {...register("phone")}
             />
             {errors.phone && (
@@ -169,10 +172,21 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
 
           <Field>
             <FieldLabel htmlFor="profile-birthday">Ngày sinh</FieldLabel>
-            <Input
-              id="profile-birthday"
-              type="date"
-              {...register("birthday")}
+            <Controller
+              control={control}
+              name="birthday"
+              render={({ field }) => (
+                <DatePicker
+                  id="profile-birthday"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Chọn ngày sinh"
+                  max={todayInVietnam()}
+                  fromYear={1920}
+                  toYear={Number(todayInVietnam().slice(0, 4))}
+                  className="h-9"
+                />
+              )}
             />
           </Field>
 
@@ -206,10 +220,11 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
           </Field>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
           <Button
             type="button"
             variant="outline"
+            className="rounded-md"
             onClick={() => reset()}
             disabled={!isDirty || updateProfile.isPending}
           >
@@ -217,6 +232,7 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
           </Button>
           <Button
             type="submit"
+            className="rounded-md"
             disabled={updateProfile.isPending}
           >
             {updateProfile.isPending ? <Loader2 className="animate-spin" /> : <Save />}

@@ -10,6 +10,7 @@ import {
 import { ProviderRadarCard } from "@/components/providers/provider-radar-card";
 import { ProviderReviewsCard } from "@/components/providers/provider-reviews-card";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCancelBooking } from "@/hooks/use-bookings";
 import {
@@ -32,6 +32,7 @@ import {
   useRejectBooking,
   useStartBooking,
 } from "@/hooks/use-provider-bookings";
+import { formatBookingAddress } from "@/lib/booking-address";
 import { isCashUnconfirmed } from "@/lib/payment";
 import { formatVnd } from "@/lib/travel-fee";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,6 @@ import {
   Play,
   RefreshCw,
   X,
-  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -154,31 +154,28 @@ export function ProviderBookingsView() {
   const totalPages = data?.totalPages ?? 1;
 
   return (
-    <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-            Quản lý đơn đặt lịch
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Đơn đặt lịch
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Xác nhận đơn mới, bắt đầu thực hiện tại chỗ và theo dõi toàn bộ lịch hẹn của bạn.
-          </p>
         </div>
 
         {!isReviewsTab && (
           <div className="flex items-center gap-2">
-            <Label htmlFor="provider-booking-date" className="text-xs text-muted-foreground whitespace-nowrap">
+            <Label htmlFor="provider-booking-date" className="whitespace-nowrap text-xs text-muted-foreground">
               Lọc ngày:
             </Label>
-            <Input
+            <DatePicker
               id="provider-booking-date"
-              type="date"
               value={dateFilter}
-              onChange={(e) => {
-                setDateFilter(e.target.value);
+              placeholder="Chọn ngày"
+              onChange={(value) => {
+                setDateFilter(value);
                 setPage(1);
               }}
-              className="w-44 h-11"
+              className="h-10 w-44"
             />
             {dateFilter && (
               <Button
@@ -190,7 +187,7 @@ export function ProviderBookingsView() {
                   setPage(1);
                 }}
                 aria-label="Xóa lọc ngày"
-                className="min-h-[44px] min-w-[44px]"
+                className="size-10 rounded-md"
               >
                 <X className="size-4" />
               </Button>
@@ -203,7 +200,7 @@ export function ProviderBookingsView() {
       <div
         role="tablist"
         aria-label="Bộ lọc trạng thái đơn đặt lịch"
-        className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto rounded-md border border-border bg-muted/70 p-1 sm:flex-wrap"
       >
         {TABS.map((item) => {
           const isActive = tab === item.key;
@@ -219,20 +216,20 @@ export function ProviderBookingsView() {
                 setPage(1);
               }}
               className={cn(
-                "inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
                 isActive
-                  ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                  : "border-border bg-card text-foreground hover:bg-muted",
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-card hover:text-foreground",
               )}
             >
               <span>{item.label}</span>
               {count !== undefined && (
                 <span
                   className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                    "rounded px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums",
                     isActive
                       ? "bg-primary-foreground/20 text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
+                      : "bg-card text-muted-foreground",
                   )}
                 >
                   {count}
@@ -250,20 +247,20 @@ export function ProviderBookingsView() {
             setReviewsPage(1);
           }}
           className={cn(
-            "inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+            "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
             isReviewsTab
-              ? "border-primary bg-primary text-primary-foreground shadow-xs"
-              : "border-border bg-card text-foreground hover:bg-muted",
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-card hover:text-foreground",
           )}
         >
           <span>Đánh giá của khách hàng</span>
           {radar?.reviewCount !== undefined && (
             <span
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                "rounded px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums",
                 isReviewsTab
                   ? "bg-primary-foreground/20 text-primary-foreground"
-                  : "bg-muted text-muted-foreground",
+                  : "bg-card text-muted-foreground",
               )}
             >
               {radar.reviewCount}
@@ -300,12 +297,12 @@ export function ProviderBookingsView() {
           {Array.from({ length: 3 }, (_, i) => (
             <div
               key={i}
-              className="h-44 animate-pulse rounded-2xl border border-border bg-card"
+              className="h-44 animate-pulse rounded-[10px] border border-border bg-card"
             />
           ))}
         </div>
       ) : isError ? (
-        <div className="rounded-2xl border border-destructive/30 bg-card p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-[10px] border border-destructive/30 bg-card p-8 text-center">
           <p className="text-sm font-medium text-destructive">
             Không tải được danh sách đơn đặt lịch.
           </p>
@@ -313,17 +310,17 @@ export function ProviderBookingsView() {
             type="button"
             variant="outline"
             onClick={() => void refetch()}
-            className="min-h-[44px]"
+            className="h-10 rounded-md"
           >
             <RefreshCw className="size-4" />
             Thử lại
           </Button>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center space-y-3">
-          <ClipboardList className="mx-auto size-10 text-muted-foreground" />
+        <div className="space-y-3 rounded-[10px] border border-dashed border-border bg-card p-10 text-center">
+          <ClipboardList className="mx-auto size-9 text-muted-foreground" />
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-serif text-lg font-semibold text-foreground">
               Không tìm thấy đơn đặt lịch nào
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -341,12 +338,12 @@ export function ProviderBookingsView() {
             return (
               <article
                 key={booking.id}
-                className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4"
+                className="wrap-anywhere space-y-4 rounded-[10px] border border-border bg-card p-5 sm:p-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-muted-foreground">
+                  <div className="min-w-0 grow basis-56 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
                         #{booking.bookingCode}
                       </span>
                       <BookingStatusBadge status={booking.status} />
@@ -357,19 +354,19 @@ export function ProviderBookingsView() {
                         />
                       )}
                     </div>
-                    <h2 className="text-lg font-semibold text-foreground">
+                    <h2 className="font-serif text-lg font-semibold text-foreground">
                       {booking.serviceTitleSnapshot}
                     </h2>
                   </div>
 
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-muted-foreground">Tổng tiền đơn</p>
-                    <p className="text-xl font-bold text-primary">
+                    <p className="font-mono text-xl font-semibold text-foreground tabular-nums">
                       {formatVnd(booking.totalPrice)}
                     </p>
                     {booking.commissionBreakdown && (
-                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-0.5">
-                        Thu nhập dự kiến:{" "}
+                      <p className="mt-1 font-mono text-sm font-medium text-primary tabular-nums">
+                        Dự kiến nhận:{" "}
                         {formatVnd(booking.commissionBreakdown.estimatedNetIncome)}
                       </p>
                     )}
@@ -377,18 +374,18 @@ export function ProviderBookingsView() {
                 </div>
 
                 <LifecycleLine lifecycle={booking.lifecycle} className="text-sm" />
-                <CodAvailability fee={booking.commissionBreakdown}/>
+                <CodAvailability fee={booking.commissionBreakdown} />
                 {booking.commissionBreakdown && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-muted-foreground">
                     <span>
                       Tiền công:{" "}
-                      <strong className="text-foreground">
+                      <strong className="font-mono text-foreground tabular-nums">
                         {formatVnd(booking.commissionBreakdown.serviceSubtotal)}
                       </strong>
                     </span>
                     <span>
                       Phụ phí di chuyển &amp; vật tư:{" "}
-                      <strong className="text-foreground">
+                      <strong className="font-mono text-foreground tabular-nums">
                         {formatVnd(
                           booking.commissionBreakdown.distanceFee +
                             booking.commissionBreakdown.extraMaterialsTotal,
@@ -396,43 +393,36 @@ export function ProviderBookingsView() {
                       </strong>
                     </span>
                     <span>
-                      Hoa hồng ({booking.commissionBreakdown.commissionRate}%):{" "}
-                      <strong className="text-destructive">
+                      Hoa hồng (<span className="font-mono tabular-nums">{booking.commissionBreakdown.commissionRate}%</span>):{" "}
+                      <strong className="font-mono text-destructive tabular-nums">
                         -{formatVnd(booking.commissionBreakdown.estimatedCommission)}
-                      </strong>
-                    </span>
-                    <span>
-                      Dự kiến nhận:{" "}
-                      <strong className="text-primary">
-                        {formatVnd(booking.commissionBreakdown.estimatedNetIncome)}
                       </strong>
                     </span>
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">Khách hàng</p>
+                <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">Khách</p>
                     <p className="font-semibold text-foreground">
                       {booking.customer.name}
                     </p>
-                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <p className="flex items-center gap-2 font-mono text-sm text-muted-foreground tabular-nums">
                       <Phone className="size-3.5" />
                       {booking.addressSummary.phone}
                     </p>
                   </div>
 
-                  <div className="space-y-1 text-muted-foreground">
-                    <p className="flex items-center gap-2 font-medium text-foreground">
-                      <CalendarClock className="size-4 shrink-0 text-primary" />
+                  <div className="space-y-1.5 text-muted-foreground">
+                    <p className="flex items-center gap-2 font-mono font-medium text-foreground tabular-nums">
+                      <CalendarClock className="size-4 shrink-0 text-muted-foreground" />
                       {formatVnDateTime(booking.scheduledStartAt)}
                     </p>
-                    <p className="flex items-start gap-2 text-xs">
-                      <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                    <p className="flex items-start gap-2 leading-relaxed">
+                      <MapPin className="mt-1 size-4 shrink-0" />
                       <span>
-                        {booking.addressSummary.addressLine1},{" "}
-                        {booking.addressSummary.ward},{" "}
-                        {booking.addressSummary.city} ({booking.addressSummary.distanceKm} km)
+                        {formatBookingAddress(booking.addressSummary)}
+                        <span className="whitespace-nowrap font-mono tabular-nums"> — {booking.addressSummary.distanceKm} km</span>
                       </span>
                     </p>
                   </div>
@@ -441,9 +431,9 @@ export function ProviderBookingsView() {
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
                   <Link
                     href={`/provider/bookings/${booking.id}`}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-md border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <Eye className="size-4" />
+                    <Eye className="size-4 text-muted-foreground" />
                     Chi tiết
                   </Link>
 
@@ -451,18 +441,17 @@ export function ProviderBookingsView() {
                     <>
                       <Button
                         type="button"
-                        variant="destructive"
+                        variant="outline"
                         onClick={() => openReasonModal("reject", booking)}
-                        className="min-h-[44px]"
+                        className="h-10 rounded-md border-destructive/40 text-destructive hover:bg-destructive-subtle hover:text-destructive"
                       >
-                        <XCircle className="size-4" />
                         Từ chối
                       </Button>
                       <Button
                         type="button"
                         disabled={isRowConfirming || !!booking.commissionBreakdown?.cod?.missing}
                         onClick={() => handleConfirm(booking.id)}
-                        className="min-h-[44px]"
+                        className="h-10 rounded-md"
                       >
                         {isRowConfirming ? (
                           <Loader2 className="size-4 animate-spin" />
@@ -481,9 +470,8 @@ export function ProviderBookingsView() {
                           type="button"
                           variant="outline"
                           onClick={() => openReasonModal("cancel", booking)}
-                          className="min-h-[44px] text-destructive hover:text-destructive"
+                          className="h-10 rounded-md border-destructive/40 text-destructive hover:bg-destructive-subtle hover:text-destructive"
                         >
-                          <XCircle className="size-4" />
                           Hủy đơn
                         </Button>
                       )}
@@ -491,7 +479,7 @@ export function ProviderBookingsView() {
                         type="button"
                         disabled={isRowStarting || !booking.lifecycle.actions.includes("START")}
                         onClick={() => handleStart(booking.id)}
-                        className="min-h-[44px]"
+                        className="h-10 rounded-md"
                       >
                         {isRowStarting ? (
                           <Loader2 className="size-4 animate-spin" />
@@ -506,7 +494,7 @@ export function ProviderBookingsView() {
                   {booking.status === "IN_PROGRESS" && (
                     <Link
                       href={`/provider/inspections/${booking.id}`}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                     >
                       <ClipboardCheck className="size-4" />
                       {booking.hasInspectionReport
@@ -524,7 +512,7 @@ export function ProviderBookingsView() {
       {!isReviewsTab && totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-border pt-4">
           <p className="text-sm text-muted-foreground">
-            Trang <strong className="text-foreground">{page}</strong> / {totalPages}
+            Trang <strong className="font-mono text-foreground tabular-nums">{page}</strong> / <span className="font-mono tabular-nums">{totalPages}</span>
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -532,7 +520,7 @@ export function ProviderBookingsView() {
               variant="outline"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               <ChevronLeft className="size-4" />
               Trước
@@ -542,7 +530,7 @@ export function ProviderBookingsView() {
               variant="outline"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               Sau
               <ChevronRight className="size-4" />
@@ -559,7 +547,7 @@ export function ProviderBookingsView() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="font-serif text-lg font-semibold">
               {reasonModal?.mode === "reject"
                 ? `Từ chối đơn #${reasonModal.booking.bookingCode}`
                 : `Hủy đơn #${reasonModal?.booking.bookingCode}`}
@@ -581,7 +569,7 @@ export function ProviderBookingsView() {
               }}
               placeholder="Nhập lý do cụ thể..."
               className={cn(
-                "w-full rounded-xl border bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                "w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-primary/20",
                 reasonError ? "border-destructive" : "border-input",
               )}
             />
@@ -595,7 +583,7 @@ export function ProviderBookingsView() {
               variant="outline"
               disabled={isReasonSubmitting}
               onClick={() => setReasonModal(null)}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               Đóng
             </Button>
@@ -604,7 +592,7 @@ export function ProviderBookingsView() {
               variant="destructive"
               disabled={isReasonSubmitting}
               onClick={handleReasonSubmit}
-              className="min-h-[44px]"
+              className="h-10 rounded-md"
             >
               {isReasonSubmitting ? (
                 <>

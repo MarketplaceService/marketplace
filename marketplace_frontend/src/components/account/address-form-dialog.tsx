@@ -35,7 +35,7 @@ import { composeAddress, PHONE_PATTERN, streetFromPlace } from "./address-utils"
 
 const AddressMapPicker = dynamic(() => import("./address-map-picker"), {
   ssr: false,
-  loading: () => <div className="h-[220px] w-full rounded-lg bg-muted" />,
+  loading: () => <div className="h-[220px] w-full rounded-[10px] bg-muted" />,
 });
 
 const DEFAULT_LATITUDE = 10.774512;
@@ -116,9 +116,9 @@ export function AddressFormDialog({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl!">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl!">
         <DialogHeader>
-          <DialogTitle>{address ? "Cập nhật địa chỉ" : "Thêm địa chỉ mới"}</DialogTitle>
+          <DialogTitle className="font-serif text-lg font-semibold">{address ? "Cập nhật địa chỉ" : "Thêm địa chỉ mới"}</DialogTitle>
           <DialogDescription>
             Điền thông tin người nhận và ghim vị trí chính xác trên bản đồ.
           </DialogDescription>
@@ -295,6 +295,7 @@ function AddressForm({
         id={`address-${name}`}
         type={options.type}
         placeholder={options.placeholder}
+        className={name === "phone" || name === "postalCode" ? "font-mono tabular-nums" : undefined}
         {...register(name)}
       />
       {errors[name] && (
@@ -386,7 +387,7 @@ function AddressForm({
         </p>
 
         {locatedPlace && (
-          <div className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-[10px] border border-primary/30 bg-accent/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
               <div className="min-w-0">
@@ -421,7 +422,7 @@ function AddressForm({
               id="address-latitude"
               type="number"
               step="any"
-              className="font-mono"
+              className="font-mono tabular-nums"
               {...register("latitude", { valueAsNumber: true })}
             />
             {errors.latitude && (
@@ -436,7 +437,7 @@ function AddressForm({
               id="address-longitude"
               type="number"
               step="any"
-              className="font-mono"
+              className="font-mono tabular-nums"
               {...register("longitude", { valueAsNumber: true })}
             />
             {errors.longitude && (

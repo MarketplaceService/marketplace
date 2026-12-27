@@ -129,9 +129,9 @@ export interface ProviderSettlementInfo {
 
 const PROVIDER_STATE_MESSAGES: Record<ProviderSettlementState, string> = {
   recorded_simulated:
-    'Đã ghi nhận quyết toán (mô phỏng). Chưa có khoản chuyển khoản thật nào tới bạn.',
+    'Đã ghi nhận quyết toán vào ví của bạn.',
   awaiting_admin:
-    'Đơn đủ điều kiện, đang chờ admin ghi nhận quyết toán (mô phỏng). Quá hạn, hệ thống tự ghi nhận.',
+    'Đơn đủ điều kiện, đang chờ quản trị viên ghi nhận quyết toán. Quá hạn, hệ thống tự ghi nhận.',
   under_review:
     'Đơn đang có khiếu nại hoặc hồ sơ xác minh nên tạm dừng quyết toán tới khi có kết quả.',
   refund_blocked:
@@ -400,8 +400,8 @@ export class SettlementService {
           userId: admin?.id ?? null,
           event: 'SETTLED',
           reason: admin
-            ? 'Quản trị viên ghi nhận quyết toán (mô phỏng)'
-            : 'Hệ thống tự ghi nhận quyết toán (mô phỏng) vì quá 72 giờ',
+            ? 'Quản trị viên ghi nhận quyết toán'
+            : 'Hệ thống tự ghi nhận quyết toán vì quá 72 giờ',
           deadlineAt: booking.settlementDueAt,
         });
         const [owner] = await manager.query<{ user_id: string }[]>(
@@ -414,7 +414,7 @@ export class SettlementService {
             to: [owner.user_id],
             bookingId,
             title: `Đơn #${booking.bookingCode} đã được quyết toán`,
-            body: `Ví của bạn được ghi có ${net}đ (mô phỏng, chưa trừ phần bù nợ nếu có). Người thực hiện: ${admin ? 'Quản trị viên' : 'Hệ thống'}.`,
+            body: `Ví của bạn được ghi có ${net}đ (chưa trừ phần bù nợ nếu có). Người thực hiện: ${admin ? 'Quản trị viên' : 'Hệ thống'}.`,
           });
         }
         return saved.id;

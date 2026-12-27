@@ -1,10 +1,12 @@
 "use client";
 
+import { StatusLabel } from "@/components/ui/status-label";
 import {
   BookingStatusBadge,
   PaymentStatusBadge,
 } from "@/components/booking/booking-status-badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -34,20 +36,12 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
-  Coins,
   Download,
   Eye,
-  Gavel,
-  Hourglass,
   Inbox,
   Loader2,
-  Percent,
-  Receipt,
   RefreshCw,
   Search,
-  ShieldCheck,
-  TrendingUp,
-  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -60,17 +54,6 @@ const PERIOD_OPTIONS: { value: AdminKpiPeriod; label: string }[] = [
   { value: "month", label: "Tháng này" },
   { value: "year", label: "Năm nay" },
   { value: "custom", label: "Tùy chọn ngày" },
-];
-
-const CATEGORY_BAR_COLORS = [
-  "bg-primary",
-  "bg-emerald-600",
-  "bg-teal-600",
-  "bg-cyan-600",
-  "bg-amber-600",
-  "bg-orange-500",
-  "bg-indigo-600",
-  "bg-slate-500",
 ];
 
 function formatCompactMillions(amount: number): string {
@@ -148,6 +131,10 @@ export function AdminDashboardView() {
     ...commissionBars.map((b) => Math.max(b.commissionAmount, b.netSettlementAmount)),
   );
 
+  const categories = kpi?.categoryBreakdown ?? [];
+  const activeCategories = categories.filter((category) => category.bookingCount > 0);
+  const emptyCategories = categories.filter((category) => category.bookingCount === 0);
+
   const bookingTotal = kpi?.bookings.total ?? 0;
   const completedPct =
     bookingTotal > 0
@@ -196,26 +183,28 @@ export function AdminDashboardView() {
   };
 
   return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-8">
       {/* Header & Bộ lọc kỳ */}
-      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-border/70">
-        <div>
-          <h1 className="font-display text-[28px] font-bold text-foreground tracking-tight">
-            Tổng Quan Vận Hành Toàn Sàn
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Tổng quan vận hành
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Theo dõi giá trị giao dịch, hoa hồng nền tảng, đơn đặt lịch, xét duyệt đối tác và tranh chấp vận hành.
+          <p className="text-sm text-muted-foreground">
+            {kpi?.period.label
+              ? `Số liệu tổng hợp cho kỳ: ${kpi.period.label}.`
+              : "Theo dõi giao dịch, hoa hồng, hồ sơ chờ duyệt và tranh chấp toàn sàn."}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm shadow-2xs">
+          <div className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-card px-3 text-sm focus-within:ring-2 focus-within:ring-ring">
             <Calendar className="size-4 text-muted-foreground" />
             <select
               aria-label="Chọn kỳ lọc KPI"
               value={period}
               onChange={(e) => setPeriod(e.target.value as AdminKpiPeriod)}
-              className="bg-transparent text-sm font-semibold text-foreground outline-none cursor-pointer"
+              className="cursor-pointer bg-transparent text-sm font-medium text-foreground outline-none"
             >
               {PERIOD_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -227,20 +216,20 @@ export function AdminDashboardView() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
+              <DatePicker
                 aria-label="Từ ngày"
+                placeholder="Từ ngày"
                 value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+                onChange={setCustomFrom}
+                className="h-10 w-40 rounded-md border-input bg-card px-3"
               />
-              <span className="text-xs text-muted-foreground">→</span>
-              <input
-                type="date"
+              <span className="text-xs text-muted-foreground">đến</span>
+              <DatePicker
                 aria-label="Đến ngày"
+                placeholder="Đến ngày"
                 value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                className="h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+                onChange={setCustomTo}
+                className="h-10 w-40 rounded-md border-input bg-card px-3"
               />
             </div>
           )}
@@ -249,22 +238,25 @@ export function AdminDashboardView() {
             type="button"
             variant="outline"
             onClick={handleExportReport}
-            className="min-h-[40px] rounded-xl"
+            className="h-10 rounded-md"
           >
-            <Download className="size-4 text-primary" />
-            Xuất Báo Cáo
+            <Download className="size-4 text-muted-foreground" />
+            Xuất báo cáo
           </Button>
         </div>
       </section>
 
       {customRangeInvalid && (
-        <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-[10px] border border-destructive/30 bg-destructive-subtle/40 px-4 py-3 text-sm text-destructive"
+        >
           Khoảng ngày lọc không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.
         </div>
       )}
 
       {kpiError ? (
-        <div className="rounded-2xl border border-destructive/30 bg-card p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-[10px] border border-destructive/30 bg-destructive-subtle/40 p-8 text-center">
           <p className="text-sm font-medium text-destructive">
             Không tải được số liệu KPI vận hành.
           </p>
@@ -275,244 +267,250 @@ export function AdminDashboardView() {
         </div>
       ) : (
         <>
-          {/* Hàng 1: 4 thẻ KPI vận hành theo mẫu screen9 */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* Thẻ 1: Tổng giá trị giao dịch */}
-            <div className="bg-card rounded-xl border border-border p-5 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="text-xs font-medium">Tổng giá trị giao dịch</span>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold",
-                      (kpi?.revenue.growthPercent ?? 0) >= 0
-                        ? "bg-primary/10 text-primary"
-                        : "bg-destructive/10 text-destructive",
-                    )}
+          <section
+            aria-label="Chỉ số vận hành"
+            aria-busy={kpiLoading}
+            className="overflow-hidden rounded-[10px] border border-border bg-card"
+          >
+            <dl className="grid gap-y-5 p-4 min-[380px]:grid-cols-2 min-[380px]:gap-x-4 sm:gap-x-6 sm:p-5 xl:grid-cols-4 xl:gap-0 xl:divide-x xl:divide-border xl:p-0">
+              <div className="min-w-0 space-y-1.5 xl:p-5">
+                <dt className="text-sm text-muted-foreground">Giá trị giao dịch</dt>
+                <dd className="font-mono text-xl font-semibold tabular-nums text-foreground wrap-anywhere sm:text-2xl">
+                  {kpi ? formatVnd(kpi.revenue.totalTransactionValue) : "—"}
+                </dd>
+                {kpi && (
+                  <dd className="text-xs text-muted-foreground">
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {kpi.revenue.growthPercent > 0 ? "+" : ""}
+                      {kpi.revenue.growthPercent}%
+                    </span>{" "}
+                    so với kỳ trước
+                  </dd>
+                )}
+              </div>
+              <div className="space-y-1.5 xl:p-5">
+                <dt className="text-sm text-muted-foreground">Đơn đặt lịch</dt>
+                <dd className="font-mono text-2xl font-semibold tabular-nums text-foreground">
+                  {kpi?.bookings.total ?? "—"}
+                </dd>
+                {kpi && (
+                  <dd className="text-xs text-muted-foreground">
+                    <span className="font-mono font-medium tabular-nums text-foreground">
+                      {kpi.bookings.completionRate}%
+                    </span>{" "}
+                    hoàn thành
+                  </dd>
+                )}
+              </div>
+              <div className="space-y-1.5 xl:p-5">
+                <dt className="text-sm text-muted-foreground">Hồ sơ chờ duyệt</dt>
+                <dd
+                  className={cn(
+                    "font-mono text-2xl font-semibold tabular-nums",
+                    (pending?.pendingProviders ?? kpi?.providers.pendingCount ?? 0) > 0
+                      ? "text-warning"
+                      : "text-foreground",
+                  )}
+                >
+                  {pending?.pendingProviders ?? kpi?.providers.pendingCount ?? "—"}
+                </dd>
+                <dd>
+                  <Link
+                    href="/admin/providers"
+                    className="rounded-md text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <TrendingUp className="size-3" />
-                    {(kpi?.revenue.growthPercent ?? 0) >= 0 ? "+" : ""}
-                    {kpi?.revenue.growthPercent ?? 0}%
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <span className="font-display text-2xl font-bold text-foreground tabular-nums">
-                    {kpiLoading ? "—" : formatVnd(kpi?.revenue.totalTransactionValue ?? 0)}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  So với kỳ trước ({formatVnd(kpi?.revenue.previousPeriodValue ?? 0)})
-                </p>
-                <div className="mt-4 h-9 w-full">
-                  <svg className="w-full h-full overflow-visible" fill="none" viewBox="0 0 160 36">
-                    <path
-                      d="M0 28 C 30 25, 45 12, 70 18 C 95 24, 115 6, 140 10 L 160 4"
-                      stroke="#006948"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                    />
-                  </svg>
-                </div>
+                    Duyệt hồ sơ
+                  </Link>
+                </dd>
               </div>
-              <div className="mt-3 pt-3 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Kỳ: {kpi?.period.label ?? "—"}</span>
-                <span className="font-semibold text-primary">
-                  {kpi?.providers.activeCount ?? 0} thợ hoạt động
-                </span>
-              </div>
-            </div>
-
-            {/* Thẻ 2: Đơn đặt lịch trong kỳ */}
-            <div className="bg-card rounded-xl border border-border p-5 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="text-xs font-medium">Đơn đặt lịch trong kỳ</span>
-                  <Receipt className="size-4 text-muted-foreground" />
-                </div>
-                <div className="mt-3">
-                  <span className="font-display text-2xl font-bold text-foreground tabular-nums">
-                    {kpiLoading ? "—" : `${kpi?.bookings.total ?? 0} đơn`}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Tỷ lệ hoàn thành đạt {kpi?.bookings.completionRate ?? 0}%
-                </p>
-
-                <div className="mt-4 space-y-1.5">
-                  <div className="w-full bg-muted h-2 rounded-full overflow-hidden flex">
-                    <div
-                      className="bg-emerald-500 h-2"
-                      style={{ width: `${completedPct}%` }}
-                    />
-                    <div
-                      className="bg-amber-500 h-2"
-                      style={{ width: `${inProgressPct}%` }}
-                    />
-                    <div
-                      className="bg-red-400 h-2"
-                      style={{ width: `${cancelledPct}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      {kpi?.bookings.completed ?? 0} Hoàn thành
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      {kpi?.bookings.inProgress ?? 0} Đang chạy
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-red-400" />
-                      {kpi?.bookings.cancelled ?? 0} Hủy
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-3 pt-3 border-t border-border/60 text-[11px] text-muted-foreground">
-                Xử lý TB:{" "}
-                <strong className="text-foreground">
-                  {kpi?.bookings.avgHandlingMinutes ?? 0} phút / đơn
-                </strong>
-              </div>
-            </div>
-
-            {/* Thẻ 3: Hồ sơ NCC chờ duyệt */}
-            <div className="bg-card rounded-xl border border-amber-200 bg-amber-50/20 p-5 shadow-2xs flex flex-col justify-between dark:border-amber-800/50 dark:bg-amber-950/15">
-              <div>
-                <div className="flex items-center justify-between text-amber-800 dark:text-amber-300">
-                  <span className="text-xs font-medium">Hồ sơ đối tác chờ duyệt</span>
-                  <Hourglass className="size-4 text-amber-600" />
-                </div>
-                <div className="mt-3">
-                  <span className="font-display text-2xl font-bold text-amber-950 dark:text-amber-100 tabular-nums">
-                    {pending?.pendingProviders ?? kpi?.providers.pendingCount ?? 0} hồ sơ
-                  </span>
-                </div>
-                <p className="text-xs text-amber-700 dark:text-amber-300/80 mt-1">
-                  Thợ đang hoạt động: {kpi?.providers.activeCount ?? 0} ({kpi?.providers.onlineCount ?? 0} trực tuyến)
-                </p>
-                <div className="mt-4 p-2.5 bg-amber-100/70 dark:bg-amber-900/30 rounded-lg text-[11px] text-amber-900 dark:text-amber-200 flex items-center justify-between">
-                  <span>Đơn chờ quyết toán</span>
-                  <span className="font-bold">{pending?.eligibleSettlements ?? 0} đơn</span>
-                </div>
-              </div>
-              <div className="mt-3 pt-3 border-t border-amber-200/70 dark:border-amber-800/40">
-                <Link
-                  href="/admin/providers"
-                  className="inline-flex items-center gap-1 text-primary hover:underline font-semibold text-xs"
+              <div className="space-y-1.5 xl:p-5">
+                <dt className="text-sm text-muted-foreground">Vụ việc đang mở</dt>
+                <dd
+                  className={cn(
+                    "font-mono text-2xl font-semibold tabular-nums",
+                    (pending?.openReports ?? kpi?.disputes.openCount ?? 0) > 0
+                      ? "text-destructive"
+                      : "text-foreground",
+                  )}
                 >
-                  <span>Mở hàng đợi xét duyệt</span>
-                  <ArrowRight className="size-3.5" />
+                  {pending?.openReports ?? kpi?.disputes.openCount ?? "—"}
+                </dd>
+                <dd className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-primary">
+                  <Link
+                    href="/admin/disputes"
+                    className="rounded-md hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Tranh chấp
+                  </Link>
+                  <Link
+                    href="/admin/reports"
+                    className="rounded-md hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Vi phạm
+                  </Link>
+                </dd>
+              </div>
+            </dl>
+            <div className="grid gap-5 border-t border-border p-4 sm:p-5 md:grid-cols-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="font-sans text-sm font-normal text-muted-foreground">
+                    Hoa hồng thực thu
+                  </h2>
+                  <p className="font-mono text-xl font-semibold tabular-nums text-primary wrap-anywhere">
+                    {kpi ? formatVnd(kpi.settlements.totalPlatformCommission) : "—"}
+                  </p>
+                </div>
+                <Link
+                  href="/admin/commission"
+                  className="rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Cấu hình hoa hồng
+                </Link>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 md:border-l md:border-border md:pl-6">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="font-sans text-sm font-normal text-muted-foreground">
+                    Đã quyết toán cho thợ
+                  </h2>
+                  <p className="font-mono text-xl font-semibold tabular-nums text-foreground wrap-anywhere">
+                    {kpi ? formatVnd(kpi.settlements.totalProviderNetSettlement) : "—"}
+                  </p>
+                </div>
+                <Link
+                  href="/admin/settlements"
+                  className="rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {pending?.eligibleSettlements
+                    ? `${pending.eligibleSettlements} đơn chờ quyết toán`
+                    : "Xem quyết toán"}
                 </Link>
               </div>
             </div>
-
-            {/* Thẻ 4: Khiếu nại & Tỷ lệ tranh chấp */}
-            <div className="bg-card rounded-xl border border-red-200 bg-red-50/20 p-5 shadow-2xs flex flex-col justify-between dark:border-red-900/50 dark:bg-red-950/15">
-              <div>
-                <div className="flex items-center justify-between text-red-800 dark:text-red-300">
-                  <span className="text-xs font-medium">Khiếu nại &amp; Tranh chấp</span>
-                  <Gavel className="size-4 text-destructive" />
+            <details className="border-t border-border text-sm">
+              <summary className="cursor-pointer px-5 py-3 font-medium text-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Chi tiết chỉ số
+              </summary>
+              <div className="grid gap-5 px-5 pt-2 pb-5 leading-relaxed sm:grid-cols-2 xl:grid-cols-4">
+                <div className="space-y-1.5">
+                  <h3 className="font-medium text-foreground">Giao dịch và hoa hồng</h3>
+                  <p className="text-muted-foreground">
+                    Giá trị kỳ trước:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi ? formatVnd(kpi.revenue.previousPeriodValue) : "—"}
+                    </span>
+                  </p>
+                  <p className="text-muted-foreground">
+                    COD:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi ? formatVnd(kpi.settlements.codCommission) : "—"}
+                    </span>
+                  </p>
+                  <p className="text-muted-foreground">
+                    PayOS:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi ? formatVnd(kpi.settlements.payosCommission) : "—"}
+                    </span>
+                  </p>
                 </div>
-                <div className="mt-3">
-                  <span className="font-display text-2xl font-bold text-red-950 dark:text-red-100 tabular-nums">
-                    {pending?.openReports ?? kpi?.disputes.openCount ?? 0} vụ việc
-                  </span>
+                <div className="space-y-1.5">
+                  <h3 className="font-medium text-foreground">Đơn trong kỳ</h3>
+                  <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                    <div className="bg-primary" style={{ width: `${completedPct}%` }} />
+                    <div className="bg-info" style={{ width: `${inProgressPct}%` }} />
+                    <div className="bg-border" style={{ width: `${cancelledPct}%` }} />
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                    <span>
+                      <span className="font-mono tabular-nums text-foreground">
+                        {kpi?.bookings.completed ?? "—"}
+                      </span>{" "}
+                      hoàn thành
+                    </span>
+                    <span>
+                      <span className="font-mono tabular-nums text-foreground">
+                        {kpi?.bookings.inProgress ?? "—"}
+                      </span>{" "}
+                      đang làm
+                    </span>
+                    <span>
+                      <span className="font-mono tabular-nums text-foreground">
+                        {kpi?.bookings.cancelled ?? "—"}
+                      </span>{" "}
+                      đã hủy
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground">
+                    Trung bình{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi?.bookings.avgHandlingMinutes ?? "—"}
+                    </span>{" "}
+                    phút/đơn
+                  </p>
                 </div>
-                <p className="text-xs text-red-700 dark:text-red-300/80 mt-1">
-                  {pending?.openBookingDisputes ?? 0} tranh chấp đơn ·{" "}
-                  {pending?.openProviderReports ?? 0} vi phạm thợ
-                </p>
-                <div className="mt-4 p-2.5 bg-red-100/70 dark:bg-red-900/30 rounded-lg text-[11px] text-red-900 dark:text-red-200 flex items-center justify-between">
-                  <span>Tỷ lệ tranh chấp trong kỳ</span>
-                  <span className="font-bold">{kpi?.disputes.disputeRate ?? 0}%</span>
+                <div className="space-y-1.5">
+                  <h3 className="font-medium text-foreground">Thợ và quyết toán</h3>
+                  <p className="text-muted-foreground">
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi?.providers.activeCount ?? "—"}
+                    </span>{" "}
+                    thợ hoạt động
+                  </p>
+                  <p className="text-muted-foreground">
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi?.providers.onlineCount ?? "—"}
+                    </span>{" "}
+                    thợ trực tuyến
+                  </p>
+                  <p className="text-muted-foreground">
+                    <span className="font-mono tabular-nums text-foreground">
+                      {pending?.eligibleSettlements ?? "—"}
+                    </span>{" "}
+                    đơn chờ quyết toán
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="font-medium text-foreground">Khiếu nại và vi phạm</h3>
+                  <p className="text-muted-foreground">
+                    <span className="font-mono tabular-nums text-foreground">
+                      {pending?.openBookingDisputes ?? "—"}
+                    </span>{" "}
+                    tranh chấp đơn
+                  </p>
+                  <p className="text-muted-foreground">
+                    <span className="font-mono tabular-nums text-foreground">
+                      {pending?.openProviderReports ?? "—"}
+                    </span>{" "}
+                    báo cáo về thợ
+                  </p>
+                  <p className="text-muted-foreground">
+                    Tỷ lệ tranh chấp:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {kpi ? `${kpi.disputes.disputeRate}%` : "—"}
+                    </span>
+                  </p>
                 </div>
               </div>
-              <div className="mt-3 pt-3 border-t border-red-200/70 dark:border-red-900/40">
-                <Link
-                  href="/admin/disputes"
-                  className="inline-flex items-center gap-1 text-destructive hover:underline font-semibold text-xs"
-                >
-                  <span>Xử lý ngay</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* Hàng 2 (S31.5): 2 chỉ số hoa hồng sàn & quyết toán thợ theo thời điểm quyết toán trong kỳ */}
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="rounded-xl border border-primary/25 bg-primary/5 p-5 flex items-center justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                  <Percent className="size-4" />
-                  Hoa hồng thực thu trong kỳ
-                </p>
-                <p className="font-display text-2xl font-bold text-primary tabular-nums">
-                  {kpiLoading
-                    ? "—"
-                    : formatVnd(kpi?.settlements.totalPlatformCommission ?? 0)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  COD {formatVnd(kpi?.settlements.codCommission ?? 0)} · PayOS {formatVnd(kpi?.settlements.payosCommission ?? 0)}
-                </p>
-              </div>
-              <Link
-                href="/admin/commission"
-                className="shrink-0 rounded-xl border border-primary/30 bg-card px-3.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 transition"
-              >
-                Cấu hình hoa hồng
-              </Link>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-5 flex items-center justify-between gap-4 shadow-2xs">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Wallet className="size-4 text-emerald-600" />
-                  Tổng tiền quyết toán cho Thợ
-                </p>
-                <p className="font-display text-2xl font-bold text-foreground tabular-nums">
-                  {kpiLoading
-                    ? "—"
-                    : formatVnd(kpi?.settlements.totalProviderNetSettlement ?? 0)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Khoản thực nhận sau khấu trừ hoa hồng · {pending?.eligibleSettlements ?? 0} đơn đang chờ quyết toán
-                </p>
-              </div>
-              <Link
-                href="/admin/settlements"
-                className="shrink-0 rounded-xl border border-border bg-muted/50 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted transition"
-              >
-                Xem quyết toán
-              </Link>
-            </div>
+            </details>
           </section>
 
           {/* Biểu đồ xu hướng & Tỷ trọng 8 danh mục */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             {/* Trái 8 cột: Xu hướng đơn & doanh thu */}
-            <section className="lg:col-span-8 bg-card rounded-xl border border-border p-6 shadow-2xs space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-3">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-foreground">
-                    Xu Hướng Đơn Đặt Lịch &amp; Doanh Thu
-                  </h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Biến động số lượng đơn và giá trị giao dịch toàn sàn
-                  </p>
-                </div>
+            <section className="min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-5 lg:col-span-8">
+              <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-center">
+                <h2 className="font-serif text-xl font-semibold text-foreground">
+                  Đơn đặt lịch và doanh thu
+                </h2>
 
-                <div className="inline-flex p-1 bg-muted rounded-lg text-xs font-semibold">
+                <div className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => setTrendRange("7d")}
                     className={cn(
-                      "px-3 py-1.5 rounded-md transition cursor-pointer",
+                      "cursor-pointer rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       trendRange === "7d"
-                        ? "bg-card text-primary shadow-2xs"
+                        ? "bg-card font-semibold text-primary"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -522,9 +520,9 @@ export function AdminDashboardView() {
                     type="button"
                     onClick={() => setTrendRange("30d")}
                     className={cn(
-                      "px-3 py-1.5 rounded-md transition cursor-pointer",
+                      "cursor-pointer rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       trendRange === "30d"
-                        ? "bg-card text-primary shadow-2xs"
+                        ? "bg-card font-semibold text-primary"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -533,20 +531,20 @@ export function AdminDashboardView() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-6 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded bg-primary" />
-                  <span>Doanh thu giao dịch</span>
+                  <span className="h-3 w-3 rounded-[3px] bg-primary" />
+                  <span>Doanh thu</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded bg-emerald-300" />
-                  <span>Số lượng đơn đặt lịch</span>
+                  <span className="h-3 w-3 rounded-[3px] bg-tertiary/80" />
+                  <span>Số đơn</span>
                 </div>
               </div>
 
               <div
                 className={cn(
-                  "grid gap-3 sm:gap-4 items-end h-56 pt-6 pb-2 border-b border-border",
+                  "grid h-56 items-end gap-3 border-b border-border pt-6 pb-2 sm:gap-4",
                   trendRange === "7d" ? "grid-cols-7" : "grid-cols-4",
                 )}
               >
@@ -565,114 +563,86 @@ export function AdminDashboardView() {
                   return (
                     <div
                       key={bar.key}
-                      className="flex flex-col items-center gap-2 h-full justify-end group"
+                      className="group flex h-full flex-col items-center justify-end gap-2"
                     >
-                      <span className="text-[11px] font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
-                        {formatCompactMillions(bar.revenue)} · {bar.bookingCount}đ
+                      <span className="whitespace-nowrap font-mono text-[11px] font-medium tabular-nums text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
+                        {formatCompactMillions(bar.revenue)} ({bar.bookingCount} đơn)
                       </span>
-                      <div className="w-full max-w-[44px] flex items-end gap-1 h-full justify-center">
+                      <div className="flex h-full w-full max-w-[44px] items-end justify-center gap-1">
                         <div
-                          className="w-1/2 bg-primary rounded-t transition-all hover:bg-primary/85"
+                          className="w-1/2 rounded-t-[3px] bg-primary transition-colors hover:bg-primary/85"
                           style={{ height: `${revPct}%` }}
                           title={`Doanh thu: ${formatVnd(bar.revenue)}`}
                         />
                         <div
-                          className="w-1/2 bg-emerald-300 rounded-t transition-all"
+                          className="w-1/2 rounded-t-[3px] bg-tertiary/80 transition-colors hover:bg-tertiary"
                           style={{ height: `${countPct}%` }}
                           title={`Số đơn: ${bar.bookingCount}`}
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground font-medium text-center">
+                      <span className="text-center font-mono text-xs font-medium text-muted-foreground tabular-nums">
                         {bar.label}
                       </span>
                     </div>
                   );
                 })}
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>
-                  Tổng trong kỳ lọc:{" "}
-                  <strong className="text-foreground">
-                    {formatVnd(kpi?.revenue.totalTransactionValue ?? 0)}
-                  </strong>{" "}
-                  ({kpi?.bookings.total ?? 0} đơn)
-                </span>
-                <span className="text-primary font-semibold inline-flex items-center gap-1">
-                  <ShieldCheck className="size-4" />
-                  Dữ liệu đối soát trực tiếp từ PostgreSQL
-                </span>
-              </div>
             </section>
 
-            {/* Phải 4 cột: 8 danh mục dịch vụ gốc */}
-            <section className="lg:col-span-4 bg-card rounded-xl border border-border p-6 shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="pb-4 border-b border-border">
-                  <h2 className="font-display text-xl font-bold text-foreground">
-                    Tỷ Trọng Theo Danh Mục
-                  </h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    8 danh mục dịch vụ gốc trên nền tảng Servigo
-                  </p>
-                </div>
-
-                <div className="mt-5 space-y-3.5">
-                  {(kpi?.categoryBreakdown ?? []).length === 0 ? (
-                    <p className="text-xs text-muted-foreground py-6 text-center">
-                      Chưa có dữ liệu đơn đặt lịch theo danh mục trong kỳ này.
-                    </p>
-                  ) : (
-                    (kpi?.categoryBreakdown ?? []).map((cat, idx) => (
-                      <div key={cat.id} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-foreground">
-                            {cat.name}
+            <section className="min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-5 lg:col-span-4">
+              <h2 className="font-serif text-xl font-semibold text-foreground">
+                Tỷ trọng theo danh mục
+              </h2>
+              {activeCategories.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {kpiLoading ? "Đang tải…" : "Chưa có đơn trong kỳ này"}
+                </p>
+              ) : (
+                <ul className="space-y-4">
+                  {activeCategories.map((cat) => (
+                    <li key={cat.id} className="space-y-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                        <span className="font-medium text-foreground wrap-anywhere">{cat.name}</span>
+                        <span className="font-mono tabular-nums text-foreground">
+                          {cat.percentage}%{" "}
+                          <span className="text-xs text-muted-foreground">
+                            ({cat.bookingCount} đơn)
                           </span>
-                          <span className="font-semibold text-foreground tabular-nums">
-                            {cat.percentage}%{" "}
-                            <span className="text-muted-foreground font-normal">
-                              ({cat.bookingCount} đơn)
-                            </span>
-                          </span>
-                        </div>
-                        <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
-                          <div
-                            className={cn(
-                              "h-2 rounded-full",
-                              CATEGORY_BAR_COLORS[idx % CATEGORY_BAR_COLORS.length],
-                            )}
-                            style={{ width: `${cat.percentage}%` }}
-                          />
-                        </div>
+                        </span>
                       </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-border text-center">
-                <span className="text-xs text-muted-foreground">
-                  Phân tích trên {kpi?.bookings.total ?? 0} đơn đặt lịch ({kpi?.period.label ?? "—"})
-                </span>
-              </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full bg-primary/85" style={{ width: `${cat.percentage}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {emptyCategories.length > 0 && (
+                <details className="border-t border-border text-sm">
+                  <summary className="cursor-pointer pt-4 font-medium text-muted-foreground transition-colors hover:text-foreground">
+                    {emptyCategories.length} danh mục chưa có đơn
+                  </summary>
+                  <ul className="mt-3 space-y-2 text-muted-foreground">
+                    {emptyCategories.map((cat) => <li key={cat.id}>{cat.name}</li>)}
+                  </ul>
+                </details>
+              )}
             </section>
           </div>
 
           {/* Biểu đồ hoa hồng theo ngày / tháng / năm (S31.5) */}
-          <section className="bg-card rounded-xl border border-border p-6 shadow-2xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+          <section className="space-y-5 rounded-[10px] border border-border bg-card p-4 sm:p-6">
+            <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-center">
               <div>
-                <h2 className="font-display text-xl font-bold text-foreground flex items-center gap-2">
-                  <Coins className="size-5 text-primary" />
-                  Biểu Đồ Hoa Hồng Sàn &amp; Quyết Toán Thợ
+                <h2 className="font-serif text-xl font-semibold text-foreground">
+                  Hoa hồng và quyết toán
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Thống kê theo thời điểm Admin ghi nhận quyết toán (chia theo Ngày / Tháng / Năm)
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Tính theo ngày ghi nhận quyết toán
                 </p>
               </div>
 
-              <div className="inline-flex p-1 bg-muted rounded-lg text-xs font-semibold">
+              <div className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium">
                 {(
                   [
                     { value: "day", label: "Theo ngày" },
@@ -685,9 +655,9 @@ export function AdminDashboardView() {
                     type="button"
                     onClick={() => setCommissionGranularity(g.value)}
                     className={cn(
-                      "px-3 py-1.5 rounded-md transition cursor-pointer",
+                      "cursor-pointer rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       commissionGranularity === g.value
-                        ? "bg-card text-primary shadow-2xs"
+                        ? "bg-card font-semibold text-primary"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -697,20 +667,20 @@ export function AdminDashboardView() {
               </div>
             </div>
 
-            <div className="flex items-center gap-6 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-primary" />
+                <span className="h-3 w-3 rounded-[3px] bg-primary" />
                 <span>Hoa hồng sàn</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-emerald-300" />
-                <span>Quyết toán cho Thợ</span>
+                <span className="h-3 w-3 rounded-[3px] bg-tertiary/80" />
+                <span>Quyết toán cho thợ</span>
               </div>
             </div>
 
             <div className="overflow-x-auto">
               <div
-                className="grid gap-2 sm:gap-3 items-end h-52 pt-6 pb-2 border-b border-border min-w-[560px]"
+                className="grid h-52 min-w-[560px] items-end gap-2 border-b border-border pt-6 pb-2 sm:gap-3"
                 style={{
                   gridTemplateColumns: `repeat(${Math.max(1, commissionBars.length)}, minmax(0, 1fr))`,
                 }}
@@ -733,24 +703,24 @@ export function AdminDashboardView() {
                   return (
                     <div
                       key={bar.key}
-                      className="flex flex-col items-center gap-1.5 h-full justify-end group"
+                      className="group flex h-full flex-col items-center justify-end gap-1.5"
                     >
-                      <span className="text-[10px] font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
+                      <span className="whitespace-nowrap font-mono text-[10px] font-medium tabular-nums text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
                         {formatCompactMillions(bar.commissionAmount)}
                       </span>
-                      <div className="w-full max-w-[36px] flex items-end gap-1 h-full justify-center">
+                      <div className="flex h-full w-full max-w-[36px] items-end justify-center gap-1">
                         <div
-                          className="w-1/2 bg-primary rounded-t"
+                          className="w-1/2 rounded-t-[3px] bg-primary transition-colors hover:bg-primary/85"
                           style={{ height: `${commPct}%` }}
                           title={`Hoa hồng sàn: ${formatVnd(bar.commissionAmount)}`}
                         />
                         <div
-                          className="w-1/2 bg-emerald-300 rounded-t"
+                          className="w-1/2 rounded-t-[3px] bg-tertiary/80 transition-colors hover:bg-tertiary"
                           style={{ height: `${netPct}%` }}
-                          title={`Quyết toán cho Thợ: ${formatVnd(bar.netSettlementAmount)}`}
+                          title={`Quyết toán cho thợ: ${formatVnd(bar.netSettlementAmount)}`}
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground font-medium">
+                      <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
                         {bar.label}
                       </span>
                     </div>
@@ -763,25 +733,24 @@ export function AdminDashboardView() {
       )}
 
       {/* Bảng tra cứu & giám sát đơn đặt lịch toàn sàn (S31.4) */}
-      <section className="bg-card rounded-xl border border-border shadow-2xs overflow-hidden">
-        <div className="p-6 border-b border-border space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-xl font-bold text-foreground">
-                Giám Sát Đơn Đặt Lịch Toàn Sàn
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Tra cứu đa tiêu chí theo mã đơn, khách hàng, nhà cung cấp, danh mục và trạng thái
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-              Tổng {bookingsData?.total ?? 0} đơn
+      <section className="overflow-hidden rounded-[10px] border border-border bg-card">
+        <div className="space-y-4 border-b border-border p-4 sm:p-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <h2 className="font-serif text-xl font-semibold text-foreground">
+              Tra cứu đơn đặt lịch
+            </h2>
+            <span className="text-sm text-muted-foreground">
+              Tổng{" "}
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {bookingsData?.total ?? 0}
+              </span>{" "}
+              đơn
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
-            <div className="sm:col-span-5 relative">
-              <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-12">
+            <div className="relative sm:col-span-5">
+              <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
                 value={searchInput}
@@ -789,8 +758,8 @@ export function AdminDashboardView() {
                   setSearchInput(e.target.value);
                   setBookingPage(1);
                 }}
-                placeholder="Tìm theo mã đơn #SV-..., khách hàng, nhà cung cấp..."
-                className="w-full h-10 pl-9 pr-3 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:border-primary outline-none"
+                placeholder="Tìm mã đơn, tên khách hoặc thợ"
+                className="h-10 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
 
@@ -802,10 +771,10 @@ export function AdminDashboardView() {
                   setCategoryFilter(e.target.value);
                   setBookingPage(1);
                 }}
-                className="w-full h-10 px-3 rounded-lg border border-border bg-card text-sm text-foreground focus:border-primary outline-none cursor-pointer"
+                className="h-10 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">Tất cả danh mục dịch vụ</option>
-                {(kpi?.categoryBreakdown ?? []).map((c) => (
+                {categories.map((c) => (
                   <option key={c.id} value={c.slug}>
                     {c.name}
                   </option>
@@ -821,7 +790,7 @@ export function AdminDashboardView() {
                   setStatusFilter(e.target.value as BookingStatus | "");
                   setBookingPage(1);
                 }}
-                className="w-full h-10 px-3 rounded-lg border border-border bg-card text-sm text-foreground focus:border-primary outline-none cursor-pointer"
+                className="h-10 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">Tất cả trạng thái</option>
                 <option value="PENDING">Chờ xác nhận</option>
@@ -837,13 +806,13 @@ export function AdminDashboardView() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-muted/60 border-b border-border text-muted-foreground text-[11px] uppercase tracking-wider">
+            <thead className="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
               <tr>
-                <th className="px-5 py-3.5">Mã đơn &amp; Thời gian</th>
+                <th className="px-5 py-3.5">Mã đơn và thời gian</th>
                 <th className="px-5 py-3.5">Khách hàng</th>
-                <th className="px-5 py-3.5">Nhà cung cấp</th>
+                <th className="px-5 py-3.5">Thợ</th>
                 <th className="px-5 py-3.5">Danh mục dịch vụ</th>
-                <th className="px-5 py-3.5">Giá trị &amp; Hoa hồng</th>
+                <th className="px-5 py-3.5">Giá trị và hoa hồng</th>
                 <th className="px-5 py-3.5">Trạng thái</th>
                 <th className="px-5 py-3.5 text-right">Thao tác</th>
               </tr>
@@ -852,14 +821,14 @@ export function AdminDashboardView() {
               {bookingsLoading ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
-                    <Loader2 className="size-5 animate-spin mx-auto mb-2" />
-                    Đang tải danh sách đơn đặt lịch...
+                    <Loader2 className="mx-auto mb-2 size-5 animate-spin text-primary" />
+                    Đang tải danh sách đơn đặt lịch…
                   </td>
                 </tr>
               ) : (bookingsData?.items ?? []).length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
-                    <Inbox className="size-9 mx-auto mb-2 text-muted-foreground" />
+                    <Inbox className="mx-auto mb-2 size-9 text-muted-foreground" />
                     <p className="font-medium text-foreground">
                       Không tìm thấy đơn đặt lịch nào phù hợp
                     </p>
@@ -867,59 +836,61 @@ export function AdminDashboardView() {
                 </tr>
               ) : (
                 (bookingsData?.items ?? []).map((b) => (
-                  <tr key={b.id} className="hover:bg-muted/40 transition-colors">
+                  <tr key={b.id} className="transition-colors hover:bg-muted/40">
                     <td className="px-5 py-4">
-                      <div className="font-bold text-foreground font-mono text-xs">
+                      <div className="font-mono text-xs font-semibold text-foreground tabular-nums">
                         #{b.bookingCode}
                       </div>
-                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                      <div className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
                         {formatVnDateTime(b.createdAt)}
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <div className="font-semibold text-foreground text-sm">
+                      <div className="text-sm font-semibold text-foreground">
                         {b.customer.name}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="font-mono text-xs text-muted-foreground tabular-nums">
                         {b.customer.phone ?? "—"}
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <div className="font-semibold text-foreground text-sm">
+                      <div className="text-sm font-semibold text-foreground">
                         {b.provider?.displayName ?? "—"}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="font-mono text-xs text-muted-foreground tabular-nums">
                         {b.provider?.phone ?? "—"}
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <div className="font-medium text-foreground text-sm">
+                      <div className="text-sm font-medium text-foreground">
                         {b.categoryName ?? "Dịch vụ"}
                       </div>
-                      <div className="text-[11px] text-muted-foreground truncate max-w-[200px]">
+                      <div className="max-w-[200px] truncate text-xs text-muted-foreground">
                         {b.serviceTitle}
                       </div>
                     </td>
                     <td className="px-5 py-4">
-                      <div className="font-bold text-foreground tabular-nums">
+                      <div className="font-mono font-semibold text-foreground tabular-nums">
                         {formatVnd(b.totalPrice)}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {b.paymentMethod
-                          ? getPaymentMethodLabel(b.paymentMethod)
-                          : "—"}{" "}
-                        {b.estimatedCommission > 0 &&
-                          `· HH ${b.commissionRate}% (${formatVnd(b.estimatedCommission)})`}
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        <span>
+                          {b.paymentMethod
+                            ? getPaymentMethodLabel(b.paymentMethod)
+                            : "—"}
+                        </span>
+                        {b.estimatedCommission > 0 && (
+                          <span className="font-mono tabular-nums">
+                            HH {b.commissionRate}% ({formatVnd(b.estimatedCommission)})
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <BookingStatusBadge status={b.status} />
                         {b.hasOpenDispute && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-destructive border border-red-200">
-                            <AlertTriangle className="size-3" />
-                            Khiếu nại
-                          </span>
+                          <StatusLabel tone="attention">Khiếu nại</StatusLabel>
                         )}
                       </div>
                     </td>
@@ -929,7 +900,7 @@ export function AdminDashboardView() {
                         variant="outline"
                         size="sm"
                         onClick={() => setSelectedBookingId(b.id)}
-                        className="text-primary hover:text-primary"
+                        className="rounded-md text-primary hover:text-primary"
                       >
                         <span>Chi tiết</span>
                         <Eye className="size-3.5" />
@@ -945,8 +916,14 @@ export function AdminDashboardView() {
         {(bookingsData?.totalPages ?? 1) > 1 && (
           <div className="flex items-center justify-between border-t border-border px-6 py-4">
             <p className="text-xs text-muted-foreground">
-              Trang <strong className="text-foreground">{bookingPage}</strong> /{" "}
-              {bookingsData?.totalPages ?? 1}
+              Trang{" "}
+              <strong className="font-mono font-semibold text-foreground tabular-nums">
+                {bookingPage}
+              </strong>{" "}
+              /{" "}
+              <span className="font-mono tabular-nums">
+                {bookingsData?.totalPages ?? 1}
+              </span>
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -981,72 +958,93 @@ export function AdminDashboardView() {
           if (!open) setSelectedBookingId(null);
         }}
       >
-        <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
+        <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex flex-wrap items-center gap-2">
-              <span>#{bookingDetail?.bookingCode ?? "Chi tiết đơn hàng"}</span>
+            <DialogTitle className="flex flex-wrap items-center gap-2 font-serif text-lg">
+              <span className="font-mono tabular-nums">
+                #{bookingDetail?.bookingCode ?? "Chi tiết đơn hàng"}
+              </span>
               {bookingDetail && <BookingStatusBadge status={bookingDetail.status} />}
             </DialogTitle>
             <DialogDescription>
-              {bookingDetail
-                ? `Khởi tạo lúc ${formatVnDateTime(bookingDetail.createdAt)} · Lịch hẹn ${formatVnDateTime(bookingDetail.scheduledStartAt)}`
-                : "Đang tải thông tin đơn đặt lịch..."}
+              {bookingDetail ? (
+                <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                  <span>
+                    Khởi tạo:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {formatVnDateTime(bookingDetail.createdAt)}
+                    </span>
+                  </span>
+                  <span>
+                    Lịch hẹn:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {formatVnDateTime(bookingDetail.scheduledStartAt)}
+                    </span>
+                  </span>
+                </span>
+              ) : (
+                "Đang tải thông tin đơn đặt lịch…"
+              )}
             </DialogDescription>
           </DialogHeader>
 
           {detailLoading || !bookingDetail ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              <Loader2 className="size-5 animate-spin mx-auto mb-2" />
-              Đang tải chi tiết...
+              <Loader2 className="mx-auto mb-2 size-5 animate-spin text-primary" />
+              Đang tải chi tiết…
             </div>
           ) : (
             <div className="space-y-5 text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-3.5 bg-muted/50 rounded-xl border border-border">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-0.5 rounded-md bg-muted/55 p-3.5">
+                  <span className="text-xs font-medium text-muted-foreground">
                     Khách hàng
                   </span>
-                  <p className="font-semibold text-foreground mt-0.5">
+                  <p className="font-semibold text-foreground">
                     {bookingDetail.customer.name}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {bookingDetail.customer.phone ?? "—"} ·{" "}
+                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {bookingDetail.customer.phone ?? "—"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
                     {bookingDetail.serviceAddressSnapshot.district ??
                       bookingDetail.serviceAddressSnapshot.ward}
                     , {bookingDetail.serviceAddressSnapshot.city}
                   </p>
                 </div>
 
-                <div className="p-3.5 bg-muted/50 rounded-xl border border-border">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase">
-                    Nhà cung cấp tiếp nhận
+                <div className="space-y-0.5 rounded-md bg-muted/55 p-3.5">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Thợ tiếp nhận
                   </span>
-                  <p className="font-semibold text-foreground mt-0.5">
+                  <p className="font-semibold text-foreground">
                     {bookingDetail.provider?.displayName ?? "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {bookingDetail.categoryName ?? "Dịch vụ"} ·{" "}
+                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
                     {bookingDetail.provider?.phone ?? "—"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {bookingDetail.categoryName ?? "Dịch vụ"}
                   </p>
                 </div>
               </div>
 
               {/* Chi tiết giá & hoa hồng */}
-              <div className="p-4 bg-primary/5 rounded-xl border border-primary/20 space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="space-y-3 rounded-md bg-muted/55 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-semibold text-primary uppercase">
+                    <span className="text-xs font-medium text-muted-foreground">
                       Tổng giá trị đơn hàng
                     </span>
-                    <p className="font-display text-xl font-bold text-primary">
+                    <p className="font-mono text-xl font-semibold text-primary tabular-nums">
                       {formatVnd(bookingDetail.totalPrice)}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[11px] font-semibold text-muted-foreground uppercase">
+                  <div className="text-left sm:text-right">
+                    <span className="text-xs font-medium text-muted-foreground">
                       Thanh toán
                     </span>
-                    <div className="mt-0.5 flex items-center justify-end gap-2">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 sm:justify-end">
                       <span className="text-xs font-semibold text-foreground">
                         {bookingDetail.latestPayment
                           ? getPaymentMethodLabel(
@@ -1065,16 +1063,16 @@ export function AdminDashboardView() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-primary/15 text-xs">
+                <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs sm:grid-cols-4">
                   <div>
-                    <span className="text-muted-foreground">Tiền công:</span>
-                    <p className="font-semibold text-foreground">
+                    <span className="text-muted-foreground">Tiền công</span>
+                    <p className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                       {formatVnd(bookingDetail.commissionBreakdown.serviceSubtotal)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Di chuyển + Vật tư:</span>
-                    <p className="font-semibold text-foreground">
+                    <span className="text-muted-foreground">Di chuyển và vật tư</span>
+                    <p className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                       {formatVnd(
                         bookingDetail.commissionBreakdown.distanceFee +
                           bookingDetail.commissionBreakdown.extraMaterialsTotal,
@@ -1083,9 +1081,9 @@ export function AdminDashboardView() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">
-                      Hoa hồng ({bookingDetail.commissionBreakdown.commissionRate}%):
+                      Hoa hồng ({bookingDetail.commissionBreakdown.commissionRate}%)
                     </span>
-                    <p className="font-semibold text-primary">
+                    <p className="mt-0.5 font-mono font-semibold text-primary tabular-nums">
                       {formatVnd(
                         bookingDetail.settlement?.commissionAmount ??
                           bookingDetail.commissionBreakdown.estimatedCommission,
@@ -1093,8 +1091,8 @@ export function AdminDashboardView() {
                     </p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Thợ dự kiến nhận:</span>
-                    <p className="font-semibold text-foreground">
+                    <span className="text-muted-foreground">Thợ dự kiến nhận</span>
+                    <p className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                       {formatVnd(
                         bookingDetail.settlement?.netAmount ??
                           bookingDetail.commissionBreakdown.estimatedNetIncome,
@@ -1106,41 +1104,56 @@ export function AdminDashboardView() {
 
               {/* Cảnh báo khiếu nại nếu có */}
               {bookingDetail.reports.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-red-50/70 border border-red-200 text-xs space-y-1.5 dark:bg-red-950/30 dark:border-red-900">
-                  <div className="flex items-center gap-1.5 font-bold text-destructive">
-                    <AlertTriangle className="size-4" />
+                <div className="space-y-2 rounded-md bg-destructive-subtle/50 p-3.5 text-xs">
+                  <div className="flex items-center gap-1.5 font-semibold text-destructive">
+                    <AlertTriangle className="size-4 shrink-0" />
                     <span>
-                      Đơn hàng có {bookingDetail.reports.length} báo cáo / khiếu nại:
+                      Đơn hàng có{" "}
+                      <span className="font-mono tabular-nums">
+                        {bookingDetail.reports.length}
+                      </span>{" "}
+                      báo cáo / khiếu nại
                     </span>
                   </div>
-                  {bookingDetail.reports.map((r) => (
-                    <p key={r.id} className="text-muted-foreground">
-                      • [{r.status}] {r.reason}
-                    </p>
-                  ))}
+                  <ul className="space-y-1 text-foreground">
+                    {bookingDetail.reports.map((r) => (
+                      <li key={r.id}>
+                        <span className="font-mono font-medium">[{r.status}]</span> {r.reason}
+                      </li>
+                    ))}
+                  </ul>
                   <Link
                     href="/admin/disputes"
-                    className="inline-flex items-center gap-1 font-bold text-primary hover:underline pt-1"
+                    className="inline-flex items-center gap-1 rounded-md pt-0.5 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    Chuyển sang Trung tâm Xử lý tranh chấp →
+                    <span>Mở trung tâm xử lý tranh chấp</span>
+                    <ArrowRight className="size-3.5" />
                   </Link>
                 </div>
               )}
 
               {/* Lịch sử trạng thái */}
               <div>
-                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">
+                <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
                   Lịch sử trạng thái đơn hàng
                 </h3>
-                <div className="space-y-3 border-l-2 border-primary/30 pl-4 ml-2">
+                <div className="ml-2 space-y-3 border-l border-border pl-4">
                   {bookingDetail.statusHistories.map((h) => (
                     <div key={h.id} className="relative pl-1">
-                      <div className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-background" />
-                      <span className="text-[11px] font-mono text-muted-foreground">
+                      <div className="absolute top-1.5 -left-[20px] size-2 rounded-[2px] bg-primary" />
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
                         {formatVnDateTime(h.createdAt)}
                       </span>
-                      <p className="text-xs font-semibold text-foreground mt-0.5">
-                        {h.oldStatus ? `${h.oldStatus} → ${h.newStatus}` : h.newStatus}
+                      <p className="mt-0.5 text-xs font-semibold text-foreground">
+                        {h.oldStatus ? (
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <span className="font-mono">{h.oldStatus}</span>
+                            <ArrowRight className="size-3 text-muted-foreground" />
+                            <span className="font-mono">{h.newStatus}</span>
+                          </span>
+                        ) : (
+                          <span className="font-mono">{h.newStatus}</span>
+                        )}
                         {h.changedByName ? ` (${h.changedByName})` : ""}
                       </p>
                       {h.reason && (
@@ -1164,6 +1177,6 @@ export function AdminDashboardView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }

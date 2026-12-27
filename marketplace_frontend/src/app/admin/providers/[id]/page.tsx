@@ -14,10 +14,10 @@ export default async function AdminProviderDetailPage({
 }) {
   const { id } = await params;
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:px-8 sm:py-8">
       <Link
         href="/admin/providers"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+        className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ArrowLeft className="h-4 w-4" />
         <span>Quay lại danh sách</span>

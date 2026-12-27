@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { usePaymentStatus, useSimulateDemoPayment } from "@/hooks/use-payment";
 import { formatVnd } from "@/lib/travel-fee";
 import type { BookingPaymentSummary } from "@/types/booking.types";
-import { CheckCircle2, FlaskConical, Loader2, Timer, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, Timer, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 function formatRemaining(ms: number) {
@@ -58,22 +58,21 @@ export function DemoPaymentPanel({
   const isBusy = isPending && variables?.paymentId === current.id;
 
   return (
-    <div className="space-y-4 rounded-xl border border-violet-300/70 bg-violet-50 p-4 dark:border-violet-700/60 dark:bg-violet-950/30">
+    <div className="space-y-4 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <FlaskConical className="size-4 text-violet-700 dark:text-violet-300" />
           Thanh toán mô phỏng
         </span>
         {remainingMs !== null && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-violet-900 dark:bg-violet-900/50 dark:text-violet-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted/50 px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
             <Timer className="size-3.5" />
             {formatRemaining(remainingMs)}
           </span>
         )}
       </div>
 
-      <p className="rounded-lg border border-violet-300/70 bg-background/70 px-3 py-2 text-xs font-semibold text-violet-900 dark:border-violet-700/60 dark:text-violet-200">
-        DEMO · Không sử dụng tiền thật. Không có QR ngân hàng và không có khoản tiền nào được chuyển.
+      <p className="text-sm text-muted-foreground">
+        Mô phỏng không dùng mã QR ngân hàng và không chuyển tiền thật.
       </p>
 
       <div className="flex items-center justify-between gap-2 text-sm">

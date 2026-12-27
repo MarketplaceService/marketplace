@@ -10,7 +10,7 @@ import type { Dispatch, SetStateAction } from "react";
 
 const ServiceAreaMapPicker = dynamic(() => import("../service-area-map-picker"), {
   ssr: false,
-  loading: () => <div className="h-80 w-full animate-pulse rounded-xl bg-muted" />,
+  loading: () => <div className="h-80 w-full animate-pulse rounded-[10px] bg-muted" />,
 });
 
 export const MIN_RADIUS_KM = 2;
@@ -42,11 +42,11 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
   const coverageKm2 = Math.PI * value.radiusKm * value.radiusKm;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+    <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-            <Radar className="size-5 text-primary" />
+          <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-foreground">
+            <Radar className="size-4 text-muted-foreground" />
             Bán kính nhận việc
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -54,7 +54,7 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
           </p>
         </div>
         <p className="text-right">
-          <span className="font-display text-3xl font-bold text-primary">
+          <span className="font-mono text-3xl font-semibold text-primary tabular-nums">
             {formatKm(value.radiusKm)}
           </span>
           <span className="ml-1 text-sm font-semibold text-muted-foreground">km</span>
@@ -62,7 +62,7 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
       </div>
 
       <div className="mt-5 space-y-4">
-        <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+        <div className="flex items-start gap-2 rounded-md bg-muted/55 p-3 text-sm">
           <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
           <p className="min-w-0">
             <span className="text-muted-foreground">Tâm phục vụ hiện tại: </span>
@@ -104,14 +104,14 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
               onChange((current) => ({ ...current, areaName: event.target.value }))
             }
             placeholder="VD: Quận 9, TP. Hồ Chí Minh"
-            className="h-9"
+            className="h-9 rounded-md"
           />
         </div>
 
-        <div className="rounded-xl border border-border p-4">
+        <div className="border-t border-border pt-4">
           <div className="mb-3 flex items-center justify-between text-sm">
-            <span className="font-semibold text-foreground">Bán kính quét:</span>
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
+            <span className="font-semibold text-foreground">Bán kính quét</span>
+            <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-accent-foreground tabular-nums">
               {formatKm(value.radiusKm)} km
             </span>
           </div>
@@ -126,7 +126,7 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
             }}
             aria-label="Bán kính nhận việc"
           />
-          <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+          <div className="mt-2 flex justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
             <span>2 km (Gần)</span>
             <span>10 km (Tiêu chuẩn)</span>
             <span>20 km (Tối đa)</span>
@@ -149,7 +149,7 @@ export function ServiceAreaCard({ value, onChange }: ServiceAreaCardProps) {
           <p className="flex items-center gap-1.5">
             <Layers className="size-3.5 text-primary" />
             Vùng phủ:{" "}
-            <strong className="text-foreground">{coverageKm2.toFixed(1)} km²</strong>
+            <strong className="font-mono text-foreground tabular-nums">{coverageKm2.toFixed(1)} km²</strong>
           </p>
           <p>Kéo ghim, nhấp trên bản đồ hoặc bấm nút định vị ở góc bản đồ để đổi tâm.</p>
         </div>

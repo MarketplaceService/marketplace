@@ -44,22 +44,23 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center">
+    <div className="space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Địa chỉ nhận dịch vụ</h3>
+          <h3 className="font-serif text-lg font-semibold text-foreground">Địa chỉ nhận dịch vụ</h3>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Quản lý danh sách địa chỉ và tọa độ GPS để hệ thống tìm nhà cung cấp gần bạn
-            nhất.
+            Quản lý danh sách địa chỉ và tọa độ GPS để hệ thống tìm thợ gần bạn nhất.
           </p>
         </div>
-        <Button
-          className="shrink-0"
-          onClick={() => openForm(null)}
-        >
-          <Plus />
-          Thêm địa chỉ mới
-        </Button>
+        {addresses.length > 0 && (
+          <Button
+            className="shrink-0 rounded-md"
+            onClick={() => openForm(null)}
+          >
+            <Plus />
+            Thêm địa chỉ mới
+          </Button>
+        )}
       </div>
 
       {isLoading && (
@@ -69,16 +70,16 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
       )}
 
       {!isLoading && addresses.length === 0 && (
-        <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <MapPinOff className="h-8 w-8" />
+        <div className="rounded-[10px] border border-dashed border-border bg-card p-8 text-center sm:p-10">
+          <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <MapPinOff className="size-5" />
           </div>
-          <h4 className="text-lg font-bold text-foreground">Bạn chưa có địa chỉ nào</h4>
-          <p className="mx-auto mt-1 max-w-md text-muted-foreground">
+          <h4 className="font-serif text-lg font-semibold text-foreground">Bạn chưa có địa chỉ nào</h4>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Thêm địa chỉ nhận dịch vụ để kỹ thuật viên dễ dàng tìm đến phục vụ nhanh chóng.
           </p>
           <Button
-            className="mt-5"
+            className="mt-5 rounded-md"
             onClick={() => openForm(null)}
           >
             <Plus />
@@ -87,37 +88,38 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-3.5">
         {addresses.map((address) => (
           <div
             key={address.id}
             className={cn(
-              "flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm md:flex-row md:items-start",
-              address.isDefault ? "border-2 border-primary/40" : "border-border",
+              "flex flex-col justify-between gap-4 rounded-[10px] border p-5 md:flex-row md:items-start",
+              address.isDefault
+                ? "border-primary/50 bg-accent/25"
+                : "border-border bg-card",
             )}
           >
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-bold text-foreground">{address.fullName}</span>
-                <span className="text-muted-foreground">•</span>
-                <span className="text-muted-foreground">{address.phone}</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span className="font-semibold text-foreground">{address.fullName}</span>
+                <span className="font-mono text-sm text-muted-foreground tabular-nums">{address.phone}</span>
                 {address.isDefault && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
                     <CheckCircle2 className="h-3 w-3" />
                     Mặc định
                   </span>
                 )}
               </div>
-              <p className="text-foreground">
+              <p className="text-sm text-foreground">
                 {formatAddress(address)}
                 {address.postalCode && (
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {" "}
-                    (Mã bưu chính: {address.postalCode})
+                    (Mã bưu chính: <span className="font-mono tabular-nums">{address.postalCode}</span>)
                   </span>
                 )}
               </p>
-              <span className="inline-flex items-center gap-1 rounded-md border border-primary/20 bg-primary/10 px-2.5 py-1 font-mono text-xs text-primary">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 font-mono text-xs text-muted-foreground tabular-nums">
                 <LocateFixed className="h-3.5 w-3.5" />
                 GPS: {address.latitude}, {address.longitude}
               </span>
@@ -128,6 +130,7 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="rounded-md"
                   disabled={setDefault.isPending}
                   onClick={() => setDefault.mutate(address.id)}
                 >
@@ -138,6 +141,7 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-md"
                 onClick={() => openForm(address)}
               >
                 <Pencil />
@@ -145,8 +149,9 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
               </Button>
               {!address.isDefault && (
                 <Button
-                  variant="destructive"
+                  variant="ghost"
                   size="sm"
+                  className="rounded-md text-destructive hover:bg-destructive-subtle hover:text-destructive"
                   onClick={() => setDeleting(address)}
                 >
                   <Trash2 />
@@ -170,7 +175,7 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xác nhận xóa địa chỉ</DialogTitle>
+            <DialogTitle className="font-serif text-lg font-semibold">Xác nhận xóa địa chỉ</DialogTitle>
             <DialogDescription>
               Bạn có chắc chắn muốn xóa địa chỉ này? Lịch sử các đơn đặt lịch cũ có sử dụng
               địa chỉ này vẫn được giữ nguyên.
@@ -179,12 +184,14 @@ export function AddressList({ addresses, isLoading }: AddressListProps) {
           <DialogFooter>
             <Button
               variant="outline"
+              className="rounded-md"
               onClick={() => setDeleting(null)}
             >
               Hủy
             </Button>
             <Button
               variant="destructive"
+              className="rounded-md"
               disabled={deleteAddress.isPending}
               onClick={() =>
                 deleting &&

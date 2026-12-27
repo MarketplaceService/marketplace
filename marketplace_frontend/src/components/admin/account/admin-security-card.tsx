@@ -15,12 +15,12 @@ export function AdminSecurityCard({ email }: { email: string }) {
   return (
     <section
       aria-labelledby="admin-security-heading"
-      className="rounded-xl border border-border bg-card p-6 shadow-2xs"
+      className="rounded-[10px] border border-border bg-card p-6"
     >
       <div className="mb-2 border-b border-border pb-4">
         <h2
           id="admin-security-heading"
-          className="text-lg font-semibold text-foreground"
+          className="font-serif text-lg font-semibold text-foreground"
         >
           Bảo mật
         </h2>
@@ -65,7 +65,7 @@ export function AdminSecurityCard({ email }: { email: string }) {
           </div>
           <Button
             variant="outline"
-            className="shrink-0"
+            className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive-subtle hover:text-destructive"
             onClick={() => setRevokeOpen(true)}
           >
             Đăng xuất các thiết bị khác

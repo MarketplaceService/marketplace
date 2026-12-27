@@ -81,15 +81,14 @@ export function LifecycleLine({
     >
       <Hourglass className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 space-y-0.5">
-        <p>
-          <span className="font-medium text-foreground">{lifecycle.title}</span> · Đang chờ:{" "}
-          {WAITING_LABELS[lifecycle.waitingFor]}
-        {lifecycle.deadlineAt && (
-          <>
-            {" "}
-            · Hạn <DeadlineText value={lifecycle.deadlineAt} />
-          </>
-        )}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="font-medium text-foreground">{lifecycle.title}</span>
+          <span>Đang chờ: {WAITING_LABELS[lifecycle.waitingFor]}</span>
+          {lifecycle.deadlineAt && (
+            <span>
+              Hạn <DeadlineText value={lifecycle.deadlineAt} />
+            </span>
+          )}
         </p>
         {lifecycle.onExpiry && (
           <p className="font-normal text-muted-foreground">Khi hết hạn: {lifecycle.onExpiry}</p>
@@ -181,27 +180,30 @@ export function BookingLifecyclePanel({
     <section
       aria-label="Bước hiện tại của đơn"
       className={cn(
-        "space-y-3 rounded-2xl border p-5",
-        lifecycle.overdue ? "border-destructive/40 bg-destructive/5" : "border-border bg-card",
+        "space-y-3 rounded-[10px] border p-5",
+        lifecycle.overdue
+          ? "border-destructive/35 bg-destructive-subtle/40"
+          : "border-border bg-card",
       )}
     >
       <div className="space-y-1.5">
-        <h2 className="flex items-start gap-2 text-base font-semibold text-foreground">
+        <h2 className="flex items-start gap-2 font-serif text-base font-semibold text-foreground">
           <Hourglass className="mt-0.5 size-4 shrink-0 text-primary" />
           {lifecycle.title}
         </h2>
         {lifecycle.waitingFor && (
-          <p className="text-sm text-muted-foreground">
-            Đang chờ:{" "}
-            <strong className="text-foreground">{WAITING_LABELS[lifecycle.waitingFor]}</strong>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+            <span>
+              Đang chờ:{" "}
+              <strong className="text-foreground">{WAITING_LABELS[lifecycle.waitingFor]}</strong>
+            </span>
             {lifecycle.deadlineAt && (
-              <>
-                {" "}
-                · Hạn:{" "}
-                <strong className="text-foreground">
+              <span>
+                Hạn:{" "}
+                <strong className="font-mono text-foreground tabular-nums">
                   <DeadlineText value={lifecycle.deadlineAt} />
                 </strong>
-              </>
+              </span>
             )}
           </p>
         )}
@@ -211,9 +213,12 @@ export function BookingLifecyclePanel({
       </div>
 
       {cashOpen && (
-        <p className="flex items-start gap-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+        <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm font-medium text-warning">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          Tiền mặt chưa được xác nhận: {formatVnd(directCash.amount)}
+          <span>
+            Tiền mặt chưa được xác nhận:{" "}
+            <span className="font-mono tabular-nums">{formatVnd(directCash.amount)}</span>
+          </span>
         </p>
       )}
 
@@ -283,7 +288,7 @@ export function BookingLifecyclePanel({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{dialog?.title}</DialogTitle>
+            <DialogTitle className="font-serif text-lg">{dialog?.title}</DialogTitle>
             <DialogDescription>{dialog?.body}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
