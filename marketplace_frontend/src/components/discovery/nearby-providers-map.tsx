@@ -224,16 +224,29 @@ export default function NearbyProvidersMap({
     markersLayer.clearLayers();
     markerPosMapRef.current.clear();
 
-    // Nhóm dịch vụ trùng tọa độ để rải đều theo vòng tròn (~120m), tránh đè ghim
+    // API trả về từng dịch vụ, còn bản đồ chỉ vẽ một ghim cho mỗi thợ
+    const servicesByProvider = new Map<string, NearbyServiceItem[]>();
+    for (const item of items) {
+      const services = servicesByProvider.get(item.provider.id);
+      if (services) services.push(item);
+      else servicesByProvider.set(item.provider.id, [item]);
+    }
+    const providerGroups = [...servicesByProvider.values()];
+
+    // Rải các thợ trùng tọa độ theo vòng tròn (~120m), tránh đè ghim
     const coordCounts = new Map<string, number>();
     const coordSlot = new Map<string, number>();
-    for (const item of items) {
+    for (const [item] of providerGroups) {
       const key = `${item.location.latitude.toFixed(5)}:${item.location.longitude.toFixed(5)}`;
       coordCounts.set(key, (coordCounts.get(key) ?? 0) + 1);
     }
 
-    items.forEach((item, index) => {
-      const isSelected = item.service.id === selectedServiceId;
+    providerGroups.forEach((services, index) => {
+      const selectedItem = services.find(
+        ({ service }) => service.id === selectedServiceId,
+      );
+      const isSelected = Boolean(selectedItem);
+      const item = selectedItem ?? services[0];
       const baseLat = item.location.latitude;
       const baseLng = item.location.longitude;
       const coordKey = `${baseLat.toFixed(5)}:${baseLng.toFixed(5)}`;
@@ -331,7 +344,9 @@ export default function NearbyProvidersMap({
       });
 
       marker.addTo(markersLayer);
-      markerPosMapRef.current.set(item.service.id, pos);
+      for (const { service } of services) {
+        markerPosMapRef.current.set(service.id, pos);
+      }
     });
   }, [items, selectedServiceId]);
 
